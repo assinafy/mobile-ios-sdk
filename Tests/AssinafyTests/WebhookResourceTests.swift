@@ -197,6 +197,11 @@ final class WebhookResourceTests: XCTestCase {
                 WebhookRegisterPayload(url: "https://example.invalid/hook", email: "invalid")
             )
         }
+        await assertThrowsValidationError {
+            _ = try await self.resource.register(
+                WebhookRegisterPayload(url: "http://example.invalid/hook", email: "test@example.invalid")
+            )
+        }
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
 }

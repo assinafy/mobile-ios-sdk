@@ -262,6 +262,7 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .get)
     }
 
+    @available(*, deprecated)
     func testCreateAPIKeyReturnsNewKey() async throws {
         mock.stubEnvelope(["api_key": "new-key"])
 

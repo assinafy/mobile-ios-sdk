@@ -94,12 +94,14 @@ final class WebhookEndpointTests: XCTestCase {
     }
 
     func testCreateEndpointRejectsInvalidURLBeforeSending() async {
-        do {
-            _ = try await webhooks.createEndpoint(CreateWebhookEndpointPayload(
-                url: "ftp://example.invalid", email: "ops@example.invalid"))
-            XCTFail("Expected ValidationError")
-        } catch {
-            XCTAssertTrue(error is ValidationError)
+        for url in ["ftp://example.invalid", "http://example.invalid/hook"] {
+            do {
+                _ = try await webhooks.createEndpoint(CreateWebhookEndpointPayload(
+                    url: url, email: "ops@example.invalid"))
+                XCTFail("Expected ValidationError")
+            } catch {
+                XCTAssertTrue(error is ValidationError)
+            }
         }
         XCTAssertNil(mock.lastRequest)
     }
@@ -124,6 +126,14 @@ final class WebhookEndpointTests: XCTestCase {
         } catch {
             XCTAssertTrue(error is ValidationError)
         }
+        do {
+            _ = try await webhooks.updateEndpoint(
+                id: "ep1", UpdateWebhookEndpointPayload(url: "http://example.invalid/hook"))
+            XCTFail("Expected ValidationError")
+        } catch {
+            XCTAssertTrue(error is ValidationError)
+        }
+        XCTAssertNil(mock.lastRequest)
     }
 
     func testGetAndDeleteEndpointRoutes() async throws {
@@ -150,6 +160,17 @@ final class WebhookEndpointTests: XCTestCase {
         XCTAssertEqual(rotated, "whsec_b")
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/webhooks/endpoints/ep1/secret/rotate")
+        XCTAssertNil(mock.lastRequest?.body)
+
+        mock.stubEnvelope([
+            "secret": "whsec_c",
+            "previous_secret_expires_at": "2026-12-01T12:00:00Z",
+        ])
+        let overlapping = try await webhooks.rotateSigningSecret(
+            endpointId: "ep1", keepPrevious: true)
+        XCTAssertEqual(overlapping.secret, "whsec_c")
+        XCTAssertEqual(overlapping.previousSecretExpiresAt, "2026-12-01T12:00:00Z")
+        XCTAssertEqual(try body()["keep_previous"] as? Bool, true)
     }
 
     func testEndpointRoutesRejectBlankEndpointId() async {
@@ -200,6 +221,21 @@ final class WebhookEndpointTests: XCTestCase {
             done.fulfill()
         }
         wait(for: [done], timeout: 2)
+
+        mock.stubEnvelope([
+            "secret": "whsec_b",
+            "previous_secret_expires_at": "2026-12-01T12:00:00Z",
+        ])
+        let rotationDone = expectation(description: "rotation completion")
+        webhooks.rotateSigningSecret(
+            endpointId: "ep1", keepPrevious: true, accountId: nil
+        ) { rotation, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(rotation?.secret, "whsec_b")
+            XCTAssertNil(error)
+            rotationDone.fulfill()
+        }
+        wait(for: [rotationDone], timeout: 2)
     }
 }
 

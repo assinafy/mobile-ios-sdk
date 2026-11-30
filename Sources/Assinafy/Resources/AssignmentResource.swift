@@ -14,7 +14,7 @@ import Foundation
 @objcMembers
 public final class AssignmentResource: BaseResource, @unchecked Sendable {
 
-    /// Staging: mirrors `POST /documents/{documentId}/scheduled-sends`. Saves an assignment for 1 hour–90 days ahead.
+    /// Mirrors `POST /documents/{documentId}/scheduled-sends`. Saves an assignment for 1 hour–90 days ahead.
     /// Expiration must be at least two hours after sendAt. The server checks its clock and permissions.
     /// Nothing is sent or charged until execution; an uncertain creation must not be retried blindly.
     public func schedule(documentId: String, payload: CreateAssignmentPayload, sendAt: Date) async throws -> ScheduledSend {
@@ -28,7 +28,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.schedule(documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON), sendAt: sendAt) }, completion: completion)
     }
 
-    /// Staging: mirrors `GET /accounts/{accountId}/scheduled-sends`. Includes assignments and envelopes in every status.
+    /// Mirrors `GET /accounts/{accountId}/scheduled-sends`. Includes assignments and envelopes in every status.
     /// OAuth requires documents:write. Filter one document with params.extra["document_id"].
     public func listScheduledSends(params: ListParams = ListParams(), accountId: String? = nil) async throws -> PaginatedResult<ScheduledSend> {
         try await callList("Failed to list scheduled sends", request: .get("/accounts/\(self.accountId(accountId))/scheduled-sends", queryItems: params.toQueryItems()))
@@ -39,7 +39,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         withListCompletion({ try await self.listScheduledSends(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
     }
 
-    /// Staging: mirrors `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/cancel`. Only pending sends can be cancelled.
+    /// Mirrors `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/cancel`. Only pending sends can be cancelled.
     public func cancelScheduledSend(scheduledSendId: String, accountId: String? = nil) async throws -> ScheduledSend {
         let id = try requireId(scheduledSendId, name: "Scheduled send ID")
         return try await call("Failed to cancel scheduled send", request: .put("/accounts/\(self.accountId(accountId))/scheduled-sends/\(id)/cancel"))
@@ -50,7 +50,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.cancelScheduledSend(scheduledSendId: scheduledSendId, accountId: accountId) }, completion: completion)
     }
 
-    /// Staging: mirrors `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/send`. Executes a pending send as its author.
+    /// Mirrors `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/send`. Executes a pending send as its author.
     /// Uses current prices and the saved credit ceiling. A refusal leaves the schedule pending.
     public func sendScheduledSend(scheduledSendId: String, accountId: String? = nil) async throws -> ScheduledSend {
         let id = try requireId(scheduledSendId, name: "Scheduled send ID")

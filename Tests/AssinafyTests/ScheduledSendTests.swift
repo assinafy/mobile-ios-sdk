@@ -5,7 +5,8 @@ final class ScheduledSendTests: XCTestCase {
     private let scheduled: [String: Any] = [
         "id": "scheduled", "type": "assignment", "document_ids": ["doc"], "status": "pending",
         "send_at": "2099-01-02T00:00:00Z", "created_at": "2099-01-01T00:00:00Z",
-        "assignment_id": NSNull(), "envelope_id": NSNull(), "failure_reason": NSNull(), "processed_at": NSNull(),
+        "next_attempt_at": NSNull(), "assignment_id": NSNull(), "envelope_id": NSNull(),
+        "failure_reason": NSNull(), "processed_at": NSNull(),
     ]
     private let sendAt = Date(timeIntervalSince1970: 4_070_995_200)
 
@@ -70,8 +71,10 @@ final class ScheduledSendTests: XCTestCase {
         XCTAssertEqual(mock.allRequests.count, 3, "An unsuccessful send must not be retried")
         response["status"] = "failed"
         response["failure_reason"] = "The author left the workspace"
+        response["next_attempt_at"] = "2099-01-03T00:00:00Z"
         let failed = try JSONDecoder.assinafy.decode(ScheduledSend.self, from: JSONSerialization.data(withJSONObject: response))
         XCTAssertEqual(failed.failureReason, "The author left the workspace")
+        XCTAssertEqual(failed.nextAttemptAt, "2099-01-03T00:00:00Z")
     }
 
     func testSchedulingValidationAndCompletionAdapters() async throws {

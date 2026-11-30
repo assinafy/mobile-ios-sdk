@@ -78,22 +78,20 @@ final class DocumentDeliveryTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
     }
 
-    func testJPEGSignaturesAndInitialsAreRejectedBeforeIO() async throws {
+    func testJPEGSignaturesAndInitialsUseJPEGContentType() async throws {
         let mock = MockHTTPClient()
         let resource = SignerResource(http: mock)
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00])
         for type in [SignatureType.signature, .initial] {
-            do {
-                try await resource.uploadSignature(signerAccessCode: "code", type: type, imageData: jpeg)
-                XCTFail("Expected JPEG rejection")
-            } catch let error as ValidationError {
-                XCTAssertEqual(error.message, "Signature image must be PNG data")
-            }
-            do {
-                try await resource.uploadSignature(signerAccessCode: "code", type: type, imageData: jpeg, reusePreference: false)
-                XCTFail("Expected JPEG rejection")
-            } catch is ValidationError {}
+            mock.stubJSON(["status": 200])
+            try await resource.uploadSignature(signerAccessCode: "code", type: type, imageData: jpeg)
+            XCTAssertEqual(mock.lastRequest?.contentType, "image/jpeg")
+            XCTAssertEqual(mock.lastRequest?.body, jpeg)
+            mock.stubJSON(["status": 200])
+            try await resource.uploadSignature(
+                signerAccessCode: "code", type: type, imageData: jpeg, reusePreference: false)
+            XCTAssertEqual(mock.lastRequest?.contentType, "image/jpeg")
         }
-        XCTAssertTrue(mock.allRequests.isEmpty)
+        XCTAssertEqual(mock.allRequests.count, 4)
     }
 }

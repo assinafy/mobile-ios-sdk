@@ -211,7 +211,7 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         guard !payload.isEmpty else {
             throw ValidationError("Webhook endpoint update must change at least one field")
         }
-        if let url = payload.url { try validateURL(url) }
+        if let url = payload.url { try validateHTTPSURL(url) }
         if let email = payload.email { try validateEmail(email) }
         if let events = payload.events { try validateEvents(events) }
         let path = try endpointPath(endpointId, accountId: accountId)
@@ -249,6 +249,19 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         return result.secret
     }
 
+    /// Rotates the signing secret and optionally keeps the replaced secret active for 24 hours.
+    public func rotateSigningSecret(
+        endpointId: String,
+        keepPrevious: Bool,
+        accountId: String? = nil
+    ) async throws -> WebhookSigningSecretRotation {
+        let path = try endpointPath(endpointId, accountId: accountId) + "/secret/rotate"
+        return try await call(
+            "Failed to rotate webhook signing secret",
+            request: .post(path, body: ["keep_previous": keepPrevious])
+        )
+    }
+
     // MARK: Validation
 
     private func endpointPath(_ endpointId: String, accountId: String?) throws -> String {
@@ -258,9 +271,16 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     }
 
     private func validateTarget(url: String, email: String, events: [String]) throws {
-        try validateURL(url)
+        try validateHTTPSURL(url)
         try validateEmail(email)
         try validateEvents(events)
+    }
+
+    private func validateHTTPSURL(_ url: String) throws {
+        try validateURL(url)
+        guard URLComponents(string: url)?.scheme?.lowercased() == "https" else {
+            throw ValidationError("Webhook URL must use HTTPS")
+        }
     }
 
     private func validateURL(_ url: String) throws {
@@ -454,6 +474,23 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     ) {
         withCompletion({ try await self.rotateSigningSecret(endpointId: endpointId, accountId: accountId) as NSString },
                        completion: completion)
+    }
+
+    /// Rotates a signing secret with an optional overlap and delivers the result on the main queue.
+    @objc(rotateWebhookSigningSecretWithEndpointId:keepPrevious:accountId:completion:)
+    public func rotateSigningSecret(
+        endpointId: String,
+        keepPrevious: Bool,
+        accountId: String?,
+        completion: @escaping (WebhookSigningSecretRotation?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.rotateSigningSecret(
+                endpointId: endpointId,
+                keepPrevious: keepPrevious,
+                accountId: accountId
+            )
+        }, completion: completion)
     }
 
 }

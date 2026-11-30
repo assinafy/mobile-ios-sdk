@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.16.0] - 2026-11-30
+
+### Added
+
+- Non-destructive document cancellation with Swift and Objective-C APIs.
+- Webhook signing-secret rotation with an optional 24-hour overlap.
+- Certification and scheduled-send retry timestamps in response models.
+
+### Changed
+
+- Signature and initial uploads accept PNG and JPEG data with the matching media type.
+- New or changed webhook endpoint URLs require HTTPS before network I/O.
+- API-key creation methods are deprecated for mobile integrations; OAuth is the supported marketplace flow.
+
 ## [1.15.1] - 2026-11-24
 
 ### Fixed

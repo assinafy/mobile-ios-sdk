@@ -9,7 +9,7 @@ A dependency-free Swift 6.3+ SDK (language mode 6) for the Assinafy v1 API. It s
 Add this repository as a Swift Package in Xcode, or declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.15.1")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.16.0")
 ```
 
 The product is `Assinafy`. Import it with `import Assinafy`.
@@ -125,16 +125,16 @@ Use `getSigningDocument(..., expand: ["envelope"], documentId: ...)` to navigate
 
 ## Scheduling and delivery tracking
 
-On staging (`https://api.angry-pisco.stage.assinafy.com.br/v1`), use `assignments.schedule` or `envelopes.schedule` with `sendAt` between one hour and 90 days ahead. List, cancel, or send immediately through `assignments`; execution uses current prices and respects `maxTotalCredits`. After an uncertain response, list scheduled sends before creating another.
+Use `assignments.schedule` or `envelopes.schedule` with `sendAt` between one hour and 90 days ahead. List, cancel, or send immediately through `assignments`; execution uses current prices and respects `maxTotalCredits`. After an uncertain response, list scheduled sends before creating another.
 
-Assignment payload `signerCapacities` sets each signer’s capacity, such as `Witness`. `documents.setWatchers` registers up to ten contacts to receive the outcome without signing. Read `documents.signerCapacities` and `documents.notificationHistory`; email opens do not prove human reading. `envelopes.estimateResendCost` prices a reminder before sending. These operations are also available on staging.
+Assignment payload `signerCapacities` sets each signer’s capacity, such as `Witness`. `documents.setWatchers` registers up to ten contacts to receive the outcome without signing. Read `documents.signerCapacities` and `documents.notificationHistory`; email opens do not prove human reading. `envelopes.estimateResendCost` prices a reminder before sending.
 
 ## Templates, contracts, and fields
 
 - `templates` creates documents from roles and positions collect fields by page.
 - `fields` creates, updates, and validates definitions; `tags` organizes documents.
 - `contracts` manages terms, renewals, terminations, and amendment instruments. Send `updated_at` for optimistic concurrency and preserve the original request after an uncertain outcome.
-- `documents` exposes paginated activities and `original`, `certificated`, `certificate-page`, `pades`, and `bundle` artifacts.
+- `documents` exposes paginated activities and `original`, `certificated`, `certificate-page`, `pades`, and `bundle` artifacts; `documents.cancel` closes the flow without deleting the document or its history.
 
 ## Signed webhooks
 
@@ -152,7 +152,7 @@ guard WebhookSignature.verify(
 
 `webhooks.testEndpoint` sends a test event without changing endpoint state and returns the delivery attempt.
 
-Verification uses HMAC-SHA256 and a 300-second window. Deduplicate verified deliveries by `webhook-id`. Rotation invalidates the old secret immediately. OAuth apps can rotate with `webhooks:write`, but cannot read an existing secret.
+Verification uses HMAC-SHA256 and a 300-second window. Deduplicate verified deliveries by `webhook-id`. New or changed endpoints require HTTPS. Rotation invalidates the old secret immediately, or `keepPrevious: true` keeps both for 24 hours. OAuth apps can rotate with `webhooks:write`, but cannot read an existing secret.
 
 ## Objective-C, errors, and limits
 

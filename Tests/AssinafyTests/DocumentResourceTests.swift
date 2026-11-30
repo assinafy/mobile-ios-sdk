@@ -266,6 +266,26 @@ final class DocumentResourceTests: XCTestCase {
         }
     }
 
+    func testCancelKeepsDocumentAndHasMainQueueCompletion() async throws {
+        var cancelled = documentDetailsDict()
+        cancelled["status"] = "rejected_by_user"
+        mock.stubEnvelope(cancelled)
+        let result = try await resource.cancel(documentId: "doc1")
+        XCTAssertEqual(result.statusString, "rejected_by_user")
+        XCTAssertEqual(mock.lastRequest?.method, .put)
+        XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1/cancel")
+
+        mock.stubEnvelope(cancelled)
+        let done = expectation(description: "cancel completion")
+        resource.cancel(documentId: "doc1") { document, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(document?.statusString, "rejected_by_user")
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 2)
+    }
+
     // MARK: - Download
 
     func testDownloadArtifactSendsGetRequest() async throws {
@@ -313,6 +333,7 @@ final class DocumentResourceTests: XCTestCase {
             "signer_count": "3",
             "completed_count": 3,
             "completed_at": "2026-08-20T12:00:00Z",
+            "certificated_at": "2026-08-20T12:00:01Z",
             "verified_at": "2026-08-21T12:00:00Z",
             "is_valid": true,
             "message": "",
@@ -326,6 +347,7 @@ final class DocumentResourceTests: XCTestCase {
         XCTAssertEqual(result.signerCount, "3")
         XCTAssertEqual(result.completedCount, 3)
         XCTAssertEqual(result.completedAt, "2026-08-20T12:00:00Z")
+        XCTAssertEqual(result.certificatedAt, "2026-08-20T12:00:01Z")
         XCTAssertEqual(result.verifiedAt, "2026-08-21T12:00:00Z")
         XCTAssertTrue(result.isValid)
         XCTAssertEqual(result.message, "")

@@ -483,12 +483,12 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
 
-    func testUploadSignatureRejectsNonPNGDataBeforeRequest() async {
+    func testUploadSignatureRejectsUnsupportedImageDataBeforeRequest() async {
         await assertThrowsValidationError {
             try await self.resource.uploadSignature(
                 signerAccessCode: "code",
                 type: .signature,
-                imageData: Data("not-png".utf8)
+                imageData: Data("not-an-image".utf8)
             )
         }
         XCTAssertTrue(mock.allRequests.isEmpty)

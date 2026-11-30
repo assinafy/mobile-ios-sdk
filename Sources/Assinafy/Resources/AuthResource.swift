@@ -188,6 +188,7 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
     }
 
     /// Creates a new user API key. The API replaces any previous key.
+    @available(*, deprecated, message: "Create API keys outside mobile applications; use OAuth for marketplace integrations.")
     public func createAPIKey(_ payload: CreateAPIKeyPayload) async throws -> String {
         let response: APIKeyResponse = try await call(
             "Failed to create API key",
@@ -300,6 +301,7 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
 
     /// Creates an API key and delivers the result on the **main queue**.
     @objc(createAPIKeyWithPayload:completion:)
+    @available(*, deprecated, message: "Create API keys outside mobile applications; use OAuth for marketplace integrations.")
     public func createAPIKey(
         _ payload: CreateAPIKeyPayload,
         completion: @escaping (NSString?, Error?) -> Void

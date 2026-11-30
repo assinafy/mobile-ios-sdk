@@ -46,6 +46,7 @@ methods validate status and discard any returned data.
 | `GET /v1/accounts/{accountId}/documents/search` | No body | Array of [Document](#document) |
 | `GET /v1/documents/statuses` | No body | Array of [DocumentStatus](#documentstatus) |
 | `GET /v1/documents/{documentId}` | No body | [Document](#document) |
+| `PUT /v1/documents/{documentId}/cancel` | No body | [Document](#document) |
 | `DELETE /v1/documents/{documentId}` | No body | [JSON](#response-6) |
 | `PATCH /v1/documents/{documentId}` | [JSON](#request-11) | [Document](#document) |
 | `GET /v1/documents/{documentId}/download/{artifactName}` | No body | application/pdf bytes |
@@ -86,7 +87,7 @@ methods validate status and discard any returned data.
 | `POST /v1/verify` | [JSON](#request-28) | Envelope without data |
 | `PUT /v1/documents/{documentId}/signers/confirm-data` | [JSON](#request-29) | [Signer](#signer) |
 | `PUT /v1/signers/accept-terms` | No body | Envelope without data |
-| `POST /v1/signature` | image/png bytes; JPEG is rejected locally | Envelope without data |
+| `POST /v1/signature` | image/png or image/jpeg bytes | Envelope without data |
 | `GET /v1/signature/{signatureType}` | No body | image/* bytes |
 | `GET /v1/signers/{signerId}/documents` | No body | Array of [Document](#document) |
 | `GET /v1/signers/{signerId}/documents/search` | No body | Array of [Document](#document) |
@@ -118,7 +119,7 @@ methods validate status and discard any returned data.
 | `PUT /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}` | [JSON](#request-39) | [WebhookEndpoint](#webhookendpoint) |
 | `DELETE /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}` | No body | [JSON](#response-1) |
 | `GET /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}/secret` | No body | [WebhookSigningSecret](#webhooksigningsecret) |
-| `POST /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}/secret/rotate` | No body | [WebhookSigningSecret](#webhooksigningsecret) |
+| `POST /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}/secret/rotate` | Optional [JSON](#webhooksecretrotationrequest) | [WebhookSigningSecretRotation](#webhooksigningsecretrotation) |
 | `POST /v1/authentication/mfa/verify` | [JSON](#request-40) | [AuthSession](#authsession) |
 | `GET /v1/users/self/mfa` | No body | [MFAStatus](#mfastatus) |
 | `POST /v1/users/self/mfa/totp` | [JSON](#request-41) | [TOTPEnrollment](#totpenrollment) |
@@ -1031,7 +1032,15 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 {
   "status": 422,
   "message": "Validation failed",
-  "data": {}
+  "data": {},
+  "code": "Invalid",
+  "errors": [
+    {
+      "field": "full_name",
+      "code": "Required",
+      "message": "Full Name cannot be blank."
+    }
+  ]
 }
 ```
 
@@ -1146,6 +1155,11 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
   "id": "id_example_001",
   "account_id": "account_id_example_001",
   "template_id": "template_id_example_001",
+  "envelope_id": "envelope_example_001",
+  "envelope": {
+    "id": "envelope_example_001",
+    "name": "Example envelope"
+  },
   "name": "example",
   "status": "uploaded",
   "artifacts": {
@@ -1338,6 +1352,13 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
   "created_at": "2099-01-01T12:00:00Z",
   "limits": {
     "webhook_endpoints": 3
+  },
+  "signing_features": {
+    "DigitalCertificate": true,
+    "VerificationIdDocumentFaceMatchBasic": true,
+    "WhatsappNotification": true,
+    "VerificationBypass": true,
+    "Embed": true
   }
 }
 ```
@@ -1378,7 +1399,8 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
 ```json
 {
   "signer_id": "signer_id_example_001",
-  "url": "https://app.example.invalid/resource"
+  "url": "https://app.example.invalid/resource",
+  "embedded": false
 }
 ```
 
@@ -1792,7 +1814,8 @@ the numeric compatibility property is zero. A reminder consumes no document.
   "webhook_id": "delivery_example_001",
   "attempt": 2,
   "kind": "scheduled",
-  "will_retry": false
+  "will_retry": false,
+  "duration_ms": 184
 }
 ```
 
@@ -1800,6 +1823,7 @@ the numeric compatibility property is zero. A reminder consumes no document.
 
 ```json
 {
+  "resource": "activity_event_subscription",
   "id": "endpoint_id_example_001",
   "name": "ERP",
   "url": "https://app.example.invalid/webhooks/assinafy",
@@ -1822,6 +1846,23 @@ the numeric compatibility property is zero. A reminder consumes no document.
 ```json
 {
   "secret": "whsec_c3ludGhldGljLXNpZ25pbmcta2V5"
+}
+```
+
+### WebhookSecretRotationRequest
+
+```json
+{
+  "keep_previous": true
+}
+```
+
+### WebhookSigningSecretRotation
+
+```json
+{
+  "secret": "whsec_bmV3LXN5bnRoZXRpYy1zaWduaW5nLWtleQ==",
+  "previous_secret_expires_at": "2099-01-02T12:00:00Z"
 }
 ```
 
@@ -1940,6 +1981,7 @@ the numeric compatibility property is zero. A reminder consumes no document.
   "signer_count": "1",
   "completed_count": 1,
   "completed_at": "2099-01-01T12:00:00Z",
+  "certificated_at": "2099-01-01T12:00:01Z",
   "verified_at": "2099-01-01T12:00:00Z",
   "is_valid": true,
   "message": "Success"
@@ -2856,6 +2898,7 @@ Creation, get, update, add and remove return this shape; list returns an array o
 
 ```json
 {
+  "resource": "envelope",
   "id": "envelope_example_001",
   "name": "Example envelope",
   "message": "Please sign both documents.",
@@ -3196,7 +3239,7 @@ expired links return 302, which the SDK exposes instead of following to HTML.
 
 ## Scheduled sends
 
-These routes are available on staging. All results use the normal response envelope. List returns an array of ScheduledSend with pagination headers; cancel and send-now have no body and return the same complete model.
+All results use the normal response envelope. List returns an array of ScheduledSend with pagination headers; cancel and send-now have no body and return the same complete model.
 
 ### ScheduledAssignmentRequest
 
@@ -3278,6 +3321,7 @@ Complete `data` for creation and listing. Cancel returns `status: cancelled`. Su
   ],
   "status": "pending",
   "send_at": "2099-01-02T12:00:00Z",
+  "next_attempt_at": null,
   "assignment_id": null,
   "envelope_id": null,
   "failure_reason": null,
@@ -3288,7 +3332,7 @@ Complete `data` for creation and listing. Cancel returns `status: cancelled`. Su
 
 ## Document delivery details
 
-Available on staging. `GET /documents/{documentId}/watchers` takes no body and returns an array of the complete [Signer](#signer) model. The PUT result has the same shape; an empty `watcher_ids` array clears the list.
+`GET /documents/{documentId}/watchers` takes no body and returns an array of the complete [Signer](#signer) model. The PUT result has the same shape; an empty `watcher_ids` array clears the list.
 
 ### DocumentWatchersRequest
 

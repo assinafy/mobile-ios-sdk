@@ -123,7 +123,7 @@ All methods in this section are available through `client.auth`.
 | `resetPassword(_:)` | Public | `PUT /authentication/reset-password`; required JSON `email`, `new_password`; optional `token` | Documented `data.email`; SDK returns `Void` |
 | `resetPasswordAndReturnResponse(_:)` | Public | Same request as `resetPassword(_:)` | Canonical `EmailResponse` with `email` |
 | `getAPIKey()` | Account | `GET /users/api-keys` | `data.api_key: string\|null`; SDK returns `String?` |
-| `createAPIKey(_:)` | Account | `POST /users/api-keys`; required JSON `password` | `data.api_key: string\|null`; SDK requires a nonempty value and returns `String` |
+| `createAPIKey(_:)` | Account | Deprecated mobile API retained for source compatibility; `POST /users/api-keys`; required JSON `password` | `data.api_key: string\|null`; SDK requires a nonempty value and returns `String` |
 | `deleteAPIKey()` | Account | `DELETE /users/api-keys` | Documented `data: []`; returns `Void` |
 
 Two-factor login: `login(_:)` throws `MFARequiredError` carrying `mfaToken`.
@@ -436,7 +436,7 @@ signer code exactly where shown.
 | `acceptTerms(signerAccessCode:)` | Signer | `PUT /signers/accept-terms?signer-access-code={code}`; no JSON body | Bare envelope. The source-compatible `AcceptTermsResponse` is synthesized as `fullName: ""`, `email: ""`, `hasAcceptedTerms: true`; a legacy response body is still decoded. |
 | `acceptTermsWithoutResponse(signerAccessCode:)` | Signer | Same request as `acceptTerms(signerAccessCode:)` | Canonical bare-envelope handling; returns `Void` |
 | `verifyEmail(payload:)` | Signer | `POST /verify?signer-access-code={code}`; JSON contains only `verification-code` | Bare envelope; returns `Void`. `signerAccessCode` is never emitted in the body. |
-| `uploadSignature(signerAccessCode:type:imageData:reuse:)` | Signer | `POST /signature?signer-access-code={code}&type=signature\|initial[&reuse=true]`; body is PNG bytes (`image/png`) | Bare envelope; returns `Void` |
+| `uploadSignature(signerAccessCode:type:imageData:reuse:)` | Signer | `POST /signature?signer-access-code={code}&type=signature\|initial[&reuse=true]`; body is PNG (`image/png`) or JPEG (`image/jpeg`) bytes | Bare envelope; returns `Void` |
 | `uploadSignature(signerAccessCode:type:imageData:reusePreference:)` | Signer | Same request; `true` sends `reuse=true`, `false` sends `reuse=false`, and `nil` omits the preference | Bare envelope; returns `Void`. The older `reuse: false` overload omits the preference and preserves the server's existing choice |
 | `downloadSignature(signerAccessCode:type:)` | Signer | `GET /signature/{signatureType}?signer-access-code={code}` where the path value is `signature` or `initial` | Raw image `Data`; there is no redundant `type` query |
 | `getCurrentDocument(signerId:signerAccessCode:)` | Signer | `GET /signers/{signerId}/document?signer-access-code={code}` | `Document` -> `DocumentDetails`; the API omits pages and limits assignment items to this signer |
@@ -478,6 +478,7 @@ Unless marked public, document operations require account auth.
 | `downloadPage(documentId:pageId:)` | Account | `GET /documents/{documentId}/pages/{pageId}/download` | Raw image `Data` |
 | `activities(documentId:)` | Account | `GET /documents/{documentId}/activities`; default first page of 20, newest first | `[DocumentActivity]` |
 | `activities(documentId:params:)` | Account | Same path; required `ListParams` argument supports positive `page`, `per-page`, and `sort=id` or `-id` | `PaginatedResult<DocumentActivity>` with pagination headers |
+| `cancel(documentId:)` | Account | `PUT /documents/{documentId}/cancel`; no body | Cancelled `DocumentDetails`; retains the document, files, and history |
 | `delete(documentId:)` | Account | `DELETE /documents/{documentId}` | Documented `data: []`; returns `Void` |
 | `createFromTemplate(templateId:signers:options:accountId:)` | Account | `POST /accounts/{accountId}/templates/{templateId}/documents`; body below | `Document` -> `DocumentUploadResponse` |
 | `estimateCostFromTemplate(templateId:signers:accountId:)` | Account | `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`; exact estimate body below | `CostEstimate` |
@@ -591,7 +592,7 @@ The full creation body is:
 ```
 
 `method` and a nonempty `signers` array are required. Every creation signer must
-have `id`; descriptor fields are optional. Staging also accepts `sign_as`, supplied
+have `id`; descriptor fields are optional. `sign_as` is supplied
 through `signerCapacities`. `entries` is required and
 nonempty for `collect`. `display_settings` is a JSON object, never a JSON-encoded
 string. Its required fields are `left`, `top`, `width`, `height`, and `fontSize`;
@@ -609,7 +610,7 @@ field code `errors["method"] = "digital_certificate_requires_virtual_assignment"
 Assignment estimation deliberately removes signer descriptor IDs and steps,
 message, expiry, and copy receivers. A virtual estimate requires a nonempty
 `signers` array whose entries contain optional `verification_method`,
-`notification_methods`, and staging `sign_as`; `{}` means the Email defaults. A collect estimate
+`notification_methods`, and `sign_as`; `{}` means the Email defaults. A collect estimate
 requires the same page/field-placement `entries` objects used for creation:
 
 ```json
@@ -703,12 +704,13 @@ the `endpoints` routes manage each one.
 | Async SDK method | Exact request | Wire response and SDK result |
 | --- | --- | --- |
 | `listEndpoints(accountId:)` | `GET /accounts/{accountId}/webhooks/endpoints`; scope `account:read` | `data: [WebhookEndpoint]`, oldest first -> `[WebhookEndpoint]` |
-| `createEndpoint(_:accountId:)` | `POST /accounts/{accountId}/webhooks/endpoints`; required `url`, `email`, `events`; optional `name`, `is_active` (default `true`), `signing_enabled` (default `false`); scope `webhooks:write` | `WebhookEndpoint`, including one-time `secret` when signing is enabled. `403` past the plan limit; `400` when another endpoint uses the URL |
+| `createEndpoint(_:accountId:)` | `POST /accounts/{accountId}/webhooks/endpoints`; required HTTPS `url`, `email`, `events`; optional `name`, `is_active` (default `true`), `signing_enabled` (default `false`); scope `webhooks:write` | `WebhookEndpoint`, including one-time `secret` when signing is enabled. `403` past the plan limit; `400` when another endpoint uses the URL |
 | `getEndpoint(id:accountId:)` | `GET /accounts/{accountId}/webhooks/endpoints/{endpointId}`; scope `account:read` | `WebhookEndpoint` |
-| `updateEndpoint(id:_:accountId:)` | `PUT /accounts/{accountId}/webhooks/endpoints/{endpointId}`; any nonempty subset of `url`, `email`, `events`, `name`, `is_active`, `signing_enabled`; scope `webhooks:write` | Updated `WebhookEndpoint`. Enabling signing returns a newly generated secret once if none exists; disabling discards it |
+| `updateEndpoint(id:_:accountId:)` | `PUT /accounts/{accountId}/webhooks/endpoints/{endpointId}`; any nonempty subset of HTTPS `url`, `email`, `events`, `name`, `is_active`, `signing_enabled`; scope `webhooks:write` | Updated `WebhookEndpoint`. Enabling signing returns a newly generated secret once if none exists; disabling discards it |
 | `deleteEndpoint(id:accountId:)` | `DELETE /accounts/{accountId}/webhooks/endpoints/{endpointId}`; scope `webhooks:write` | Documented `data: []`; returns `Void` |
 | `signingSecret(endpointId:accountId:)` | `GET /accounts/{accountId}/webhooks/endpoints/{endpointId}/secret`; not available to OAuth applications | `data.secret` (`whsec_…`) -> `String`; `400` when signing is disabled |
-| `rotateSigningSecret(endpointId:accountId:)` | `POST /accounts/{accountId}/webhooks/endpoints/{endpointId}/secret/rotate`; scope `webhooks:write` | New `data.secret` -> `String`; the old secret stops working immediately |
+| `rotateSigningSecret(endpointId:accountId:)` | `POST /accounts/{accountId}/webhooks/endpoints/{endpointId}/secret/rotate`; no body; scope `webhooks:write` | New `data.secret` -> `String`; the old secret stops working immediately |
+| `rotateSigningSecret(endpointId:keepPrevious:accountId:)` | Same path; body `{ "keep_previous": bool }` | `WebhookSigningSecretRotation`; when true, `previousSecretExpiresAt` marks the 24-hour overlap |
 | `register(_:accountId:)` | `PUT /accounts/{accountId}/webhooks/subscriptions`; required `events: [string]`, `is_active: boolean`, `url: URI`, `email: email` | `WebhookSubscription` |
 | `get(accountId:)` | `GET /accounts/{accountId}/webhooks/subscriptions` | `WebhookSubscription` |
 | `delete(accountId:)` | Deprecated SDK alias for `PUT /accounts/{accountId}/webhooks/inactivate`; the API has no destructive subscription delete | Response discarded; returns `Void` |
@@ -825,7 +827,7 @@ complete encoded shape for public request models and query containers.
   `SignerReference.signer(...)` and descriptor values
   may also encode `verification_method`, `notification_methods`, and positive
   `step`. Creation requires an ID for every signer. `embeddedSignerIds` adds
-  `embedded: true`; `signerCapacities` adds staging `sign_as` by ID;
+  `embedded: true`; `signerCapacities` adds `sign_as` by ID;
   `maxTotalCredits: Decimal?` adds `max_total_credits`.
 - `AssignmentEntry`: `page_id` and nonempty `fields`. Every field encodes
   `signer_id`, `field_id`, and optional `display_settings`.
@@ -882,9 +884,8 @@ complete encoded shape for public request models and query containers.
 - `FieldJSONValidationItem`: `field_id` plus lossless `JSONValue`.
 - `WebhookRegisterPayload`: required `url`, `email`, `events`, and `is_active`.
   Omitted `events` at initialization uses `WebhookEventType.defaultEvents`.
-  The SDK requires an absolute HTTP or HTTPS URL without user information,
-  a valid email, and no blank event names. The API requires HTTPS and a public
-  destination for a new or changed URL; stored HTTP URLs remain addressable.
+  The SDK requires an absolute HTTPS URL without user information, a valid email,
+  and no blank event names. Stored HTTP URLs remain addressable for lookup and deletion.
 - `CreateWebhookEndpointPayload`: required `url`, `email`, `events`,
   `is_active`, `signing_enabled`; optional `name`. Omitted `events` uses
   `WebhookEventType.defaultEvents`. URL, email and event validation match
@@ -892,6 +893,8 @@ complete encoded shape for public request models and query containers.
 - `UpdateWebhookEndpointPayload`: partial `url`, `email`, `events`, `name`,
   `is_active` and `signing_enabled` (`NSNumber` for the Booleans). At least one
   change is required; set values are validated like creation.
+- `WebhookSigningSecretRotation`: new `secret` and nullable
+  `previous_secret_expires_at` for an overlapping rotation.
 - `VerifyMFAPayload`: required `mfa_token` and `code`.
 - `ConfirmTOTPPayload`: required `id` and `code`; optional `password` and
   `reauth_code`.
@@ -1033,7 +1036,7 @@ channel was used. The four verification counters add to `signature_requests`.
 - `DocumentVerification`: `hash: string`, `id?: string`,
   `agreement_code?: string` (printed on the document certificate), `status?: string`,
   `page_count?: string`, `signer_count?: string`, `completed_count?: integer`,
-  `completed_at?: date-time`, `verified_at: date-time`, `is_valid: boolean`,
+  `completed_at?: date-time`, `certificated_at?: date-time`, `verified_at: date-time`, `is_valid: boolean`,
   `message: string`. Unknown or invalid hashes return `is_valid: false` with
   the document-specific fields null.
 - `DocumentStatus`: `code: string`, `deletable: boolean`.
@@ -1463,13 +1466,13 @@ These are the explicit resource selectors:
 | --- | --- |
 | Assignment | `listAssignmentsWithAccountId:completion:`, `createAssignmentForDocument:signerIds:completion:`, `resendNotificationForDocument:assignmentId:signerId:completion:`, `resetExpirationWithDocumentId:assignmentId:expiresAt:completion:`, `resetExpirationWithDocumentId:assignmentId:newExpiresAt:completion:`, `estimateResendCostWithDocumentId:assignmentId:signerId:completion:`, `signWithDocumentId:assignmentId:signerAccessCode:fields:completion:`, `declineWithDocumentId:assignmentId:signerAccessCode:reason:completion:`, `listWhatsappNotificationsWithDocumentId:assignmentId:completion:`, `createAssignmentForDocument:payloadJSON:completion:`, `estimateAssignmentCostForDocument:payloadJSON:completion:`, `listWithQuery:accountId:completion:` |
 | Auth | `loginWithPayload:completion:`, `getAPIKeyWithCompletion:`, `createAPIKeyWithPayload:completion:`, `currentUserWithCompletion:`, `getNotificationPreferencesWithCompletion:`, `updateNotificationPreferences:completion:`, `statsWithParams:completion:`, `linkSocialLogin:completion:`, `socialLoginWithPayload:completion:`, `currentUserProfileWithCompletion:`, `changePasswordWithPayload:completion:`, `changePasswordAndReturnResponseWithPayload:completion:`, `requestPasswordResetWithPayload:completion:`, `requestPasswordResetAndReturnResponseWithPayload:completion:`, `resetPasswordWithPayload:completion:`, `resetPasswordAndReturnResponseWithPayload:completion:`, `deleteAPIKeyWithCompletion:`, `verifyMFAWithPayload:completion:`, `mfaStatusWithCompletion:`, `enrollTOTPWithLabel:completion:`, `confirmTOTPWithPayload:completion:`, `regenerateRecoveryCodesWithProof:completion:`, `removeMFAMethodWithId:proof:completion:` |
-| Document | `uploadDocument:accountId:completion:`, `listDocumentsWithAccountId:completion:`, `getDocumentWithId:completion:`, `deleteDocumentWithId:completion:`, `renameDocumentWithId:name:completion:`, `searchDocumentsWithTerm:status:accountId:completion:`, `uploadWithData:options:completion:`, `listWithDocumentListParams:accountId:completion:`, `searchWithSearch:status:page:perPage:accountId:completion:`, `searchWithSearch:status:sort:page:perPage:accountId:completion:`, `waitUntilReadyWithDocumentId:options:completion:`, `downloadArtifactWithDocumentId:artifact:completion:`, `downloadThumbnailWithDocumentId:completion:`, `downloadPageWithDocumentId:pageId:completion:`, `activitiesWithDocumentId:completion:`, `activitiesWithDocumentId:query:completion:`, `createFromTemplateWithTemplateId:signers:options:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:accountId:completion:`, `verifyWithSignatureHash:completion:`, `verifyDetailsWithSignatureHash:completion:`, `isFullySignedWithDocumentId:completion:`, `getSigningProgressWithDocumentId:completion:`, `listStatusesWithCompletion:`, `getPublicInfoWithDocumentId:completion:`, `sendPublicSignTokenWithDocumentId:payload:completion:`, `sendPublicSignTokenWithDocumentId:email:completion:`, `confirmSignerDataWithDocumentId:signerAccessCode:payload:completion:`, `confirmSignerDataAndReturnSignerWithDocumentId:signerAccessCode:payload:completion:`, `listWithQuery:accountId:completion:` |
+| Document | `uploadDocument:accountId:completion:`, `listDocumentsWithAccountId:completion:`, `getDocumentWithId:completion:`, `cancelDocumentWithId:completion:`, `deleteDocumentWithId:completion:`, `renameDocumentWithId:name:completion:`, `searchDocumentsWithTerm:status:accountId:completion:`, `uploadWithData:options:completion:`, `listWithDocumentListParams:accountId:completion:`, `searchWithSearch:status:page:perPage:accountId:completion:`, `searchWithSearch:status:sort:page:perPage:accountId:completion:`, `waitUntilReadyWithDocumentId:options:completion:`, `downloadArtifactWithDocumentId:artifact:completion:`, `downloadThumbnailWithDocumentId:completion:`, `downloadPageWithDocumentId:pageId:completion:`, `activitiesWithDocumentId:completion:`, `activitiesWithDocumentId:query:completion:`, `createFromTemplateWithTemplateId:signers:options:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:accountId:completion:`, `verifyWithSignatureHash:completion:`, `verifyDetailsWithSignatureHash:completion:`, `isFullySignedWithDocumentId:completion:`, `getSigningProgressWithDocumentId:completion:`, `listStatusesWithCompletion:`, `getPublicInfoWithDocumentId:completion:`, `sendPublicSignTokenWithDocumentId:payload:completion:`, `sendPublicSignTokenWithDocumentId:email:completion:`, `confirmSignerDataWithDocumentId:signerAccessCode:payload:completion:`, `confirmSignerDataAndReturnSignerWithDocumentId:signerAccessCode:payload:completion:`, `listWithQuery:accountId:completion:` |
 | Field | `createField:accountId:completion:`, `listFieldsWithAccountId:completion:`, `getFieldWithId:accountId:completion:`, `deleteFieldWithId:accountId:completion:`, `listWithFieldListParams:accountId:completion:`, `updateWithFieldId:payload:accountId:completion:`, `validateWithFieldId:value:signerAccessCode:accountId:completion:`, `validateMultipleWithItems:signerAccessCode:accountId:completion:`, `listFieldTypesWithCompletion:` |
 | OAuth | `protectedResourceMetadataWithCompletion:`, `authorizationServerMetadataWithIssuer:completion:`, `exchangeAuthorizationCode:completion:`, `refreshAccessToken:completion:`, `revokeToken:completion:`, `userInfoWithCompletion:` |
 | Signer | `createSigner:accountId:completion:`, `getSignerWithId:accountId:completion:`, `updateSignerWithId:payload:accountId:completion:`, `deleteSignerWithId:accountId:completion:`, `findSignerByEmail:accountId:completion:`, `getSelfWithSignerAccessCode:completion:`, `acceptTermsWithSignerAccessCode:completion:`, `acceptTermsWithoutResponseWithSignerAccessCode:completion:`, `verifyEmailWithPayload:completion:`, `uploadSignatureWithSignerAccessCode:type:imageData:reuse:completion:`, `uploadSignatureWithSignerAccessCode:type:imageData:reusePreference:completion:`, `downloadSignatureWithSignerAccessCode:type:completion:`, `getCurrentDocumentWithSignerId:signerAccessCode:completion:`, `listSignerDocumentsWithSignerId:signerAccessCode:params:completion:`, `searchSignerDocumentsWithSignerId:signerAccessCode:search:status:completion:`, `signMultipleDocumentsWithSignerAccessCode:documentIds:completion:`, `declineMultipleDocumentsWithSignerAccessCode:documentIds:reason:completion:`, `downloadSignerDocumentArtifactWithSignerId:documentId:artifact:completion:`, `downloadSignerDocumentArtifactWithSignerId:documentId:artifact:signerAccessCode:completion:`, `getSigningDocumentWithSignerAccessCode:hasAcceptedTerms:completion:`, `listDocumentsAsWorkspaceWithSignerId:params:completion:`, `searchDocumentsAsWorkspaceWithSignerId:search:completion:`, `listWithQuery:accountId:completion:` |
 | Tag | `listTagsWithAccountId:completion:`, `createTag:accountId:completion:`, `updateTagWithId:payload:accountId:completion:`, `deleteTagWithId:force:accountId:completion:`, `listWithTagListParams:accountId:completion:`, `deleteAndReturnStatusWithTagId:force:accountId:completion:`, `listDocumentTagsWithDocumentId:accountId:completion:`, `replaceDocumentTagsWithDocumentId:tagIds:accountId:completion:`, `appendDocumentTagsWithDocumentId:tagIds:accountId:completion:`, `detachDocumentTagWithDocumentId:tagId:accountId:completion:`, `detachDocumentTagAndReturnStatusWithDocumentId:tagId:accountId:completion:` |
 | Template | `listTemplatesWithAccountId:completion:`, `getTemplateWithId:accountId:completion:`, `deleteTemplateWithId:accountId:completion:`, `createWithName:pdfData:accountId:completion:`, `updateWithTemplateId:payload:accountId:completion:`, `listWithTemplateListParams:accountId:completion:`, `listWithQuery:accountId:completion:` |
-| Webhook | `registerWebhook:accountId:completion:`, `getWebhookWithAccountId:completion:`, `deleteWebhookWithAccountId:completion:`, `inactivateWebhookWithAccountId:completion:`, `inactivateWebhookAndReturnWithAccountId:completion:`, `listDispatchesWithAccountId:completion:`, `listEventTypesWithCompletion:`, `listDispatchesWithWebhookDispatchListParams:accountId:completion:`, `retryDispatchWithDispatchId:accountId:completion:`, `listWebhookEndpointsWithAccountId:completion:`, `createWebhookEndpoint:accountId:completion:`, `getWebhookEndpointWithId:accountId:completion:`, `updateWebhookEndpointWithId:payload:accountId:completion:`, `deleteWebhookEndpointWithId:accountId:completion:`, `webhookSigningSecretWithEndpointId:accountId:completion:`, `rotateWebhookSigningSecretWithEndpointId:accountId:completion:` |
+| Webhook | `registerWebhook:accountId:completion:`, `getWebhookWithAccountId:completion:`, `deleteWebhookWithAccountId:completion:`, `inactivateWebhookWithAccountId:completion:`, `inactivateWebhookAndReturnWithAccountId:completion:`, `listDispatchesWithAccountId:completion:`, `listEventTypesWithCompletion:`, `listDispatchesWithWebhookDispatchListParams:accountId:completion:`, `retryDispatchWithDispatchId:accountId:completion:`, `listWebhookEndpointsWithAccountId:completion:`, `createWebhookEndpoint:accountId:completion:`, `getWebhookEndpointWithId:accountId:completion:`, `updateWebhookEndpointWithId:payload:accountId:completion:`, `deleteWebhookEndpointWithId:accountId:completion:`, `webhookSigningSecretWithEndpointId:accountId:completion:`, `rotateWebhookSigningSecretWithEndpointId:accountId:completion:`, `rotateWebhookSigningSecretWithEndpointId:keepPrevious:accountId:completion:` |
 | Workspace | `createWorkspace:completion:`, `listWorkspacesWithCompletion:`, `getWorkspaceWithId:completion:`, `updateWorkspaceWithId:payload:completion:`, `deleteWorkspaceWithId:force:completion:`, `themeWithAccountId:completion:`, `statsWithParams:accountId:completion:`, `downloadLogoWithAccountId:completion:`, `uploadLogo:filename:contentType:accountId:completion:`, `deleteLogoWithAccountId:completion:`, `listWithQuery:completion:` |
 
 `ListParams` completion overloads remain Swift-only; Objective-C uses the
@@ -2122,9 +2125,8 @@ scope; `idempotencyKey` is readable. Changing credential scope preserves this he
 
 ## Scheduled sends
 
-Available on staging. Use its configured base URL; these routes are not yet listed
-in the production API. Scheduling saves the same assignment or envelope payload
-used for immediate creation, plus `send_at`. No document is reserved, notification
+Scheduling saves the same assignment or envelope payload used for immediate creation,
+plus `send_at`. No document is reserved, notification
 sent, or credit charged at scheduling time. The server validates the request now
 and executes it as the original member at current prices when due.
 
@@ -2151,17 +2153,18 @@ author has left). Idempotency keys are not supported for scheduling. Reconcile a
 uncertain creation by listing before creating another; the SDK never retries.
 
 `ScheduledSend` properties map to `id`, `type`, `document_ids`, `status`, `send_at`,
-`assignment_id`, `envelope_id`, `failure_reason`, `created_at`, and `processed_at`.
+`next_attempt_at`, `assignment_id`, `envelope_id`, `failure_reason`, `created_at`, and `processed_at`.
 Type is `assignment` or `envelope`; status is `pending`, `processing`, `sent`,
 `cancelled`, or `failed`. The two result IDs, reason and processing time are nullable.
-Times are ISO-8601 strings; future type/status strings remain readable.
+`next_attempt_at` is nullable and marks a postponed attempt. Times are ISO-8601 strings;
+future type/status strings remain readable.
 
 Complete requests and results: [scheduled-send payloads](PAYLOADS.md#scheduled-sends).
 
 ## Document watchers, signer capacities, and delivery history
 
-These routes and `sign_as` are available on staging. Each response uses the normal
-`{status, message, data}` envelope. Every operation has a main-queue completion form.
+These routes and `sign_as` use the normal `{status, message, data}` envelope.
+Every operation has a main-queue completion form.
 
 | SDK method | Request | Response data / authorization |
 | --- | --- | --- |
@@ -2199,8 +2202,8 @@ before assignment. See [complete examples](PAYLOADS.md#document-delivery-details
 ## Envelope reminder estimates and webhook tests
 
 `envelopes.estimateResendCost(envelopeId:signerId:accountId:)` mirrors
-`POST /accounts/{accountId}/envelopes/{envelopeId}/signers/{signerId}/estimate-resend-cost`
-on staging. It sends no body and returns `CostEstimate` using `total`, `breakdown`,
+`POST /accounts/{accountId}/envelopes/{envelopeId}/signers/{signerId}/estimate-resend-cost`.
+It sends no body and returns `CostEstimate` using `total`, `breakdown`,
 `credit_balance` and `has_sufficient_credits`. It prices one message per notification
 method for the whole envelope without sending, charging, or checking cooldowns.
 The real reminder may still refuse closed envelopes (409) or ineligible signers (400).
@@ -2218,8 +2221,8 @@ minutes are allowed; the receiver has ten seconds to answer. OAuth requires
 Full results: [reminder estimate](PAYLOADS.md#resendcostestimate) and
 [test delivery](PAYLOADS.md#webhooktestdelivery).
 
-Signature and initial uploads require PNG. JPEG/JPG data throws `ValidationError`
-before network I/O through every upload overload and completion adapter.
+Signature and initial uploads accept PNG and JPEG data. Other formats throw
+`ValidationError` before network I/O through every upload overload and completion adapter.
 
 ### Completion selectors for scheduled sends and delivery controls
 
@@ -2240,3 +2243,4 @@ async `completionHandler:` bridges do not provide that guarantee. `payloadJSON` 
 | documents | `signerCapacitiesWithDocumentId:completion:` |
 | documents | `notificationHistoryWithDocumentId:completion:` |
 | webhooks | `testEndpointWithEndpointId:accountId:completion:` |
+| webhooks | `rotateWebhookSigningSecretWithEndpointId:keepPrevious:accountId:completion:` |

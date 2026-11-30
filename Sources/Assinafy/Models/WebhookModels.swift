@@ -495,3 +495,17 @@ extension UpdateWebhookEndpointPayload: @unchecked Sendable {}
 struct WebhookSigningSecret: Decodable, Sendable {
     let secret: String
 }
+
+/// A rotated webhook signing secret and the optional overlap expiry for the replaced secret.
+@objcMembers
+public final class WebhookSigningSecretRotation: NSObject, Decodable {
+    public let secret: String
+    public let previousSecretExpiresAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case secret
+        case previousSecretExpiresAt = "previous_secret_expires_at"
+    }
+}
+
+extension WebhookSigningSecretRotation: @unchecked Sendable {}

@@ -440,7 +440,7 @@ public struct CreateAssignmentPayload: Sendable {
     public var copyReceivers: [String]?
     /// Signer IDs that must use an embed session; requires the workspace Embed feature.
     public var embeddedSignerIds: [String] = []
-    /// Staging: signer ID to exact sign_as code. Omitted signers use Sign; capacities print only on the certificate.
+    /// Signer ID to exact sign_as code. Omitted signers use Sign; capacities print only on the certificate.
     /// Read them back with DocumentResource.signerCapacities(documentId:).
     public var signerCapacities: [String: String] = [:]
     /// Optional spending ceiling in credits; nil leaves the server price uncapped.

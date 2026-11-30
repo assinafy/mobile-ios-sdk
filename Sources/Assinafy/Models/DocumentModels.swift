@@ -741,6 +741,8 @@ public final class DocumentVerification: NSObject {
     public let completedCount: Int?
     /// ISO-8601 time at which signing completed.
     public let completedAt: String?
+    /// ISO-8601 time at which certification was first recorded.
+    public let certificatedAt: String?
     /// ISO-8601 time at which verification was performed.
     public let verifiedAt: String?
     /// Whether the document and its certification are valid.
@@ -770,6 +772,7 @@ public final class DocumentVerification: NSObject {
             signerCount: signerCount,
             completedCount: completedCount,
             completedAt: completedAt,
+            certificatedAt: nil,
             verifiedAt: verifiedAt,
             isValid: isValid,
             message: message
@@ -789,7 +792,7 @@ public final class DocumentVerification: NSObject {
     ///   - verifiedAt: ISO-8601 verification time.
     ///   - isValid: Whether certification is valid.
     ///   - message: Verification explanation.
-    public init(
+    public convenience init(
         signatureHash: String? = nil,
         id: String? = nil,
         agreementCode: String?,
@@ -802,6 +805,37 @@ public final class DocumentVerification: NSObject {
         isValid: Bool,
         message: String? = nil
     ) {
+        self.init(
+            signatureHash: signatureHash,
+            id: id,
+            agreementCode: agreementCode,
+            status: status,
+            pageCount: pageCount,
+            signerCount: signerCount,
+            completedCount: completedCount,
+            completedAt: completedAt,
+            certificatedAt: nil,
+            verifiedAt: verifiedAt,
+            isValid: isValid,
+            message: message
+        )
+    }
+
+    /// Creates a document-verification result including the certification time.
+    public init(
+        signatureHash: String? = nil,
+        id: String? = nil,
+        agreementCode: String?,
+        status: String? = nil,
+        pageCount: String? = nil,
+        signerCount: String? = nil,
+        completedCount: Int? = nil,
+        completedAt: String? = nil,
+        certificatedAt: String?,
+        verifiedAt: String? = nil,
+        isValid: Bool,
+        message: String? = nil
+    ) {
         self.signatureHash = signatureHash
         self.id = id
         self.agreementCode = agreementCode
@@ -810,6 +844,7 @@ public final class DocumentVerification: NSObject {
         self.signerCount = signerCount
         self.completedCount = completedCount
         self.completedAt = completedAt
+        self.certificatedAt = certificatedAt
         self.verifiedAt = verifiedAt
         self.isValid = isValid
         self.message = message
@@ -827,6 +862,7 @@ extension DocumentVerification: Decodable {
         case signerCount = "signer_count"
         case completedCount = "completed_count"
         case completedAt = "completed_at"
+        case certificatedAt = "certificated_at"
         case verifiedAt = "verified_at"
         case isValid = "is_valid"
     }
@@ -845,6 +881,7 @@ extension DocumentVerification: Decodable {
             signerCount: try decodeFlexibleOptionalString(from: c, forKey: .signerCount),
             completedCount: try c.decodeIfPresent(Int.self, forKey: .completedCount),
             completedAt: try decodeFlexibleOptionalString(from: c, forKey: .completedAt),
+            certificatedAt: try decodeFlexibleOptionalString(from: c, forKey: .certificatedAt),
             verifiedAt: try decodeFlexibleOptionalString(from: c, forKey: .verifiedAt),
             isValid: isValid,
             message: try c.decodeIfPresent(String.self, forKey: .message)

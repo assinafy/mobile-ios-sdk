@@ -13,6 +13,8 @@ public final class ScheduledSend: NSObject, Decodable {
     public let status: String
     /// ISO-8601 planned send time. Due sends are processed every five minutes.
     public let sendAt: String
+    /// ISO-8601 time for a postponed attempt, or nil when the send was not held back.
+    public let nextAttemptAt: String?
     /// Assignment created by a successful assignment send.
     public let assignmentId: String?
     /// Envelope created by a successful envelope send.
@@ -26,7 +28,7 @@ public final class ScheduledSend: NSObject, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, type, status
-        case documentIds = "document_ids", sendAt = "send_at"
+        case documentIds = "document_ids", sendAt = "send_at", nextAttemptAt = "next_attempt_at"
         case assignmentId = "assignment_id", envelopeId = "envelope_id"
         case failureReason = "failure_reason", createdAt = "created_at", processedAt = "processed_at"
     }

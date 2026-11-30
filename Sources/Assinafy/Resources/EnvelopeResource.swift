@@ -4,7 +4,7 @@ import Foundation
 /// Creation requires the Envelopes feature; OAuth uses documents:read or documents:write.
 @objcMembers
 public final class EnvelopeResource: BaseResource, @unchecked Sendable {
-    /// Staging: mirrors `POST /accounts/{accountId}/scheduled-sends`. Saves an envelope for 1 hour–90 days ahead.
+    /// Mirrors `POST /accounts/{accountId}/scheduled-sends`. Saves an envelope for 1 hour–90 days ahead.
     /// No idempotency key is supported here. Manage the schedule through client.assignments.
     public func schedule(payload: CreateEnvelopePayload, sendAt: Date, accountId: String? = nil) async throws -> ScheduledSend {
         let body = ScheduledSendBody(payload: payload, sendAt: sendAt)
@@ -16,7 +16,7 @@ public final class EnvelopeResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.schedule(payload: CreateEnvelopePayload(jsonData: payloadJSON), sendAt: sendAt, accountId: accountId) }, completion: completion)
     }
 
-    /// Staging: mirrors `POST /accounts/{accountId}/envelopes/{envelopeId}/signers/{signerId}/estimate-resend-cost`.
+    /// Mirrors `POST /accounts/{accountId}/envelopes/{envelopeId}/signers/{signerId}/estimate-resend-cost`.
     /// Prices one reminder for the whole envelope without sending or checking the resend cooldown.
     public func estimateResendCost(envelopeId: String, signerId: String, accountId: String? = nil) async throws -> CostEstimate {
         let id = try requireId(signerId, name: "Signer ID")

@@ -17,7 +17,7 @@ import Foundation
 @objcMembers
 public final class DocumentResource: BaseResource, @unchecked Sendable {
 
-    /// Staging: mirrors `GET /documents/{documentId}/watchers`. Requires a direct workspace credential; OAuth is refused.
+    /// Mirrors `GET /documents/{documentId}/watchers`. Requires a direct workspace credential; OAuth is refused.
     public func watchers(documentId: String) async throws -> [Signer] {
         let id = try requireId(documentId, name: "Document ID")
         return try await call("Failed to fetch document watchers", request: .get("/documents/\(id)/watchers"))
@@ -28,7 +28,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.watchers(documentId: documentId) }, completion: completion)
     }
 
-    /// Staging: mirrors `PUT /documents/{documentId}/watchers`. Replaces up to ten workspace contacts; [] clears them.
+    /// Mirrors `PUT /documents/{documentId}/watchers`. Replaces up to ten workspace contacts; [] clears them.
     /// Watchers need email and receive an outcome notice without a document link or file. OAuth is refused.
     public func setWatchers(documentId: String, watcherIds: [String]) async throws -> [Signer] {
         let id = try requireId(documentId, name: "Document ID")
@@ -42,7 +42,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.setWatchers(documentId: documentId, watcherIds: watcherIds) }, completion: completion)
     }
 
-    /// Staging: mirrors `GET /documents/{documentId}/signer-capacities`. Empty before assignment; OAuth needs documents:read.
+    /// Mirrors `GET /documents/{documentId}/signer-capacities`. Empty before assignment; OAuth needs documents:read.
     public func signerCapacities(documentId: String) async throws -> [SignerCapacity] {
         let id = try requireId(documentId, name: "Document ID")
         return try await call("Failed to fetch signer capacities", request: .get("/documents/\(id)/signer-capacities"))
@@ -53,7 +53,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.signerCapacities(documentId: documentId) }, completion: completion)
     }
 
-    /// Staging: mirrors `GET /documents/{documentId}/notification-history`. Includes delivery/open times; OAuth needs documents:read.
+    /// Mirrors `GET /documents/{documentId}/notification-history`. Includes delivery/open times; OAuth needs documents:read.
     public func notificationHistory(documentId: String) async throws -> [DocumentNotificationHistory] {
         let id = try requireId(documentId, name: "Document ID")
         return try await call("Failed to fetch notification history", request: .get("/documents/\(id)/notification-history"))
@@ -364,6 +364,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         )
     }
 
+    /// Mirrors `PUT /documents/{documentId}/cancel`, retaining the document and its history.
+    public func cancel(documentId: String) async throws -> DocumentDetails {
+        let did = try requireId(documentId, name: "Document ID")
+        return try await call("Failed to cancel document", request: .put("/documents/\(did)/cancel"))
+    }
+
     /// Permanently deletes a document from the workspace.
     ///
     /// - Parameters:
@@ -643,6 +649,15 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         completion: @escaping (Error?) -> Void
     ) {
         withVoidCompletion({ try await self.delete(documentId: documentId) }, completion: completion)
+    }
+
+    /// Cancels a document without deleting it and delivers the result on the main queue.
+    @objc(cancelDocumentWithId:completion:)
+    public func cancel(
+        documentId: String,
+        completion: @escaping (DocumentDetails?, Error?) -> Void
+    ) {
+        withCompletion({ try await self.cancel(documentId: documentId) }, completion: completion)
     }
 
     /// Renames a document and delivers the result on the **main queue**.

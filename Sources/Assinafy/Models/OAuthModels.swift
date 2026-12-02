@@ -513,6 +513,9 @@ public final class OAuthTokenPayload: NSObject, Encodable {
     /// Validates that the payload carries the fields its grant type requires.
     func validate() throws {
         guard !clientId.isBlank else { throw ValidationError("OAuth client ID is required") }
+        guard clientSecret == nil else {
+            throw ValidationError("OAuth mobile clients must not send a client secret")
+        }
         switch grantType {
         case "authorization_code":
             guard code?.isBlank == false else {

@@ -377,6 +377,22 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.replaceDocumentTags(documentId: documentId, tagIds: tagIds, accountId: accountId) }, completion: completion)
     }
 
+    /// Completion form retained for the deprecated `tagNames` label.
+    @objc(replaceDocumentTagsWithDocumentId:tagNames:accountId:completion:)
+    @available(*, deprecated, renamed: "replaceDocumentTags(documentId:tagIds:accountId:completion:)")
+    public func replaceDocumentTags(
+        documentId: String,
+        tagNames: [String],
+        accountId: String?,
+        completion: @escaping ([Tag]?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.replaceDocumentTags(
+                documentId: documentId, tagIds: tagNames, accountId: accountId
+            )
+        }, completion: completion)
+    }
+
     /// Completion form of `appendDocumentTags`; delivers the result on the main queue.
     @objc(appendDocumentTagsWithDocumentId:tagIds:accountId:completion:)
     public func appendDocumentTags(
@@ -386,6 +402,22 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         completion: @escaping ([Tag]?, Error?) -> Void
     ) {
         withCompletion({ try await self.appendDocumentTags(documentId: documentId, tagIds: tagIds, accountId: accountId) }, completion: completion)
+    }
+
+    /// Completion form retained for the deprecated `tagNames` label.
+    @objc(appendDocumentTagsWithDocumentId:tagNames:accountId:completion:)
+    @available(*, deprecated, renamed: "appendDocumentTags(documentId:tagIds:accountId:completion:)")
+    public func appendDocumentTags(
+        documentId: String,
+        tagNames: [String],
+        accountId: String?,
+        completion: @escaping ([Tag]?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.appendDocumentTags(
+                documentId: documentId, tagIds: tagNames, accountId: accountId
+            )
+        }, completion: completion)
     }
 
     /// Completion form of `detachDocumentTag`; delivers the result on the main queue.

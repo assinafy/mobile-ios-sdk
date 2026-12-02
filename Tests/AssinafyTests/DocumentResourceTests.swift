@@ -313,6 +313,24 @@ final class DocumentResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1/pages/page1/download")
     }
 
+    func testCertificatedImageRendersSendArtifactQuery() async throws {
+        mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 200))
+        _ = try await resource.downloadCertificatedThumbnail(documentId: "doc1")
+        XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1/thumbnail")
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [URLQueryItem(name: "artifact", value: "certificated")]
+        )
+
+        mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 200))
+        _ = try await resource.downloadCertificatedPage(documentId: "doc1", pageId: "page1")
+        XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1/pages/page1/download")
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [URLQueryItem(name: "artifact", value: "certificated")]
+        )
+    }
+
     // MARK: - Verify
 
     func testVerifyUsesSignatureHashEndpoint() async throws {

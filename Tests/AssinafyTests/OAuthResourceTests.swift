@@ -318,6 +318,28 @@ final class OAuthResourceTests: XCTestCase {
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
 
+    func testMobileOAuthRejectsClientSecretsBeforeSending() async {
+        let token = OAuthTokenPayload.authorizationCode(
+            code: "code",
+            redirectURI: "https://app.example.invalid/callback",
+            codeVerifier: OAuthPKCE().codeVerifier,
+            clientId: "client",
+            clientSecret: "must-not-ship"
+        )
+        await assertThrowsValidationError {
+            _ = try await self.oauth.exchangeAuthorizationCode(token)
+        }
+
+        await assertThrowsValidationError {
+            try await self.oauth.revoke(
+                OAuthRevokePayload(
+                    token: "refresh", clientId: "client", clientSecret: "must-not-ship"
+                )
+            )
+        }
+        XCTAssertTrue(mock.allRequests.isEmpty)
+    }
+
     func testExchangeAuthorizationCodePostsFlatRFC6749Body() async throws {
         mock.stubJSON([
             "access_token": "at-1",

@@ -403,6 +403,16 @@ extension TemplateSigner {
     /// Validates the fields required when actually creating a document.
     func validateForDocumentCreation() throws {
         try validateRoleId()
+        try validateSignerDelivery(
+            verificationMethod: verificationMethod,
+            notificationMethods: notificationMethods
+        )
+        if embedded,
+           let verificationMethod,
+           verificationMethod != SignerVerificationMethod.email.rawValue,
+           verificationMethod != SignerVerificationMethod.whatsapp.rawValue {
+            throw ValidationError("Embedded signers require Email or Whatsapp verification")
+        }
         if let id {
             guard !id.isBlank else { throw ValidationError("Signer ID cannot be empty") }
         } else if let email {
@@ -416,6 +426,10 @@ extension TemplateSigner {
     /// Signer identity and signing steps are omitted from this payload.
     func costEstimatePayload() throws -> TemplateSignerCostEstimatePayload {
         try validateRoleId()
+        try validateSignerDelivery(
+            verificationMethod: verificationMethod,
+            notificationMethods: notificationMethods
+        )
         return TemplateSignerCostEstimatePayload(
             roleId: roleId,
             verificationMethod: verificationMethod,

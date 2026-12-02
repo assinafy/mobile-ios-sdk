@@ -224,6 +224,40 @@ final class CredentialScopeTests: XCTestCase {
         assertNoCredential("/documents/doc1/signers/confirm-data")
     }
 
+    func testSignerScopedDocumentRoutesSendOnlyTheAccessCode() async throws {
+        let documents = DocumentResource(http: mock, defaultAccountId: "acc")
+        let expected = [URLQueryItem(name: "signer-access-code", value: "code")]
+
+        mock.stubEnvelope(documentDetailsJSON)
+        _ = try await documents.get(documentId: "doc1", signerAccessCode: "code")
+        assertNoCredential("/documents/doc1")
+        XCTAssertEqual(mock.lastRequest?.queryItems, expected)
+
+        for operation in [
+            { try await documents.downloadArtifact(
+                documentId: "doc1", artifact: .original, signerAccessCode: "code"
+            ) },
+            { try await documents.downloadThumbnail(
+                documentId: "doc1", signerAccessCode: "code"
+            ) },
+            { try await documents.downloadPage(
+                documentId: "doc1", pageId: "page1", signerAccessCode: "code"
+            ) },
+        ] {
+            mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 200))
+            _ = try await operation()
+            XCTAssertEqual(mock.lastRequest?.credential, .withheld)
+            XCTAssertEqual(mock.lastRequest?.queryItems, expected)
+        }
+
+        let idle = MockHTTPClient()
+        let guarded = DocumentResource(http: idle)
+        await assertThrowsValidationError {
+            _ = try await guarded.get(documentId: "doc1", signerAccessCode: " ")
+        }
+        XCTAssertTrue(idle.allRequests.isEmpty)
+    }
+
     // MARK: - Workspace routes keep the credential
 
     func testWorkspaceScopedRoutesKeepTheCredential() async throws {

@@ -99,28 +99,57 @@ final class AssignmentPayloadTests: XCTestCase {
 
     func testAcceptsDescriptorSignerObjects() {
         let payload = CreateAssignmentPayload(
-            signers: [.descriptor(id: "s1", verificationMethod: "email", notificationMethods: ["email"])]
+            signers: [.descriptor(id: "s1", verificationMethod: "Email", notificationMethods: ["Email"])]
         )
         let body = try! buildAssignmentBody(payload)
         XCTAssertEqual(body.signers[0].id, "s1")
-        XCTAssertEqual(body.signers[0].verificationMethod, "email")
+        XCTAssertEqual(body.signers[0].verificationMethod, "Email")
     }
 
     func testAllowsEstimationPayloadsWithoutSignerIDs() {
         let payload = CreateAssignmentPayload(
-            signers: [.descriptor(verificationMethod: "email")]
+            signers: [.descriptor(verificationMethod: "Email")]
         )
         let body = try! buildAssignmentEstimateBody(payload)
-        XCTAssertEqual(body.signers?[0].verificationMethod, "email")
+        XCTAssertEqual(body.signers?[0].verificationMethod, "Email")
     }
 
     func testEstimateCostAcceptsSignerDescriptorsWithoutIDs() {
         let payload = CreateAssignmentPayload(
-            signers: [.descriptor(verificationMethod: "email", notificationMethods: ["whatsapp"])]
+            signers: [.descriptor(verificationMethod: "Whatsapp", notificationMethods: ["Whatsapp"])]
         )
         let body = try! buildAssignmentEstimateBody(payload)
-        XCTAssertEqual(body.signers?[0].verificationMethod, "email")
-        XCTAssertEqual(body.signers?[0].notificationMethods, ["whatsapp"])
+        XCTAssertEqual(body.signers?[0].verificationMethod, "Whatsapp")
+        XCTAssertEqual(body.signers?[0].notificationMethods, ["Whatsapp"])
+    }
+
+    func testRejectsUnsupportedOrMismatchedSignerDelivery() {
+        for signer in [
+            SignerReference.descriptor(id: "s1", verificationMethod: "email"),
+            .descriptor(id: "s1", notificationMethods: ["Email", "Whatsapp"]),
+            .descriptor(id: "s1", verificationMethod: "Email", notificationMethods: ["Whatsapp"]),
+            .descriptor(id: "s1", verificationMethod: "Whatsapp", notificationMethods: ["Email"]),
+        ] {
+            XCTAssertThrowsError(
+                try buildAssignmentBody(CreateAssignmentPayload(signers: [signer]))
+            ) { error in
+                XCTAssertTrue(error is ValidationError)
+            }
+        }
+    }
+
+    func testAcceptsBiometricVerificationWithOneNotification() throws {
+        let payload = CreateAssignmentPayload(signers: [
+            .descriptor(
+                id: "s1",
+                verificationMethod: "IdDocumentFaceMatchBasic",
+                notificationMethods: ["Email"]
+            )
+        ])
+
+        let body = try buildAssignmentBody(payload)
+        XCTAssertEqual(body.signers.first?.verificationMethod, "IdDocumentFaceMatchBasic")
+        XCTAssertEqual(body.signers.first?.notificationMethods, ["Email"])
     }
 
     func testCreateRejectsDescriptorWithoutSignerID() {
@@ -348,7 +377,7 @@ final class AssignmentResourceTests: XCTestCase {
     func testEstimateCostAcceptsSignerDescriptorsWithoutIDs() async throws {
         mock.stubEnvelope(["total": 0])
         let payload = CreateAssignmentPayload(
-            signers: [.descriptor(verificationMethod: "email")]
+            signers: [.descriptor(verificationMethod: "Email")]
         )
         _ = try await resource.estimateCost(documentId: "doc1", payload: payload)
         XCTAssertEqual(mock.lastRequest?.method, .post)

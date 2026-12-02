@@ -356,7 +356,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     /// - Parameters:
     ///   - signerAccessCode: The signer access code from the signing URL.
     ///   - type: The type of image to download (signature or initial).
-    /// - Returns: The raw image data (PNG).
+    /// - Returns: The raw image data (PNG or JPEG).
     public func downloadSignature(
         signerAccessCode: String,
         type: SignatureType

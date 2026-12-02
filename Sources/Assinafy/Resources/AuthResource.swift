@@ -1,11 +1,10 @@
 import Foundation
 
-/// Manages Assinafy authentication and user API-key endpoints.
+/// Manages Assinafy authentication and current-user endpoints.
 ///
 /// Access this resource through ``AssinafyClient/auth``.
 ///
-/// Login and password-reset calls do not require credentials. API-key endpoints
-/// require a bearer-token client because they operate on the authenticated user.
+/// Login and password-reset calls do not require credentials.
 @objcMembers
 public final class AuthResource: BaseResource, @unchecked Sendable {
 
@@ -178,31 +177,23 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
         )
     }
 
-    /// Retrieves the masked user API key, when one exists.
+    /// Retained for source compatibility; API-key management is not a mobile API operation.
+    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
     public func getAPIKey() async throws -> String? {
-        let response: APIKeyResponse = try await call(
-            "Failed to fetch API key",
-            request: .get("/users/api-keys")
-        )
-        return response.apiKey
+        throw ValidationError("API-key management is unavailable in the mobile SDK")
     }
 
-    /// Creates a new user API key. The API replaces any previous key.
-    @available(*, deprecated, message: "Create API keys outside mobile applications; use OAuth for marketplace integrations.")
+    /// Retained for source compatibility; API-key creation is not a mobile API operation.
+    @available(*, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations.")
     public func createAPIKey(_ payload: CreateAPIKeyPayload) async throws -> String {
-        let response: APIKeyResponse = try await call(
-            "Failed to create API key",
-            request: try APIRequest.post("/users/api-keys", body: payload)
-        )
-        guard let apiKey = response.apiKey, !apiKey.isEmpty else {
-            throw AssinafySDKError("API key response contained no api_key")
-        }
-        return apiKey
+        _ = payload
+        throw ValidationError("API-key creation is unavailable in the mobile SDK")
     }
 
-    /// Deletes the current user API key.
+    /// Retained for source compatibility; API-key management is not a mobile API operation.
+    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
     public func deleteAPIKey() async throws {
-        try await callVoid("Failed to delete API key", request: .delete("/users/api-keys"))
+        throw ValidationError("API-key management is unavailable in the mobile SDK")
     }
 
     // MARK: Two-factor authentication
@@ -295,6 +286,7 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
 
     /// Retrieves the masked API key and delivers the result on the **main queue**.
     @objc(getAPIKeyWithCompletion:)
+    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
     public func getAPIKey(completion: @escaping (NSString?, Error?) -> Void) {
         withOptionalCompletion({ (try await self.getAPIKey()) as NSString? }, completion: completion)
     }
@@ -423,6 +415,7 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
 
     /// Completion form of `deleteAPIKey`; delivers the result on the main queue.
     @objc(deleteAPIKeyWithCompletion:)
+    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
     public func deleteAPIKey(
         completion: @escaping (Error?) -> Void
     ) {

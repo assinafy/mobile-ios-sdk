@@ -9,7 +9,7 @@ A dependency-free Swift 6.3+ SDK (language mode 6) for the Assinafy v1 API. It s
 Add this repository as a Swift Package in Xcode, or declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.16.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.17.0")
 ```
 
 The product is `Assinafy`. Import it with `import Assinafy`.
@@ -99,7 +99,6 @@ The helper creates a virtual email assignment. For full control, call `documents
 
 | Verification | Requirements | Experience |
 | --- | --- | --- |
-| `Bypass` | VerificationBypass feature enabled | No OTP; optionally embedded without notification |
 | `Email` | Exactly one Email notification | OTP checked by `signers.verifyEmail` before native signing |
 | `Whatsapp` | Enabled feature, phone, and one Whatsapp notification | OTP through Whatsapp |
 | `IdDocumentFaceMatchBasic` | Enabled feature, CPF, and Email or Whatsapp | Explicit consent, ID capture, and selfie; workspace review may be required |

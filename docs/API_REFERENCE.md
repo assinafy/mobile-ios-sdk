@@ -122,9 +122,6 @@ All methods in this section are available through `client.auth`.
 | `requestPasswordResetAndReturnResponse(_:)` | Public | Same request as `requestPasswordReset(_:)` | Canonical `EmailResponse` with `email` |
 | `resetPassword(_:)` | Public | `PUT /authentication/reset-password`; required JSON `email`, `new_password`; optional `token` | Documented `data.email`; SDK returns `Void` |
 | `resetPasswordAndReturnResponse(_:)` | Public | Same request as `resetPassword(_:)` | Canonical `EmailResponse` with `email` |
-| `getAPIKey()` | Account | `GET /users/api-keys` | `data.api_key: string\|null`; SDK returns `String?` |
-| `createAPIKey(_:)` | Account | Deprecated mobile API retained for source compatibility; `POST /users/api-keys`; required JSON `password` | `data.api_key: string\|null`; SDK requires a nonempty value and returns `String` |
-| `deleteAPIKey()` | Account | `DELETE /users/api-keys` | Documented `data: []`; returns `Void` |
 
 Two-factor login: `login(_:)` throws `MFARequiredError` carrying `mfaToken`.
 The challenge is single-use and expires five minutes after login. Pass it with
@@ -134,8 +131,14 @@ receives `NSError` in `ASFErrorDomain.mfaRequired` (code `401`) with
 `confirmTOTP(_:)` and `regenerateRecoveryCodes(_:)` are returned only once.
 
 `NotificationPreferences` exposes thirteen Boolean wire keys. Updates accept any
-nonempty subset. The four contract preferences default to `true` when absent from
-an older response; the nine-argument initializer uses the same defaults.
+nonempty subset. A missing response key defaults to `true`, matching the API's
+enabled-by-default preferences.
+
+The deprecated `getAPIKey()`, `createAPIKey(_:)`, and `deleteAPIKey()` symbols
+remain source compatible but throw `ValidationError` without sending a request.
+Their completion forms behave the same and deliver the error on the main queue;
+`CreateAPIKeyPayload` remains only as the deprecated method's parameter type.
+API-key lifecycle is not part of the mobile API contract.
 
 ```json
 {
@@ -178,7 +181,7 @@ with no `client_secret`, and every `clientSecret` parameter below stays `nil`.
 | `authorizationServerMetadata(issuer:)` | Public | `GET {issuer}/.well-known/oauth-authorization-server` on the authorization server's own host | Flat object -> `OAuthAuthorizationServerMetadata` |
 | `exchangeAuthorizationCode(_:)` | Public | `POST /oauth/token`; form body below with `grant_type=authorization_code` | Flat object -> `OAuthTokenResponse` |
 | `refreshAccessToken(_:)` | Public | `POST /oauth/token`; form body below with `grant_type=refresh_token` | Flat object -> `OAuthTokenResponse` |
-| `revoke(_:)` | Public | `POST /oauth/revoke`; form fields `token`, `client_id` required, optional `token_type_hint`, `client_secret` | Empty `200`; returns `Void` |
+| `revoke(_:)` | Public | `POST /oauth/revoke`; form fields `token`, `client_id` required, optional `token_type_hint` | Empty `200`; returns `Void` |
 | `userInfo()` | Account | `GET /oauth/userinfo`, presenting the OAuth access token as the bearer credential | Flat claims object -> `OAuthUserInfo` |
 
 `authorizationURL(for:)` and `OAuthAuthorizationRequest.authorizationURL(endpoint:)`
@@ -236,8 +239,9 @@ client_id=cli_2b9e44d1&code=ac_7f3c1d92b4a64e08&code_verifier=dBjftJeZ4CVP-mB92K
 client_id=cli_2b9e44d1&grant_type=refresh_token&refresh_token=rt_6a2f08c5e1b74d39
 ```
 
-`code`, `redirect_uri`, `code_verifier`, `refresh_token`, `client_secret`, and
-`resource` are omitted when `nil`. Each request is sent once, follows no
+`code`, `redirect_uri`, `code_verifier`, `refresh_token`, and `resource` are
+omitted when `nil`. The source-compatible `clientSecret` property must be `nil`;
+the SDK rejects a supplied secret before I/O. Each request is sent once, follows no
 redirect, and is never retried: a code is single-use and expires 60 seconds
 after approval, and a retried or redirected refresh could resend a refresh token
 the first attempt already retired. A `3xx` answer throws `APIError` carrying
@@ -471,11 +475,17 @@ Unless marked public, document operations require account auth.
 | `search(search:status:page:perPage:accountId:)` | Account | Same path; optional `search`, `status`; required Swift pagination arguments below `1` are omitted, otherwise emit `page`, `per-page` | Same result |
 | `search(search:status:sort:page:perPage:accountId:)` | Account | Same path; optional `search`, `status`, `sort=name\|updated_at` (prefix `-` for descending), and positive `page`, `per-page`; the optional `sort` argument is explicit | Same result |
 | `get(documentId:)` | Account | `GET /documents/{documentId}` | `Document` -> `DocumentDetails` |
+| `get(documentId:signerAccessCode:)` | Signer | `GET /documents/{documentId}?signer-access-code={code}` | `Document` -> `DocumentDetails` |
 | `rename(documentId:name:)` | Account | `PATCH /documents/{documentId}`; JSON `{ "name": string }` | Updated `DocumentDetails` |
 | `waitUntilReady(documentId:options:)` | Account | Local polling helper over `GET /documents/{documentId}` | Returns `DocumentUploadResponse` at `metadata_ready`, `pending_signature`, `pending_identity_review`, `certificating`, or `certificated`; throws `AssinafySDKError` on `failed`, `expired`, `rejected_by_signer`, `rejected_by_user`, or timeout; invalid intervals throw `ValidationError` |
 | `downloadArtifact(documentId:artifact:)` | Account | `GET /documents/{documentId}/download/{artifact}` | Raw PDF/ZIP `Data` |
+| `downloadArtifact(documentId:artifact:signerAccessCode:)` | Signer | `GET /documents/{documentId}/download/{artifact}?signer-access-code={code}` | Raw PDF/ZIP `Data` |
 | `downloadThumbnail(documentId:)` | Account | `GET /documents/{documentId}/thumbnail` | Raw image `Data` |
+| `downloadCertificatedThumbnail(documentId:)` | Account | `GET /documents/{documentId}/thumbnail?artifact=certificated` | Raw image `Data` |
+| `downloadThumbnail(documentId:signerAccessCode:)` | Signer | `GET /documents/{documentId}/thumbnail?signer-access-code={code}` | Raw image `Data` |
 | `downloadPage(documentId:pageId:)` | Account | `GET /documents/{documentId}/pages/{pageId}/download` | Raw image `Data` |
+| `downloadCertificatedPage(documentId:pageId:)` | Account | `GET /documents/{documentId}/pages/{pageId}/download?artifact=certificated` | Raw image `Data` |
+| `downloadPage(documentId:pageId:signerAccessCode:)` | Signer | `GET /documents/{documentId}/pages/{pageId}/download?signer-access-code={code}` | Raw image `Data` |
 | `activities(documentId:)` | Account | `GET /documents/{documentId}/activities`; default first page of 20, newest first | `[DocumentActivity]` |
 | `activities(documentId:params:)` | Account | Same path; required `ListParams` argument supports positive `page`, `per-page`, and `sort=id` or `-id` | `PaginatedResult<DocumentActivity>` with pagination headers |
 | `cancel(documentId:)` | Account | `PUT /documents/{documentId}/cancel`; no body | Cancelled `DocumentDetails`; retains the document, files, and history |
@@ -500,7 +510,10 @@ Other optional signer keys are `verification_method=Email|Whatsapp|DigitalCertif
 `notification_methods: [Email|Whatsapp]`, and positive `step`. Optional top-level
 keys are `editor_fields: [{field_id, value}]`, `name`, `message`, `expires_at`,
 and `tags`. Here, and only here, `tags` are tag **names** that the API may create;
-the document-tag attachment endpoints use tag IDs.
+the document-tag attachment endpoints use tag IDs. When supplied,
+`notification_methods` contains exactly one value. Email and Whatsapp
+verification require their matching notification; certificate and biometric
+verification accept either notification channel.
 
 Creation returns an `uploaded` document before background processing completes;
 `assignment` can be null until it reaches `pending_signature`. Processing failures
@@ -774,7 +787,6 @@ complete encoded shape for public request models and query containers.
 - `ChangePasswordPayload`: required `email`, `password`, `new_password`.
 - `RequestPasswordResetPayload`: required `email`.
 - `ResetPasswordPayload`: required `email`, `new_password`; optional `token`.
-- `CreateAPIKeyPayload`: required `password`.
 - `UpdateNotificationPreferencesPayload`: any nonempty subset of the thirteen
   case-sensitive Boolean notification keys shown above. `nil` values are
   omitted and explicit `false` values are encoded.
@@ -854,6 +866,8 @@ complete encoded shape for public request models and query containers.
   signer `id` or `email`. The email initializer accepts optional `name` and
   `whatsapp_phone_number` for a new signer. Other optional values are
   `verification_method`, `notification_methods`, and positive `step`.
+  Verification and notification pairing follows the document-creation rules above;
+  embedded signers accept only Email or Whatsapp verification.
   Template cost estimation removes all signer identity fields and steps.
   Use `TemplateSigner(roleId:email:name:whatsappPhoneNumber:verificationMethod:notificationMethods:step:)`
   for email lookup/creation; existing `id:` initializers remain available.
@@ -959,7 +973,6 @@ wire names; `?` means nullable or conditionally present.
   `confirmed_at?: date-time`, `last_used_at?: date-time`.
 - `TOTPEnrollment`: `id: string`, `secret: string` (base32),
   `provisioning_uri: string` (`otpauth://`).
-- `ApiKey`: `api_key?: string`.
 - `EmailResponse`: `email: string`.
 - `SelfResponse` is the compatibility view containing `user: User` and
   `accounts: [Account]`; the direct v1 user response is exposed by
@@ -1198,8 +1211,8 @@ The contract event constants on `WebhookEventType` are:
   virtual.
 - `SignerVerificationMethod` encodes `.email`, `.whatsapp`, and
   `.digitalCertificate` as `Email`, `Whatsapp`, and `DigitalCertificate`.
-  Bypass and biometric assignments use the raw-string `Bypass` and
-  `IdDocumentFaceMatchBasic` forms to preserve exhaustive switches over this enum.
+  Biometric assignments use the raw-string `IdDocumentFaceMatchBasic` form to
+  preserve exhaustive switches over this enum.
   `SignerNotificationMethod` encodes `.email` and `.whatsapp` the same way.
   `SignerReference.signer(id:verification:notifications:step:)` and
   `TemplateSigner(roleId:id:verification:notifications:step:)` take these
@@ -1465,12 +1478,12 @@ These are the explicit resource selectors:
 | Resource | Completion selectors |
 | --- | --- |
 | Assignment | `listAssignmentsWithAccountId:completion:`, `createAssignmentForDocument:signerIds:completion:`, `resendNotificationForDocument:assignmentId:signerId:completion:`, `resetExpirationWithDocumentId:assignmentId:expiresAt:completion:`, `resetExpirationWithDocumentId:assignmentId:newExpiresAt:completion:`, `estimateResendCostWithDocumentId:assignmentId:signerId:completion:`, `signWithDocumentId:assignmentId:signerAccessCode:fields:completion:`, `declineWithDocumentId:assignmentId:signerAccessCode:reason:completion:`, `listWhatsappNotificationsWithDocumentId:assignmentId:completion:`, `createAssignmentForDocument:payloadJSON:completion:`, `estimateAssignmentCostForDocument:payloadJSON:completion:`, `listWithQuery:accountId:completion:` |
-| Auth | `loginWithPayload:completion:`, `getAPIKeyWithCompletion:`, `createAPIKeyWithPayload:completion:`, `currentUserWithCompletion:`, `getNotificationPreferencesWithCompletion:`, `updateNotificationPreferences:completion:`, `statsWithParams:completion:`, `linkSocialLogin:completion:`, `socialLoginWithPayload:completion:`, `currentUserProfileWithCompletion:`, `changePasswordWithPayload:completion:`, `changePasswordAndReturnResponseWithPayload:completion:`, `requestPasswordResetWithPayload:completion:`, `requestPasswordResetAndReturnResponseWithPayload:completion:`, `resetPasswordWithPayload:completion:`, `resetPasswordAndReturnResponseWithPayload:completion:`, `deleteAPIKeyWithCompletion:`, `verifyMFAWithPayload:completion:`, `mfaStatusWithCompletion:`, `enrollTOTPWithLabel:completion:`, `confirmTOTPWithPayload:completion:`, `regenerateRecoveryCodesWithProof:completion:`, `removeMFAMethodWithId:proof:completion:` |
-| Document | `uploadDocument:accountId:completion:`, `listDocumentsWithAccountId:completion:`, `getDocumentWithId:completion:`, `cancelDocumentWithId:completion:`, `deleteDocumentWithId:completion:`, `renameDocumentWithId:name:completion:`, `searchDocumentsWithTerm:status:accountId:completion:`, `uploadWithData:options:completion:`, `listWithDocumentListParams:accountId:completion:`, `searchWithSearch:status:page:perPage:accountId:completion:`, `searchWithSearch:status:sort:page:perPage:accountId:completion:`, `waitUntilReadyWithDocumentId:options:completion:`, `downloadArtifactWithDocumentId:artifact:completion:`, `downloadThumbnailWithDocumentId:completion:`, `downloadPageWithDocumentId:pageId:completion:`, `activitiesWithDocumentId:completion:`, `activitiesWithDocumentId:query:completion:`, `createFromTemplateWithTemplateId:signers:options:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:accountId:completion:`, `verifyWithSignatureHash:completion:`, `verifyDetailsWithSignatureHash:completion:`, `isFullySignedWithDocumentId:completion:`, `getSigningProgressWithDocumentId:completion:`, `listStatusesWithCompletion:`, `getPublicInfoWithDocumentId:completion:`, `sendPublicSignTokenWithDocumentId:payload:completion:`, `sendPublicSignTokenWithDocumentId:email:completion:`, `confirmSignerDataWithDocumentId:signerAccessCode:payload:completion:`, `confirmSignerDataAndReturnSignerWithDocumentId:signerAccessCode:payload:completion:`, `listWithQuery:accountId:completion:` |
+| Auth | `loginWithPayload:completion:`, `currentUserWithCompletion:`, `getNotificationPreferencesWithCompletion:`, `updateNotificationPreferences:completion:`, `statsWithParams:completion:`, `linkSocialLogin:completion:`, `socialLoginWithPayload:completion:`, `currentUserProfileWithCompletion:`, `changePasswordWithPayload:completion:`, `changePasswordAndReturnResponseWithPayload:completion:`, `requestPasswordResetWithPayload:completion:`, `requestPasswordResetAndReturnResponseWithPayload:completion:`, `resetPasswordWithPayload:completion:`, `resetPasswordAndReturnResponseWithPayload:completion:`, `verifyMFAWithPayload:completion:`, `mfaStatusWithCompletion:`, `enrollTOTPWithLabel:completion:`, `confirmTOTPWithPayload:completion:`, `regenerateRecoveryCodesWithProof:completion:`, `removeMFAMethodWithId:proof:completion:` |
+| Document | `uploadDocument:accountId:completion:`, `listDocumentsWithAccountId:completion:`, `getDocumentWithId:completion:`, `getDocumentWithId:signerAccessCode:completion:`, `cancelDocumentWithId:completion:`, `deleteDocumentWithId:completion:`, `renameDocumentWithId:name:completion:`, `searchDocumentsWithTerm:status:accountId:completion:`, `uploadWithData:options:completion:`, `listWithDocumentListParams:accountId:completion:`, `searchWithSearch:status:page:perPage:accountId:completion:`, `searchWithSearch:status:sort:page:perPage:accountId:completion:`, `waitUntilReadyWithDocumentId:options:completion:`, `downloadArtifactWithDocumentId:artifact:completion:`, `downloadArtifactWithDocumentId:artifact:signerAccessCode:completion:`, `downloadThumbnailWithDocumentId:completion:`, `downloadCertificatedThumbnailWithDocumentId:completion:`, `downloadThumbnailWithDocumentId:signerAccessCode:completion:`, `downloadPageWithDocumentId:pageId:completion:`, `downloadCertificatedPageWithDocumentId:pageId:completion:`, `downloadPageWithDocumentId:pageId:signerAccessCode:completion:`, `activitiesWithDocumentId:completion:`, `activitiesWithDocumentId:query:completion:`, `createFromTemplateWithTemplateId:signers:options:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:accountId:completion:`, `verifyWithSignatureHash:completion:`, `verifyDetailsWithSignatureHash:completion:`, `isFullySignedWithDocumentId:completion:`, `getSigningProgressWithDocumentId:completion:`, `listStatusesWithCompletion:`, `getPublicInfoWithDocumentId:completion:`, `sendPublicSignTokenWithDocumentId:payload:completion:`, `sendPublicSignTokenWithDocumentId:email:completion:`, `confirmSignerDataWithDocumentId:signerAccessCode:payload:completion:`, `confirmSignerDataAndReturnSignerWithDocumentId:signerAccessCode:payload:completion:`, `listWithQuery:accountId:completion:` |
 | Field | `createField:accountId:completion:`, `listFieldsWithAccountId:completion:`, `getFieldWithId:accountId:completion:`, `deleteFieldWithId:accountId:completion:`, `listWithFieldListParams:accountId:completion:`, `updateWithFieldId:payload:accountId:completion:`, `validateWithFieldId:value:signerAccessCode:accountId:completion:`, `validateMultipleWithItems:signerAccessCode:accountId:completion:`, `listFieldTypesWithCompletion:` |
 | OAuth | `protectedResourceMetadataWithCompletion:`, `authorizationServerMetadataWithIssuer:completion:`, `exchangeAuthorizationCode:completion:`, `refreshAccessToken:completion:`, `revokeToken:completion:`, `userInfoWithCompletion:` |
 | Signer | `createSigner:accountId:completion:`, `getSignerWithId:accountId:completion:`, `updateSignerWithId:payload:accountId:completion:`, `deleteSignerWithId:accountId:completion:`, `findSignerByEmail:accountId:completion:`, `getSelfWithSignerAccessCode:completion:`, `acceptTermsWithSignerAccessCode:completion:`, `acceptTermsWithoutResponseWithSignerAccessCode:completion:`, `verifyEmailWithPayload:completion:`, `uploadSignatureWithSignerAccessCode:type:imageData:reuse:completion:`, `uploadSignatureWithSignerAccessCode:type:imageData:reusePreference:completion:`, `downloadSignatureWithSignerAccessCode:type:completion:`, `getCurrentDocumentWithSignerId:signerAccessCode:completion:`, `listSignerDocumentsWithSignerId:signerAccessCode:params:completion:`, `searchSignerDocumentsWithSignerId:signerAccessCode:search:status:completion:`, `signMultipleDocumentsWithSignerAccessCode:documentIds:completion:`, `declineMultipleDocumentsWithSignerAccessCode:documentIds:reason:completion:`, `downloadSignerDocumentArtifactWithSignerId:documentId:artifact:completion:`, `downloadSignerDocumentArtifactWithSignerId:documentId:artifact:signerAccessCode:completion:`, `getSigningDocumentWithSignerAccessCode:hasAcceptedTerms:completion:`, `listDocumentsAsWorkspaceWithSignerId:params:completion:`, `searchDocumentsAsWorkspaceWithSignerId:search:completion:`, `listWithQuery:accountId:completion:` |
-| Tag | `listTagsWithAccountId:completion:`, `createTag:accountId:completion:`, `updateTagWithId:payload:accountId:completion:`, `deleteTagWithId:force:accountId:completion:`, `listWithTagListParams:accountId:completion:`, `deleteAndReturnStatusWithTagId:force:accountId:completion:`, `listDocumentTagsWithDocumentId:accountId:completion:`, `replaceDocumentTagsWithDocumentId:tagIds:accountId:completion:`, `appendDocumentTagsWithDocumentId:tagIds:accountId:completion:`, `detachDocumentTagWithDocumentId:tagId:accountId:completion:`, `detachDocumentTagAndReturnStatusWithDocumentId:tagId:accountId:completion:` |
+| Tag | `listTagsWithAccountId:completion:`, `createTag:accountId:completion:`, `updateTagWithId:payload:accountId:completion:`, `deleteTagWithId:force:accountId:completion:`, `listWithTagListParams:accountId:completion:`, `deleteAndReturnStatusWithTagId:force:accountId:completion:`, `listDocumentTagsWithDocumentId:accountId:completion:`, `replaceDocumentTagsWithDocumentId:tagIds:accountId:completion:`, `replaceDocumentTagsWithDocumentId:tagNames:accountId:completion:`, `appendDocumentTagsWithDocumentId:tagIds:accountId:completion:`, `appendDocumentTagsWithDocumentId:tagNames:accountId:completion:`, `detachDocumentTagWithDocumentId:tagId:accountId:completion:`, `detachDocumentTagAndReturnStatusWithDocumentId:tagId:accountId:completion:` |
 | Template | `listTemplatesWithAccountId:completion:`, `getTemplateWithId:accountId:completion:`, `deleteTemplateWithId:accountId:completion:`, `createWithName:pdfData:accountId:completion:`, `updateWithTemplateId:payload:accountId:completion:`, `listWithTemplateListParams:accountId:completion:`, `listWithQuery:accountId:completion:` |
 | Webhook | `registerWebhook:accountId:completion:`, `getWebhookWithAccountId:completion:`, `deleteWebhookWithAccountId:completion:`, `inactivateWebhookWithAccountId:completion:`, `inactivateWebhookAndReturnWithAccountId:completion:`, `listDispatchesWithAccountId:completion:`, `listEventTypesWithCompletion:`, `listDispatchesWithWebhookDispatchListParams:accountId:completion:`, `retryDispatchWithDispatchId:accountId:completion:`, `listWebhookEndpointsWithAccountId:completion:`, `createWebhookEndpoint:accountId:completion:`, `getWebhookEndpointWithId:accountId:completion:`, `updateWebhookEndpointWithId:payload:accountId:completion:`, `deleteWebhookEndpointWithId:accountId:completion:`, `webhookSigningSecretWithEndpointId:accountId:completion:`, `rotateWebhookSigningSecretWithEndpointId:accountId:completion:`, `rotateWebhookSigningSecretWithEndpointId:keepPrevious:accountId:completion:` |
 | Workspace | `createWorkspace:completion:`, `listWorkspacesWithCompletion:`, `getWorkspaceWithId:completion:`, `updateWorkspaceWithId:payload:completion:`, `deleteWorkspaceWithId:force:completion:`, `themeWithAccountId:completion:`, `statsWithParams:accountId:completion:`, `downloadLogoWithAccountId:completion:`, `uploadLogo:filename:contentType:accountId:completion:`, `deleteLogoWithAccountId:completion:`, `listWithQuery:completion:` |
@@ -1651,6 +1664,7 @@ IDs are validated before I/O.
 | `get(documentId:accountId:)` | Account; OAuth `documents:read` | `GET /accounts/{accountId}/documents/{documentId}/contract`; no body | Envelope `data: DocumentContract \| DocumentContractAmendment` → `ContractDetails` |
 | `update(documentId:payload:accountId:)` | Account; OAuth `documents:write` | `PUT /accounts/{accountId}/documents/{documentId}/contract`; `UpdateContractPayload` JSON | Saved root terms or amendment link → `ContractDetails` |
 | `related(documentId:accountId:)` | Account; OAuth `documents:read` | `GET /accounts/{accountId}/documents/{documentId}/contract/related`; no body | Root `DocumentContract` with its amendment family, whether called on the root or an instrument |
+| `related(documentId:expandDocument:accountId:)` | Account; OAuth `documents:read` | Same path; `expand=document` when requested | Root contract family with each instrument's document relationship expanded |
 | `renew(documentId:payload:accountId:)` | Account; OAuth `documents:write` | `POST /accounts/{accountId}/documents/{documentId}/contract/renew`; `RenewContractPayload` JSON | Renewed `DocumentContract` |
 | `terminate(documentId:payload:accountId:)` | Account; OAuth `documents:write` | `POST /accounts/{accountId}/documents/{documentId}/contract/terminate`; `TerminateContractPayload` JSON, `{}` by default | Terminated `DocumentContract` |
 
@@ -1905,6 +1919,7 @@ Objective-C; the raw `JSONValue` properties remain Swift-only with dictionary vi
 | `getContractWithDocumentId:accountId:completion:` | `ContractDetails?`, error |
 | `updateContractWithDocumentId:payload:accountId:completion:` | `ContractDetails?`, error |
 | `relatedContractWithDocumentId:accountId:completion:` | `DocumentContract?`, error |
+| `relatedContractWithDocumentId:expandDocument:accountId:completion:` | `DocumentContract?`, error |
 | `renewContractWithDocumentId:payload:accountId:completion:` | `DocumentContract?`, error |
 | `terminateContractWithDocumentId:payload:accountId:completion:` | `DocumentContract?`, error |
 
@@ -2022,8 +2037,8 @@ response keys for future server event additions.
 Origins are exact `https://host[:port]` values, at most ten. The server also
 accepts HTTP for `localhost` and `127.0.0.1`; paths, queries, credentials,
 fragments and wildcards are invalid. Removing the last origin makes minting fail
-with `409/embed_origins_missing`. Embedded signers require Bypass, Email or
-Whatsapp verification; certificate and biometric capture use hosted signing.
+with `409/embed_origins_missing`. Embedded signers require Email or Whatsapp
+verification; certificate and biometric capture use hosted signing.
 Set `CreateAssignmentPayload.embeddedSignerIds`,
 `CreateEnvelopePayload.embeddedSignerIds`, or `TemplateSigner.embedded`.
 Mint a URL per opening and load it within five minutes on a registered origin.

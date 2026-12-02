@@ -623,6 +623,11 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
         throw ValidationError("Embedded signer IDs must belong to the assignment")
     }
     for index in signerBodies.indices where embeddedIds.contains(signerBodies[index].id ?? "") {
+        if let method = signerBodies[index].verificationMethod,
+           method != SignerVerificationMethod.email.rawValue,
+           method != SignerVerificationMethod.whatsapp.rawValue {
+            throw ValidationError("Embedded signers require Email or Whatsapp verification")
+        }
         signerBodies[index].embedded = true
     }
     let entryBodies: [AssignmentEntryBody]? = try payload.entries?.map { try buildEntryBody($0) }
@@ -649,11 +654,15 @@ func buildAssignmentEstimateBody(_ payload: CreateAssignmentPayload) throws -> A
     }
     try validateDigitalCertificateAssignmentMethod(payload)
     try validateSignerCapacities(payload)
-    let signers = payload.signers.map { reference -> AssignmentEstimateSignerBody in
+    let signers = try payload.signers.map { reference -> AssignmentEstimateSignerBody in
         switch reference {
         case .id(let id):
             return AssignmentEstimateSignerBody(verificationMethod: nil, notificationMethods: nil, signAs: payload.signerCapacities[id])
         case .descriptor(let id, let verificationMethod, let notificationMethods, _):
+            try validateSignerDelivery(
+                verificationMethod: verificationMethod,
+                notificationMethods: notificationMethods
+            )
             return AssignmentEstimateSignerBody(
                 verificationMethod: verificationMethod,
                 notificationMethods: notificationMethods,
@@ -706,7 +715,33 @@ private func buildSignerBody(_ ref: SignerReference) throws -> AssignmentSignerB
     case .descriptor(let id, let vm, let nm, let step):
         let hasId = id?.isBlank == false
         guard hasId else { throw ValidationError("Signer ID is required when creating an assignment") }
+        try validateSignerDelivery(verificationMethod: vm, notificationMethods: nm)
         return AssignmentSignerBody(id: hasId ? id : nil, verificationMethod: vm, notificationMethods: nm, step: step)
+    }
+}
+
+func validateSignerDelivery(
+    verificationMethod: String?, notificationMethods: [String]?
+) throws {
+    let supportedVerificationMethods = [
+        SignerVerificationMethod.email.rawValue,
+        SignerVerificationMethod.whatsapp.rawValue,
+        SignerVerificationMethod.digitalCertificate.rawValue,
+        "IdDocumentFaceMatchBasic",
+    ]
+    if let verificationMethod, !supportedVerificationMethods.contains(verificationMethod) {
+        throw ValidationError("Unsupported signer verification method")
+    }
+    guard let notificationMethods else { return }
+    guard notificationMethods.count == 1,
+          let notification = notificationMethods.first.flatMap(SignerNotificationMethod.init(rawValue:)) else {
+        throw ValidationError("A signer must use exactly one Email or Whatsapp notification method")
+    }
+    if verificationMethod == SignerVerificationMethod.email.rawValue, notification != .email {
+        throw ValidationError("Email verification requires Email notification")
+    }
+    if verificationMethod == SignerVerificationMethod.whatsapp.rawValue, notification != .whatsapp {
+        throw ValidationError("Whatsapp verification requires Whatsapp notification")
     }
 }
 

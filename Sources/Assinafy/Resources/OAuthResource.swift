@@ -239,6 +239,9 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
     public func revoke(_ payload: OAuthRevokePayload) async throws {
         guard !payload.token.isBlank else { throw ValidationError("OAuth token is required") }
         guard !payload.clientId.isBlank else { throw ValidationError("OAuth client ID is required") }
+        guard payload.clientSecret == nil else {
+            throw ValidationError("OAuth mobile clients must not send a client secret")
+        }
         try await callVoid("Failed to revoke token", request: formPost("/oauth/revoke", payload))
     }
 

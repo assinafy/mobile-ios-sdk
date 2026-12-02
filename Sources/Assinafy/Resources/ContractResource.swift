@@ -57,6 +57,17 @@ public final class ContractResource: BaseResource, @unchecked Sendable {
         try await call("Failed to fetch contract family", request: .get(path(documentId, accountId) + "/related"))
     }
 
+    /// Mirrors `GET /accounts/{accountId}/documents/{documentId}/contract/related?expand=document`.
+    public func related(
+        documentId: String, expandDocument: Bool, accountId: String? = nil
+    ) async throws -> DocumentContract {
+        let query = expandDocument ? [URLQueryItem(name: "expand", value: "document")] : nil
+        return try await call(
+            "Failed to fetch contract family",
+            request: .get(path(documentId, accountId) + "/related", queryItems: query)
+        )
+    }
+
     /// Mirrors `POST /accounts/{accountId}/documents/{documentId}/contract/renew`.
     /// Advances the term and end date, optionally replacing the value. The current term
     /// or explicit new end date guards against duplicate renewal; the SDK does not retry.
@@ -120,6 +131,19 @@ public final class ContractResource: BaseResource, @unchecked Sendable {
     @objc(relatedContractWithDocumentId:accountId:completion:)
     public func related(documentId: String, accountId: String?, completion: @escaping (DocumentContract?, Error?) -> Void) {
         withCompletion({ try await self.related(documentId: documentId, accountId: accountId) }, completion: completion)
+    }
+
+    /// Reads the contract family with optional root-document expansion on the main queue.
+    @objc(relatedContractWithDocumentId:expandDocument:accountId:completion:)
+    public func related(
+        documentId: String, expandDocument: Bool, accountId: String?,
+        completion: @escaping (DocumentContract?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.related(
+                documentId: documentId, expandDocument: expandDocument, accountId: accountId
+            )
+        }, completion: completion)
     }
 
     /// Renews a contract and delivers it on the main queue.

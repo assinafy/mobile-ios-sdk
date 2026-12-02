@@ -104,9 +104,6 @@ methods validate status and discard any returned data.
 | `POST /v1/accounts/{accountId}/templates/{templateId}/documents` | [JSON](#request-34) | [Document](#document) |
 | `POST /v1/accounts/{accountId}/templates/{templateId}/documents/estimate-cost` | [JSON](#request-35) | [CostEstimate](#costestimate) |
 | `GET /v1/users/self` | No body | [AuthUser](#authuser) |
-| `GET /v1/users/api-keys` | No body | [ApiKey](#apikey) |
-| `POST /v1/users/api-keys` | [JSON](#request-36) | [ApiKey](#apikey) |
-| `DELETE /v1/users/api-keys` | No body | [JSON](#response-17) |
 | `GET /v1/accounts/{accountId}/webhooks/subscriptions` | No body | [WebhookSubscription](#webhooksubscription) |
 | `PUT /v1/accounts/{accountId}/webhooks/subscriptions` | [JSON](#request-37) | [WebhookSubscription](#webhooksubscription) |
 | `PUT /v1/accounts/{accountId}/webhooks/inactivate` | No body | [WebhookSubscription](#webhooksubscription) |
@@ -661,16 +658,6 @@ reading signing links. Cost estimation omits ID, email, name, phone and step.
 }
 ```
 
-### request-36
-
-`POST /v1/users/api-keys`
-
-```json
-{
-  "password": "synthetic-password"
-}
-```
-
 ### request-37
 
 `PUT /v1/accounts/{accountId}/webhooks/subscriptions`
@@ -926,14 +913,6 @@ Send the password, a live authenticator code, or a recovery code; one is enough.
 }
 ```
 
-### response-17
-
-`DELETE /v1/users/api-keys`
-
-```json
-[]
-```
-
 ### response-18
 
 `GET /.well-known/oauth-protected-resource`
@@ -1041,14 +1020,6 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
       "message": "Full Name cannot be blank."
     }
   ]
-}
-```
-
-### ApiKey
-
-```json
-{
-  "api_key": "example"
 }
 ```
 
@@ -1357,7 +1328,6 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
     "DigitalCertificate": true,
     "VerificationIdDocumentFaceMatchBasic": true,
     "WhatsappNotification": true,
-    "VerificationBypass": true,
     "Embed": true
   }
 }
@@ -3251,8 +3221,8 @@ All results use the normal response envelope. List returns an array of Scheduled
   "signers": [
     {
       "id": "signer_example_001",
-      "verification_method": "Bypass",
-      "notification_methods": [],
+      "verification_method": "Email",
+      "notification_methods": ["Email"],
       "step": 1,
       "embedded": true,
       "sign_as": "Witness"
@@ -3277,8 +3247,8 @@ All results use the normal response envelope. List returns an array of Scheduled
   "signers": [
     {
       "id": "signer_example_001",
-      "verification_method": "Bypass",
-      "notification_methods": [],
+      "verification_method": "Email",
+      "notification_methods": ["Email"],
       "embedded": true
     }
   ],

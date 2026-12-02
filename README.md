@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.16.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.17.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -99,7 +99,6 @@ O helper cria uma atribuição virtual por email. Para controle completo, use `d
 
 | Verificação | Requisitos | Experiência |
 | --- | --- | --- |
-| `Bypass` | Recurso VerificationBypass habilitado | Sem OTP; opcionalmente incorporado sem notificação |
 | `Email` | Exatamente uma notificação Email | OTP validado por `signers.verifyEmail` antes da assinatura nativa |
 | `Whatsapp` | Recurso habilitado, telefone e uma notificação Whatsapp | OTP pelo canal Whatsapp |
 | `IdDocumentFaceMatchBasic` | Recurso habilitado, CPF e Email ou Whatsapp | Consentimento explícito, documento e selfie; pode exigir revisão do workspace |

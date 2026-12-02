@@ -199,6 +199,12 @@ final class ContractResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/account-1/documents/amendment-1/contract/related")
         XCTAssertEqual(mock.lastRequest?.method, .get)
         stub(contractJSON)
+        _ = try await contracts.related(documentId: "amendment-1", expandDocument: true)
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [URLQueryItem(name: "expand", value: "document")]
+        )
+        stub(contractJSON)
         _ = try await contracts.renew(documentId: "doc-1", payload: RenewContractPayload(term: 2, value: NSDecimalNumber(string: "1200.50"), updatedAt: "2026-10-23T12:00:00Z"))
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/account-1/documents/doc-1/contract/renew")
         XCTAssertEqual(mock.lastRequest?.method, .post)

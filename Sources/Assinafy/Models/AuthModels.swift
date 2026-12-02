@@ -325,15 +325,15 @@ public final class NotificationPreferences: NSObject, Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: NotificationPreferenceCodingKeys.self)
         self.init(
-            documentCompleted: try c.decode(Bool.self, forKey: .documentCompleted),
-            signerDeclined: try c.decode(Bool.self, forKey: .signerDeclined),
-            documentCancelled: try c.decode(Bool.self, forKey: .documentCancelled),
-            documentAboutToExpire: try c.decode(Bool.self, forKey: .documentAboutToExpire),
-            documentExpired: try c.decode(Bool.self, forKey: .documentExpired),
-            documentExpirationReset: try c.decode(Bool.self, forKey: .documentExpirationReset),
-            documentProcessingFailed: try c.decode(Bool.self, forKey: .documentProcessingFailed),
-            templateProcessingFailed: try c.decode(Bool.self, forKey: .templateProcessingFailed),
-            signerWhatsappFailed: try c.decode(Bool.self, forKey: .signerWhatsappFailed),
+            documentCompleted: try c.decodeIfPresent(Bool.self, forKey: .documentCompleted) ?? true,
+            signerDeclined: try c.decodeIfPresent(Bool.self, forKey: .signerDeclined) ?? true,
+            documentCancelled: try c.decodeIfPresent(Bool.self, forKey: .documentCancelled) ?? true,
+            documentAboutToExpire: try c.decodeIfPresent(Bool.self, forKey: .documentAboutToExpire) ?? true,
+            documentExpired: try c.decodeIfPresent(Bool.self, forKey: .documentExpired) ?? true,
+            documentExpirationReset: try c.decodeIfPresent(Bool.self, forKey: .documentExpirationReset) ?? true,
+            documentProcessingFailed: try c.decodeIfPresent(Bool.self, forKey: .documentProcessingFailed) ?? true,
+            templateProcessingFailed: try c.decodeIfPresent(Bool.self, forKey: .templateProcessingFailed) ?? true,
+            signerWhatsappFailed: try c.decodeIfPresent(Bool.self, forKey: .signerWhatsappFailed) ?? true,
             contractRenewalNotice: try c.decodeIfPresent(Bool.self, forKey: .contractRenewalNotice) ?? true,
             contractExpiring: try c.decodeIfPresent(Bool.self, forKey: .contractExpiring) ?? true,
             contractExpired: try c.decodeIfPresent(Bool.self, forKey: .contractExpired) ?? true,
@@ -549,7 +549,8 @@ public final class ResetPasswordPayload: NSObject, Encodable {
 
 extension ResetPasswordPayload: @unchecked Sendable {}
 
-/// Payload for `POST /users/api-keys`.
+/// Retained for source compatibility with the removed API-key creation operation.
+@available(*, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations.")
 @objcMembers
 public final class CreateAPIKeyPayload: NSObject, Encodable {
     public let password: String
@@ -560,6 +561,7 @@ public final class CreateAPIKeyPayload: NSObject, Encodable {
     }
 }
 
+@available(*, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations.")
 extension CreateAPIKeyPayload: @unchecked Sendable {}
 
 /// Payload for `POST /auth/link-social-login`.
@@ -578,16 +580,6 @@ public final class LinkSocialLoginPayload: NSObject, Encodable {
 }
 
 extension LinkSocialLoginPayload: @unchecked Sendable {}
-
-// MARK: - APIKeyResponse
-
-struct APIKeyResponse: Decodable {
-    let apiKey: String?
-
-    enum CodingKeys: String, CodingKey {
-        case apiKey = "api_key"
-    }
-}
 
 // MARK: - Two-factor authentication
 

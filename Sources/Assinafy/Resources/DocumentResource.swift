@@ -207,6 +207,15 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         return try await call("Failed to fetch document", request: .get("/documents/\(did)", queryItems: items))
     }
 
+    /// Mirrors the signer-scoped `GET /documents/{documentId}` operation.
+    public func get(documentId: String, signerAccessCode: String) async throws -> DocumentDetails {
+        let did = try requireId(documentId, name: "Document ID")
+        let request = APIRequest.get(
+            "/documents/\(did)", queryItems: try signerCodeQuery(signerAccessCode)
+        ).withoutWorkspaceCredential()
+        return try await call("Failed to fetch document", request: request)
+    }
+
     /// Delivers expanded document details on the main queue.
     @objc(getDocumentWithId:expand:completion:)
     public func get(documentId: String, expand: [String], completion: @escaping (DocumentDetails?, Error?) -> Void) {
@@ -315,6 +324,20 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
                                   request: .get("/documents/\(did)/download/\(artifact.pathValue)"))
     }
 
+    /// Mirrors the signer-scoped `GET /documents/{documentId}/download/{artifactName}` operation.
+    public func downloadArtifact(
+        documentId: String,
+        artifact: DocumentArtifactName,
+        signerAccessCode: String
+    ) async throws -> Data {
+        let did = try requireId(documentId, name: "Document ID")
+        let request = APIRequest.get(
+            "/documents/\(did)/download/\(artifact.pathValue)",
+            queryItems: try signerCodeQuery(signerAccessCode)
+        ).withoutWorkspaceCredential()
+        return try await callData("Failed to download artifact", request: request)
+    }
+
     /// Downloads the thumbnail image for a document.
     ///
     /// - Parameters:
@@ -324,6 +347,27 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let did = try requireId(documentId, name: "Document ID")
         return try await callData("Failed to download thumbnail",
                                   request: .get("/documents/\(did)/thumbnail"))
+    }
+
+    /// Downloads the thumbnail rendered from the certificated document.
+    public func downloadCertificatedThumbnail(documentId: String) async throws -> Data {
+        let did = try requireId(documentId, name: "Document ID")
+        return try await callData(
+            "Failed to download certificated thumbnail",
+            request: .get(
+                "/documents/\(did)/thumbnail",
+                queryItems: [URLQueryItem(name: "artifact", value: "certificated")]
+            )
+        )
+    }
+
+    /// Mirrors the signer-scoped `GET /documents/{documentId}/thumbnail` operation.
+    public func downloadThumbnail(documentId: String, signerAccessCode: String) async throws -> Data {
+        let did = try requireId(documentId, name: "Document ID")
+        let request = APIRequest.get(
+            "/documents/\(did)/thumbnail", queryItems: try signerCodeQuery(signerAccessCode)
+        ).withoutWorkspaceCredential()
+        return try await callData("Failed to download thumbnail", request: request)
     }
 
     /// Downloads a specific page of the document as an image.
@@ -340,6 +384,36 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let pid = try requireId(pageId, name: "Page ID")
         return try await callData("Failed to download page",
                                   request: .get("/documents/\(did)/pages/\(pid)/download"))
+    }
+
+    /// Downloads a page rendered from the certificated document.
+    public func downloadCertificatedPage(documentId: String, pageId: String) async throws -> Data {
+        let did = try requireId(documentId, name: "Document ID")
+        let pid = try requireId(pageId, name: "Page ID")
+        return try await callData(
+            "Failed to download certificated page",
+            request: .get(
+                "/documents/\(did)/pages/\(pid)/download",
+                queryItems: [URLQueryItem(name: "artifact", value: "certificated")]
+            )
+        )
+    }
+
+    /// Mirrors the signer-scoped `GET /documents/{documentId}/pages/{pageId}/download` operation.
+    public func downloadPage(
+        documentId: String, pageId: String, signerAccessCode: String
+    ) async throws -> Data {
+        let did = try requireId(documentId, name: "Document ID")
+        let pid = try requireId(pageId, name: "Page ID")
+        let request = APIRequest.get(
+            "/documents/\(did)/pages/\(pid)/download",
+            queryItems: try signerCodeQuery(signerAccessCode)
+        ).withoutWorkspaceCredential()
+        return try await callData("Failed to download page", request: request)
+    }
+
+    private func signerCodeQuery(_ value: String) throws -> [URLQueryItem] {
+        [URLQueryItem(name: "signer-access-code", value: try requireId(value, name: "Signer access code"))]
     }
 
     /// Fetches the first page of document activities, newest first (20 by default).
@@ -642,6 +716,18 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.get(documentId: documentId) }, completion: completion)
     }
 
+    /// Fetches signer-scoped document details on the main queue.
+    @objc(getDocumentWithId:signerAccessCode:completion:)
+    public func get(
+        documentId: String,
+        signerAccessCode: String,
+        completion: @escaping (DocumentDetails?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.get(documentId: documentId, signerAccessCode: signerAccessCode)
+        }, completion: completion)
+    }
+
     /// Deletes a document and notifies the **main queue** upon completion.
     @objc(deleteDocumentWithId:completion:)
     public func delete(
@@ -755,6 +841,21 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.downloadArtifact(documentId: documentId, artifact: artifact) }, completion: completion)
     }
 
+    /// Downloads a signer-scoped artifact on the main queue.
+    @objc(downloadArtifactWithDocumentId:artifact:signerAccessCode:completion:)
+    public func downloadArtifact(
+        documentId: String,
+        artifact: DocumentArtifactName,
+        signerAccessCode: String,
+        completion: @escaping (Data?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.downloadArtifact(
+                documentId: documentId, artifact: artifact, signerAccessCode: signerAccessCode
+            )
+        }, completion: completion)
+    }
+
     /// Completion form of `downloadThumbnail`; delivers the result on the main queue.
     @objc(downloadThumbnailWithDocumentId:completion:)
     public func downloadThumbnail(
@@ -762,6 +863,31 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         completion: @escaping (Data?, Error?) -> Void
     ) {
         withCompletion({ try await self.downloadThumbnail(documentId: documentId) }, completion: completion)
+    }
+
+    /// Downloads the certificated thumbnail on the main queue.
+    @objc(downloadCertificatedThumbnailWithDocumentId:completion:)
+    public func downloadCertificatedThumbnail(
+        documentId: String,
+        completion: @escaping (Data?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.downloadCertificatedThumbnail(documentId: documentId)
+        }, completion: completion)
+    }
+
+    /// Downloads a signer-scoped thumbnail on the main queue.
+    @objc(downloadThumbnailWithDocumentId:signerAccessCode:completion:)
+    public func downloadThumbnail(
+        documentId: String,
+        signerAccessCode: String,
+        completion: @escaping (Data?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.downloadThumbnail(
+                documentId: documentId, signerAccessCode: signerAccessCode
+            )
+        }, completion: completion)
     }
 
     /// Completion form of `downloadPage`; delivers the result on the main queue.
@@ -772,6 +898,33 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         completion: @escaping (Data?, Error?) -> Void
     ) {
         withCompletion({ try await self.downloadPage(documentId: documentId, pageId: pageId) }, completion: completion)
+    }
+
+    /// Downloads a certificated page render on the main queue.
+    @objc(downloadCertificatedPageWithDocumentId:pageId:completion:)
+    public func downloadCertificatedPage(
+        documentId: String,
+        pageId: String,
+        completion: @escaping (Data?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.downloadCertificatedPage(documentId: documentId, pageId: pageId)
+        }, completion: completion)
+    }
+
+    /// Downloads a signer-scoped page on the main queue.
+    @objc(downloadPageWithDocumentId:pageId:signerAccessCode:completion:)
+    public func downloadPage(
+        documentId: String,
+        pageId: String,
+        signerAccessCode: String,
+        completion: @escaping (Data?, Error?) -> Void
+    ) {
+        withCompletion({
+            try await self.downloadPage(
+                documentId: documentId, pageId: pageId, signerAccessCode: signerAccessCode
+            )
+        }, completion: completion)
     }
 
     /// Completion form of `activities`; delivers the result on the main queue.

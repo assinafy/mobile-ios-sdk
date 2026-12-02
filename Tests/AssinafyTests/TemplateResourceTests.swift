@@ -190,4 +190,23 @@ final class TemplateResourceTests: XCTestCase {
         XCTAssertNil(json["id"])
         XCTAssertNil(json["step"])
     }
+
+    func testTemplateSignerRejectsInvalidDeliveryPairingAndEmbedding() {
+        XCTAssertThrowsError(
+            try TemplateSigner(
+                roleId: "role1",
+                id: "signer1",
+                verificationMethod: "Email",
+                notificationMethods: ["Whatsapp"]
+            ).validateForDocumentCreation()
+        )
+
+        let embedded = TemplateSigner(
+            roleId: "role1",
+            id: "signer1",
+            verificationMethod: "DigitalCertificate"
+        )
+        embedded.embedded = true
+        XCTAssertThrowsError(try embedded.validateForDocumentCreation())
+    }
 }

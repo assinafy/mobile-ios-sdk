@@ -209,6 +209,27 @@ final class AuthResourceTests: XCTestCase {
             NotificationPreferences.self, from: JSONSerialization.data(withJSONObject: malformed)))
     }
 
+    func testNotificationPreferencesDefaultEveryOmittedField() throws {
+        let response = try JSONDecoder.assinafy.decode(
+            NotificationPreferences.self,
+            from: Data("{}".utf8)
+        )
+
+        XCTAssertTrue(response.documentCompleted)
+        XCTAssertTrue(response.signerDeclined)
+        XCTAssertTrue(response.documentCancelled)
+        XCTAssertTrue(response.documentAboutToExpire)
+        XCTAssertTrue(response.documentExpired)
+        XCTAssertTrue(response.documentExpirationReset)
+        XCTAssertTrue(response.documentProcessingFailed)
+        XCTAssertTrue(response.templateProcessingFailed)
+        XCTAssertTrue(response.signerWhatsappFailed)
+        XCTAssertTrue(response.contractRenewalNotice)
+        XCTAssertTrue(response.contractExpiring)
+        XCTAssertTrue(response.contractExpired)
+        XCTAssertTrue(response.contractRenewed)
+    }
+
     func testContractNotificationUpdateCompletionUsesMainQueue() async {
         mock.stubEnvelope(notificationPreferencesDict())
         let done = expectation(description: "contract notification completion")
@@ -252,34 +273,14 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
     }
 
-    func testGetAPIKeyReturnsMaskedKey() async throws {
-        mock.stubEnvelope(["api_key": "********abc"])
-
-        let key = try await resource.getAPIKey()
-
-        XCTAssertEqual(key, "********abc")
-        XCTAssertEqual(mock.lastRequest?.path, "/users/api-keys")
-        XCTAssertEqual(mock.lastRequest?.method, .get)
-    }
-
     @available(*, deprecated)
-    func testCreateAPIKeyReturnsNewKey() async throws {
-        mock.stubEnvelope(["api_key": "new-key"])
-
-        let key = try await resource.createAPIKey(CreateAPIKeyPayload(password: "password"))
-
-        XCTAssertEqual(key, "new-key")
-        XCTAssertEqual(mock.lastRequest?.path, "/users/api-keys")
-        XCTAssertEqual(mock.lastRequest?.method, .post)
-    }
-
-    func testDeleteAPIKeyUsesDocumentedEndpoint() async throws {
-        mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 204))
-
-        try await resource.deleteAPIKey()
-
-        XCTAssertEqual(mock.lastRequest?.path, "/users/api-keys")
-        XCTAssertEqual(mock.lastRequest?.method, .delete)
+    func testAPIKeyManagementFailsBeforeIO() async {
+        await assertThrowsValidationError { _ = try await self.resource.getAPIKey() }
+        await assertThrowsValidationError {
+            _ = try await self.resource.createAPIKey(CreateAPIKeyPayload(password: "password"))
+        }
+        await assertThrowsValidationError { try await self.resource.deleteAPIKey() }
+        XCTAssertTrue(mock.allRequests.isEmpty)
     }
 }
 

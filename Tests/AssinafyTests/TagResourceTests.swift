@@ -127,6 +127,27 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(json["tags"] as? [String], ["tag1"])
     }
 
+    @available(*, deprecated)
+    func testDeprecatedTagNamesCompletionUsesMainQueueAndForwardsIDs() async {
+        mock.stubEnvelopeList([tagDict()])
+        let done = expectation(description: "deprecated tag completion")
+
+        resource.appendDocumentTags(
+            documentId: "doc1", tagNames: ["tag1"], accountId: nil
+        ) { tags, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(tags?.first?.id, "tag1")
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+
+        await fulfillment(of: [done], timeout: 2)
+        XCTAssertEqual(mock.lastRequest?.method, .post)
+        let body = try? XCTUnwrap(mock.lastRequest?.body)
+        let json = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        XCTAssertEqual(json?["tags"] as? [String], ["tag1"])
+    }
+
     func testSandboxDocumentTagMutationMapsIDsToNames() async throws {
         let sandboxResource = TagResource(
             http: mock,

@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.17.0] - 2026-12-02
+
+### Added
+
+- Signer-code access to document details, artifacts, thumbnails, and pages.
+- Certified thumbnail and page rendering, plus contract document expansion.
+- Explicit Objective-C completion handlers for deprecated tag-label overloads.
+
+### Changed
+
+- Mobile OAuth rejects client secrets before network I/O.
+- Assignment and template payloads validate verification and notification pairings.
+- Missing notification preference fields use their enabled defaults.
+- Deprecated API-key lifecycle methods fail locally without sending requests.
+
 ## [1.16.0] - 2026-11-30
 
 ### Added

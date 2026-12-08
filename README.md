@@ -30,7 +30,7 @@ let userClient = AssinafyClient(
 )
 ```
 
-O transporte exige HTTPS/TLS 1.2+, não segue redirecionamentos de token ou revogação e nunca repete uma requisição automaticamente.
+O transporte exige HTTPS/TLS 1.2+, não segue redirecionamentos de token ou revogação e nunca repete uma requisição automaticamente. Respostas são recebidas em partes e limitadas a 50 MiB; use `AssinafyClientConfiguration.maximumResponseSize` quando um ZIP esperado precisar de um limite maior.
 
 ## OAuth 2.1 com PKCE
 

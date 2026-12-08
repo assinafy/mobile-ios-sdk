@@ -14,6 +14,10 @@ final class AssinafyClientTests: XCTestCase {
         XCTAssertEqual(config.baseURL, "https://api.test.com")
         XCTAssertEqual(config.defaultAccountId, "acc-123")
         XCTAssertEqual(config.timeout, 60)
+        XCTAssertEqual(
+            config.maximumResponseSize,
+            AssinafyClientConfiguration.defaultMaximumResponseSize
+        )
     }
 
     func testConfigurationValidationRejectsUnsafeSettings() {
@@ -28,6 +32,7 @@ final class AssinafyClientTests: XCTestCase {
             AssinafyClientConfiguration(defaultAccountId: "account\nvalue"),
             AssinafyClientConfiguration(timeout: 0),
             AssinafyClientConfiguration(timeout: .infinity),
+            AssinafyClientConfiguration(maximumResponseSize: 0),
         ]
 
         for config in invalid {
@@ -49,6 +54,17 @@ final class AssinafyClientTests: XCTestCase {
         try config.validate()
         XCTAssertEqual(config.token, "test-token")
         XCTAssertEqual(config.timeout, 45)
+
+        let bounded = AssinafyClientConfiguration(
+            apiKey: nil,
+            token: "test-token",
+            baseURL: "https://api.test.com/v1",
+            defaultAccountId: "account-id",
+            timeout: 45,
+            maximumResponseSize: 1024
+        )
+        try bounded.validate()
+        XCTAssertEqual(bounded.maximumResponseSize, 1024)
     }
 
     func testClientCanCrossSwiftConcurrencyBoundary() async {

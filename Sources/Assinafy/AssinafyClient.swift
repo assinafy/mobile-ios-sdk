@@ -10,6 +10,9 @@ import Foundation
 /// when you only need unauthenticated endpoints such as login or password reset.
 @objcMembers
 public final class AssinafyClientConfiguration: NSObject {
+    /// Default maximum response body size: 50 MiB.
+    public static let defaultMaximumResponseSize = 50 * 1024 * 1024
+
     /// Production API base URL from the official Assinafy API documentation
     /// (https://api.assinafy.com.br/v1/docs).
     public static let productionBaseURL = "https://api.assinafy.com.br/v1"
@@ -24,6 +27,8 @@ public final class AssinafyClientConfiguration: NSObject {
     public let defaultAccountId: String?
     /// Request timeout in seconds. Defaults to `30`.
     public let timeout: TimeInterval
+    /// Maximum response body size in bytes. Defaults to 50 MiB.
+    public let maximumResponseSize: Int
     /// Logger for internal SDK events. Defaults to ``NoopLogger``.
     public let logger: Logger
 
@@ -49,6 +54,29 @@ public final class AssinafyClientConfiguration: NSObject {
         self.baseURL = baseURL
         self.defaultAccountId = defaultAccountId
         self.timeout = timeout
+        self.maximumResponseSize = AssinafyClientConfiguration.defaultMaximumResponseSize
+        self.logger = logger
+    }
+
+    /// Creates a configuration with a custom response-size ceiling.
+    ///
+    /// Increase `maximumResponseSize` only when an expected artifact, such as an
+    /// envelope ZIP, can exceed the 50 MiB default.
+    public init(
+        apiKey: String? = nil,
+        token: String? = nil,
+        baseURL: String = AssinafyClientConfiguration.productionBaseURL,
+        defaultAccountId: String? = nil,
+        timeout: TimeInterval = 30,
+        maximumResponseSize: Int,
+        logger: Logger = NoopLogger()
+    ) {
+        self.apiKey = apiKey
+        self.token = token
+        self.baseURL = baseURL
+        self.defaultAccountId = defaultAccountId
+        self.timeout = timeout
+        self.maximumResponseSize = maximumResponseSize
         self.logger = logger
     }
 
@@ -70,6 +98,28 @@ public final class AssinafyClientConfiguration: NSObject {
             baseURL: baseURL,
             defaultAccountId: defaultAccountId,
             timeout: timeout,
+            maximumResponseSize: AssinafyClientConfiguration.defaultMaximumResponseSize,
+            logger: NoopLogger()
+        )
+    }
+
+    /// Creates an Objective-C-compatible configuration with a response-size ceiling.
+    @objc(initWithAPIKey:token:baseURL:defaultAccountId:timeout:maximumResponseSize:)
+    public convenience init(
+        apiKey: String?,
+        token: String?,
+        baseURL: String,
+        defaultAccountId: String?,
+        timeout: TimeInterval,
+        maximumResponseSize: Int
+    ) {
+        self.init(
+            apiKey: apiKey,
+            token: token,
+            baseURL: baseURL,
+            defaultAccountId: defaultAccountId,
+            timeout: timeout,
+            maximumResponseSize: maximumResponseSize,
             logger: NoopLogger()
         )
     }
@@ -82,7 +132,8 @@ public final class AssinafyClientConfiguration: NSObject {
     /// from user input or an external configuration file.
     ///
     /// - Throws: ``ValidationError`` for contradictory or blank credentials, an
-    ///   unsafe base URL, an invalid default account ID, or a non-positive timeout.
+    ///   unsafe base URL, an invalid default account ID, or a non-positive timeout
+    ///   or response-size ceiling.
     public func validate() throws {
         if apiKey != nil, token != nil {
             throw ValidationError("Configure either an API key or a bearer token, not both")
@@ -91,6 +142,9 @@ public final class AssinafyClientConfiguration: NSObject {
         try Self.validateCredential(token, name: "Bearer token")
         guard timeout.isFinite, timeout > 0 else {
             throw ValidationError("Timeout must be a finite positive interval")
+        }
+        guard maximumResponseSize > 0 else {
+            throw ValidationError("Maximum response size must be positive")
         }
         if let defaultAccountId {
             _ = try Self.validateIdentifier(defaultAccountId, name: "Default account ID")
@@ -252,6 +306,7 @@ public final class AssinafyClient: NSObject {
             baseURL: baseURL,
             defaultHeaders: headers,
             timeout: validationError == nil ? configuration.timeout : 30,
+            maximumResponseSize: configuration.maximumResponseSize,
             configurationError: validationError
         )
         self.http = http

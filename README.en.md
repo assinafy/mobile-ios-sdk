@@ -30,7 +30,7 @@ let userClient = AssinafyClient(
 )
 ```
 
-The transport requires HTTPS/TLS 1.2+, refuses token and revocation redirects, and never retries a request automatically.
+The transport requires HTTPS/TLS 1.2+, refuses token and revocation redirects, and never retries a request automatically. Responses are received in chunks and limited to 50 MiB; set `AssinafyClientConfiguration.maximumResponseSize` when an expected ZIP needs a higher ceiling.
 
 ## OAuth 2.1 with PKCE
 

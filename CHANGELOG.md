@@ -9,6 +9,7 @@
 ### Changed
 
 - Embed-origin changes validate exact origin syntax before network I/O.
+- Response bodies are received incrementally and rejected above a configurable 50 MiB default ceiling.
 
 ## [1.17.0] - 2026-12-02
 

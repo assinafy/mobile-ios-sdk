@@ -122,13 +122,17 @@ final class HTTPClientTests: XCTestCase {
         override func stopLoading() {}
     }
 
-    private func transport(headers: [String: String] = [:]) -> URLSessionHTTPClient {
+    private func transport(
+        headers: [String: String] = [:],
+        maximumResponseSize: Int = AssinafyClientConfiguration.defaultMaximumResponseSize
+    ) -> URLSessionHTTPClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         return URLSessionHTTPClient(
             baseURL: URL(string: "https://sandbox.example.invalid/v1/")!,
             defaultHeaders: headers,
-            session: URLSession(configuration: configuration)
+            session: URLSession(configuration: configuration),
+            maximumResponseSize: maximumResponseSize
         )
     }
 
@@ -164,6 +168,48 @@ final class HTTPClientTests: XCTestCase {
         let response = try await transport().perform(.get("/health"))
         XCTAssertEqual(response.statusCode, 200)
         XCTAssertEqual(String(data: response.data, encoding: .utf8), "{\"ok\":true}")
+    }
+
+    func testPerformRejectsStreamedBodyPastConfiguredLimit() async {
+        StubURLProtocol.state.set { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            return (response, Data("12345".utf8))
+        }
+
+        do {
+            _ = try await transport(maximumResponseSize: 4).perform(.get("/large"))
+            XCTFail("Expected NetworkError")
+        } catch let error as NetworkError {
+            XCTAssertEqual((error.underlyingError as? URLError)?.code, .dataLengthExceedsMaximum)
+        } catch {
+            XCTFail("Expected NetworkError, got \(error)")
+        }
+    }
+
+    func testPerformRejectsAdvertisedBodyPastConfiguredLimit() async {
+        StubURLProtocol.state.set { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: ["Content-Length": "5"]
+            )!
+            return (response, Data())
+        }
+
+        do {
+            _ = try await transport(maximumResponseSize: 4).perform(.get("/large"))
+            XCTFail("Expected NetworkError")
+        } catch let error as NetworkError {
+            XCTAssertEqual((error.underlyingError as? URLError)?.code, .dataLengthExceedsMaximum)
+        } catch {
+            XCTFail("Expected NetworkError, got \(error)")
+        }
     }
 
     func testQueryPreservesLiteralPlusForFormDecoding() throws {
@@ -343,6 +389,10 @@ final class HTTPClientTests: XCTestCase {
         for client in [
             URLSessionHTTPClient(baseURL: URL(string: "http://api.example.invalid/v1")!),
             URLSessionHTTPClient(baseURL: URL(string: "https://api.example.invalid/v1")!, timeout: 0),
+            URLSessionHTTPClient(
+                baseURL: URL(string: "https://api.example.invalid/v1")!,
+                maximumResponseSize: 0
+            ),
             URLSessionHTTPClient(baseURL: URL(string: "file:///private/tmp/api")!),
         ] {
             do {

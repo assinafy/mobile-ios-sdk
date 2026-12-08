@@ -224,6 +224,7 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
     private let baseURL: URL
     private let defaultHeaders: [String: String]
     private let configurationError: ValidationError?
+    private let responseCollector: BoundedResponseCollector
 
     /// Creates a URL-session transport.
     /// - Parameters:
@@ -235,6 +236,21 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
         defaultHeaders: [String: String] = [:],
         timeout: TimeInterval = 30
     ) {
+        self.init(
+            baseURL: baseURL,
+            defaultHeaders: defaultHeaders,
+            timeout: timeout,
+            maximumResponseSize: AssinafyClientConfiguration.defaultMaximumResponseSize
+        )
+    }
+
+    /// Creates a URL-session transport with a custom response-size ceiling.
+    public convenience init(
+        baseURL: URL,
+        defaultHeaders: [String: String] = [:],
+        timeout: TimeInterval = 30,
+        maximumResponseSize: Int
+    ) {
         let normalisedURL = AssinafyClientConfiguration.normalisedBaseURL(baseURL.absoluteString)
         let configurationError: ValidationError?
         if normalisedURL == nil {
@@ -243,6 +259,8 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
             )
         } else if !timeout.isFinite || timeout <= 0 {
             configurationError = ValidationError("Timeout must be a finite positive interval")
+        } else if maximumResponseSize <= 0 {
+            configurationError = ValidationError("Maximum response size must be positive")
         } else {
             configurationError = nil
         }
@@ -250,7 +268,12 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
             baseURL: normalisedURL
                 ?? URL(string: AssinafyClientConfiguration.productionBaseURL)!,
             defaultHeaders: defaultHeaders,
-            session: Self.makeSession(timeout: configurationError == nil ? timeout : 30),
+            sessionConfiguration: Self.makeSessionConfiguration(
+                timeout: configurationError == nil ? timeout : 30
+            ),
+            maximumResponseSize: maximumResponseSize > 0
+                ? maximumResponseSize
+                : AssinafyClientConfiguration.defaultMaximumResponseSize,
             configurationError: configurationError
         )
     }
@@ -259,17 +282,19 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
         baseURL: URL,
         defaultHeaders: [String: String],
         timeout: TimeInterval,
+        maximumResponseSize: Int,
         configurationError: ValidationError?
     ) {
         self.init(
             baseURL: baseURL,
             defaultHeaders: defaultHeaders,
-            session: Self.makeSession(timeout: timeout),
+            sessionConfiguration: Self.makeSessionConfiguration(timeout: timeout),
+            maximumResponseSize: maximumResponseSize,
             configurationError: configurationError
         )
     }
 
-    static func makeSession(timeout: TimeInterval) -> URLSession {
+    private static func makeSessionConfiguration(timeout: TimeInterval) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         // The API rejects TLS 1.0 and 1.1; ATS does not cover command-line tools.
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
@@ -278,19 +303,49 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
         config.httpCookieAcceptPolicy = .never
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        return URLSession(configuration: config)
+        return config
     }
 
-    init(
+    static func makeSession(timeout: TimeInterval) -> URLSession {
+        URLSession(configuration: makeSessionConfiguration(timeout: timeout))
+    }
+
+    convenience init(
         baseURL: URL,
         defaultHeaders: [String: String],
         session: URLSession,
+        maximumResponseSize: Int = AssinafyClientConfiguration.defaultMaximumResponseSize,
         configurationError: ValidationError? = nil
+    ) {
+        self.init(
+            baseURL: baseURL,
+            defaultHeaders: defaultHeaders,
+            sessionConfiguration: session.configuration,
+            maximumResponseSize: maximumResponseSize,
+            configurationError: configurationError
+        )
+    }
+
+    private init(
+        baseURL: URL,
+        defaultHeaders: [String: String],
+        sessionConfiguration: URLSessionConfiguration,
+        maximumResponseSize: Int,
+        configurationError: ValidationError?
     ) {
         self.baseURL = baseURL
         self.defaultHeaders = defaultHeaders
-        self.session = session
         self.configurationError = configurationError
+        let responseCollector = BoundedResponseCollector(
+            maximumResponseSize: maximumResponseSize,
+            baseURL: baseURL
+        )
+        self.responseCollector = responseCollector
+        self.session = URLSession(
+            configuration: sessionConfiguration,
+            delegate: responseCollector,
+            delegateQueue: nil
+        )
         super.init()
     }
 
@@ -310,9 +365,10 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(
+            (data, response) = try await responseCollector.data(
                 for: urlRequest,
-                delegate: request.followsRedirects ? self : RedirectRefusal()
+                using: session,
+                followsRedirects: request.followsRedirects
             )
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
@@ -440,30 +496,142 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
     }
 
     func redirectedRequest(_ request: URLRequest) -> URLRequest? {
-        guard let url = request.url,
-              url.user == nil,
-              url.password == nil else { return nil }
-        if sameOrigin(url, baseURL) { return request }
-        guard url.scheme?.caseInsensitiveCompare("https") == .orderedSame,
-              request.httpMethod == "GET" || request.httpMethod == "HEAD",
-              request.httpBody == nil,
-              request.httpBodyStream == nil else {
-            return nil
-        }
-        var request = request
-        let allowedHeaders = Set(["accept", "accept-encoding", "accept-language", "range", "if-range", "user-agent"])
-        for header in request.allHTTPHeaderFields?.keys.map({ $0 }) ?? []
-        where !allowedHeaders.contains(header.lowercased()) {
-            request.setValue(nil, forHTTPHeaderField: header)
-        }
-        return request
+        safeRedirect(request, baseURL: baseURL)
     }
 
 }
 
-/// The task delegate of a request whose ``APIRequest/followsRedirects`` is
-/// `false`. Refusing the redirect makes the `3xx` itself the response.
-private final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
+private final class BoundedResponseCollector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private final class Pending: @unchecked Sendable {
+        let continuation: CheckedContinuation<(Data, URLResponse), Error>
+        let followsRedirects: Bool
+        var data = Data()
+        var response: URLResponse?
+        var terminalError: Error?
+
+        init(
+            continuation: CheckedContinuation<(Data, URLResponse), Error>,
+            followsRedirects: Bool
+        ) {
+            self.continuation = continuation
+            self.followsRedirects = followsRedirects
+        }
+    }
+
+    private final class TaskHandle: @unchecked Sendable {
+        private let lock = NSLock()
+        private var task: URLSessionTask?
+        private var isCancelled = false
+
+        func set(_ task: URLSessionTask) {
+            let shouldCancel = lock.withLock {
+                self.task = task
+                return isCancelled
+            }
+            if shouldCancel { task.cancel() }
+        }
+
+        func cancel() {
+            let task = lock.withLock {
+                isCancelled = true
+                return self.task
+            }
+            task?.cancel()
+        }
+    }
+
+    private let maximumResponseSize: Int
+    private let baseURL: URL
+    private let lock = NSLock()
+    private var pending: [Int: Pending] = [:]
+
+    init(maximumResponseSize: Int, baseURL: URL) {
+        self.maximumResponseSize = maximumResponseSize
+        self.baseURL = baseURL
+    }
+
+    func data(
+        for request: URLRequest,
+        using session: URLSession,
+        followsRedirects: Bool
+    ) async throws -> (Data, URLResponse) {
+        let handle = TaskHandle()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = session.dataTask(with: request)
+                lock.withLock {
+                    pending[task.taskIdentifier] = Pending(
+                        continuation: continuation,
+                        followsRedirects: followsRedirects
+                    )
+                }
+                handle.set(task)
+                task.resume()
+            }
+        } onCancel: {
+            handle.cancel()
+        }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+        let shouldCancel = lock.withLock {
+            guard let state = pending[dataTask.taskIdentifier] else { return true }
+            state.response = response
+            if response.expectedContentLength > Int64(maximumResponseSize) {
+                state.terminalError = URLError(.dataLengthExceedsMaximum)
+                return true
+            }
+            if response.expectedContentLength > 0 {
+                state.data.reserveCapacity(Int(response.expectedContentLength))
+            }
+            return false
+        }
+        completionHandler(shouldCancel ? .cancel : .allow)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive data: Data
+    ) {
+        let shouldCancel = lock.withLock {
+            guard let state = pending[dataTask.taskIdentifier], state.terminalError == nil else {
+                return false
+            }
+            guard data.count <= maximumResponseSize - state.data.count else {
+                state.terminalError = URLError(.dataLengthExceedsMaximum)
+                return true
+            }
+            state.data.append(data)
+            return false
+        }
+        if shouldCancel { dataTask.cancel() }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didCompleteWithError error: Error?
+    ) {
+        guard let state = lock.withLock({ pending.removeValue(forKey: task.taskIdentifier) }) else {
+            return
+        }
+        if let terminalError = state.terminalError {
+            state.continuation.resume(throwing: terminalError)
+        } else if let error {
+            state.continuation.resume(throwing: error)
+        } else if let response = state.response {
+            state.continuation.resume(returning: (state.data, response))
+        } else {
+            state.continuation.resume(throwing: URLError(.badServerResponse))
+        }
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -471,8 +639,31 @@ private final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable 
         newRequest request: URLRequest,
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        completionHandler(nil)
+        let followsRedirects = lock.withLock {
+            pending[task.taskIdentifier]?.followsRedirects ?? false
+        }
+        completionHandler(followsRedirects ? safeRedirect(request, baseURL: baseURL) : nil)
     }
+}
+
+private func safeRedirect(_ request: URLRequest, baseURL: URL) -> URLRequest? {
+    guard let url = request.url,
+          url.user == nil,
+          url.password == nil else { return nil }
+    if sameOrigin(url, baseURL) { return request }
+    guard url.scheme?.caseInsensitiveCompare("https") == .orderedSame,
+          request.httpMethod == "GET" || request.httpMethod == "HEAD",
+          request.httpBody == nil,
+          request.httpBodyStream == nil else {
+        return nil
+    }
+    var request = request
+    let allowedHeaders = Set(["accept", "accept-encoding", "accept-language", "range", "if-range", "user-agent"])
+    for header in request.allHTTPHeaderFields?.keys.map({ $0 }) ?? []
+    where !allowedHeaders.contains(header.lowercased()) {
+        request.setValue(nil, forHTTPHeaderField: header)
+    }
+    return request
 }
 
 private func sameOrigin(_ lhs: URL, _ rhs: URL) -> Bool {

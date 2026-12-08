@@ -65,6 +65,7 @@ let configuration = AssinafyClientConfiguration(
     baseURL: AssinafyClientConfiguration.productionBaseURL,
     defaultAccountId: accountId,
     timeout: 30,
+    maximumResponseSize: 50 * 1024 * 1024,
     logger: NoopLogger()
 )
 try configuration.validate()
@@ -75,7 +76,9 @@ let client = AssinafyClient(configuration: configuration)
 | --- | --- |
 | `AssinafyClientConfiguration.productionBaseURL` | `https://api.assinafy.com.br/v1` |
 | `init(apiKey:token:baseURL:defaultAccountId:timeout:logger:)` | Full Swift initializer. Both credentials may be `nil` for public operations, but they may not both be non-`nil`. |
+| `init(apiKey:token:baseURL:defaultAccountId:timeout:maximumResponseSize:logger:)` | Swift initializer with a positive response-body ceiling in bytes. The default supplied by the source-compatible initializer is 50 MiB. Increase it only for an expected larger artifact. |
 | `init(apiKey:token:baseURL:defaultAccountId:timeout:)` | Objective-C-compatible initializer using `NoopLogger`. |
+| `init(apiKey:token:baseURL:defaultAccountId:timeout:maximumResponseSize:)` | Objective-C-compatible bounded-response initializer using `NoopLogger`. |
 | `validate()` | Validates configuration immediately. The client also retains any validation failure and throws it before every request. |
 | `AssinafyClient(configuration:)` | Designated client initializer. Exposes `auth`, `workspaces`, `signers`, `documents`, `assignments`, `templates`, `tags`, `fields`, `webhooks`, `oauth`, `contracts`, and `envelopes`. |
 | `AssinafyClient(apiKey:defaultAccountId:baseURL:)` | API-key convenience initializer, including a custom base URL. API keys are intended for trusted backend or controlled tooling, not distributed apps. |
@@ -85,7 +88,7 @@ let client = AssinafyClient(configuration: configuration)
 
 Validation rejects blank credentials; credentials containing whitespace or
 control characters; simultaneous API-key and bearer-token configuration; a
-non-finite or non-positive timeout; unsafe account IDs (`.`, `..`, control
+non-finite or non-positive timeout; a non-positive response-size ceiling; unsafe account IDs (`.`, `..`, control
 characters, `/`, `\`, `?`, or `#`); and a base URL that is not absolute HTTPS,
 has no host, or contains user information, query, or fragment. Trailing slashes
 are removed from accepted base URLs. Resource methods resolve an explicit
@@ -1326,7 +1329,10 @@ the operations marked Public or Signer in the tables above.
 session with cookies and URL caching disabled that requires TLS 1.2 or newer.
 It never retries a request. Its initializer validates an
 absolute HTTPS base URL without credentials/query/fragment and a finite,
-positive timeout. `perform(_:)` resolves the request path against that base,
+positive timeout. The overload with `maximumResponseSize` sets a positive byte
+ceiling; the default is 50 MiB. Response chunks that would cross the ceiling,
+or a larger advertised `Content-Length`, cancel the transfer and produce a
+`NetworkError`. `perform(_:)` resolves the request path against that base,
 applies the default headers — withholding `Authorization` and `X-Api-Key`
 (matched case-insensitively) when the request's credential is `.withheld` — returns
 only 2xx responses, maps non-2xx responses to `APIError`, maps `URLError`
@@ -1502,6 +1508,7 @@ returning separate document and assignment arguments on the main queue.
 
 The explicitly named non-resource initializers are
 `initWithAPIKey:token:baseURL:defaultAccountId:timeout:` on configuration,
+`initWithAPIKey:token:baseURL:defaultAccountId:timeout:maximumResponseSize:` on configuration,
 `initWithType:name:regex:isRequired:isActive:clearsRegex:` on
 `UpdateFieldPayload`,
 `initWithFullName:email:whatsappPhoneNumber:governmentId:` on

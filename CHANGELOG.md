@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.18.0] - 2026-12-08
+
+### Added
+
+- Signer-controlled automatic reminder cancellation with Swift and Objective-C APIs.
+
+### Changed
+
+- Embed-origin changes validate exact origin syntax before network I/O.
+
 ## [1.17.0] - 2026-12-02
 
 ### Added

@@ -282,6 +282,18 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         )
     }
 
+    /// Mirrors `PUT /signers/stop-reminders`. Stops automatic reminders for the current signing request.
+    public func stopReminders(signerAccessCode: String) async throws {
+        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let request = APIRequest(
+            method: .put,
+            path: "/signers/stop-reminders",
+            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            credential: .withheld
+        )
+        try await callVoid("Failed to stop signer reminders", request: request)
+    }
+
     /// Verifies a signer's email or WhatsApp channel using its verification code.
     ///
     /// - Parameter payload: The verification code and signer access code.
@@ -750,6 +762,15 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         completion: @escaping (Error?) -> Void
     ) {
         withVoidCompletion({ try await self.acceptTermsWithoutResponse(signerAccessCode: signerAccessCode) }, completion: completion)
+    }
+
+    /// Completion form of `stopReminders`; delivers the result on the main queue.
+    @objc(stopRemindersWithSignerAccessCode:completion:)
+    public func stopReminders(
+        signerAccessCode: String,
+        completion: @escaping (Error?) -> Void
+    ) {
+        withVoidCompletion({ try await self.stopReminders(signerAccessCode: signerAccessCode) }, completion: completion)
     }
 
     /// Completion form of `verifyEmail`; delivers the result on the main queue.

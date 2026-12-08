@@ -59,6 +59,30 @@ final class NotificationAndEmbedTests: XCTestCase {
         XCTAssertEqual(usage.balances["credits"]?.spent, NSDecimalNumber(string: "0.01"))
     }
 
+    func testEmbedOriginsRejectNonOriginURLsBeforeIO() async throws {
+        let mock = MockHTTPClient()
+        let workspace = WorkspaceResource(http: mock, defaultAccountId: "a")
+        let invalid = [
+            "http://example.invalid",
+            "https://example.invalid/path",
+            "https://user@example.invalid",
+            "https://*.example.invalid",
+            "https://example.invalid?query=1",
+            "https://example.invalid#fragment"
+        ]
+
+        for origin in invalid {
+            await assertThrowsValidationError {
+                _ = try await workspace.addEmbedOrigin(origin: origin)
+            }
+        }
+        XCTAssertTrue(mock.allRequests.isEmpty)
+
+        mock.stubEnvelope(["id": "o", "origin": "http://localhost:3000"])
+        _ = try await workspace.addEmbedOrigin(origin: "http://localhost:3000")
+        XCTAssertEqual(mock.lastRequest?.path, "/accounts/a/embed-origins")
+    }
+
     func testPushPreferencesAndMainQueueDelivery() async throws {
         let mock = MockHTTPClient()
         let auth = AuthResource(http: mock)

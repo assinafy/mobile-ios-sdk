@@ -120,6 +120,21 @@ final class CompletionAdapterTests: XCTestCase {
         XCTAssertThrowsError(try buildAssignmentBody(CreateAssignmentPayload(signers: [.id(" ")])))
     }
 
+    func testStopRemindersCompletionUsesMainQueue() async {
+        let mock = MockHTTPClient()
+        mock.stubJSON(["status": 200, "data": []])
+        let done = expectation(description: "stop reminders completion")
+
+        SignerResource(http: mock).stopReminders(signerAccessCode: "code") { error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+
+        await fulfillment(of: [done], timeout: 2)
+        XCTAssertEqual(mock.lastRequest?.path, "/signers/stop-reminders")
+    }
+
     func testPollingRejectsRoundedNanosecondOverflowBoundary() async {
         let mock = MockHTTPClient()
         let documents = DocumentResource(http: mock, defaultAccountId: "account_1")

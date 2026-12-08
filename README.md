@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.17.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.18.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -108,7 +108,7 @@ Faça `assignments.estimateCost` antes de criar a atribuição. Whatsapp, biomet
 
 No fluxo biométrico, o signatário consulta `signers.identityVerification` e só chama `startIdentityVerification` após consentimento e `canStart`. Preserve o fragmento da URL e trate-a como segredo. `pending_identity_review` permite assinar, mas retém a certificação. O workspace consulta `assignments.identityReview`; imagem e decisão exigem credencial direta do workspace.
 
-O signatário confirma dados e termos, verifica o OTP quando aplicável, assina e baixa os artefatos pelas rotas com `signer-access-code`. Essas chamadas nunca recebem a credencial do workspace. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
+O signatário confirma dados e termos, pode interromper lembretes automáticos com `signers.stopReminders`, verifica o OTP quando aplicável, assina e baixa os artefatos pelas rotas com `signer-access-code`. Essas chamadas nunca recebem a credencial do workspace. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
 
 ## Envelopes e assinatura incorporada
 

@@ -45,7 +45,8 @@ public final class WorkspaceResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `POST /accounts/{accountId}/embed-origins`. Exact HTTPS origin; localhost also accepts HTTP. Maximum ten.
     public func addEmbedOrigin(origin: String, accountId: String? = nil) async throws -> EmbedOrigin {
-        try await call("Failed to add embed origin", request: .post("/accounts/\(self.accountId(accountId))/embed-origins", body: ["origin": origin]))
+        try validateEmbedOrigin(origin)
+        return try await call("Failed to add embed origin", request: .post("/accounts/\(self.accountId(accountId))/embed-origins", body: ["origin": origin]))
     }
 
     /// Delivers the result on the main queue.
@@ -56,6 +57,7 @@ public final class WorkspaceResource: BaseResource, @unchecked Sendable {
     /// Mirrors `PUT /accounts/{accountId}/embed-origins/{originId}`. Replaces an allowed origin.
     public func updateEmbedOrigin(originId: String, origin: String, accountId: String? = nil) async throws -> EmbedOrigin {
         let id = try requireId(originId, name: "Origin ID")
+        try validateEmbedOrigin(origin)
         return try await call("Failed to update embed origin", request: .put("/accounts/\(self.accountId(accountId))/embed-origins/\(id)", body: ["origin": origin]))
     }
 
@@ -73,6 +75,24 @@ public final class WorkspaceResource: BaseResource, @unchecked Sendable {
     /// Delivers the result on the main queue.
     public func deleteEmbedOrigin(originId: String, accountId: String?, completion: @escaping (Error?) -> Void) {
         withVoidCompletion({ try await self.deleteEmbedOrigin(originId: originId, accountId: accountId) }, completion: completion)
+    }
+
+    private func validateEmbedOrigin(_ origin: String) throws {
+        guard let components = URLComponents(string: origin),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased(),
+              !host.isEmpty,
+              !host.contains("*"),
+              components.user == nil,
+              components.password == nil,
+              components.query == nil,
+              components.fragment == nil,
+              components.path.isEmpty || components.path == "/",
+              components.port.map({ (1...65_535).contains($0) }) ?? true,
+              scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1"].contains(host))
+        else {
+            throw ValidationError("Embed origin must be an exact HTTPS origin; HTTP is limited to localhost")
+        }
     }
 
     /// Mirrors `GET /accounts/{accountId}` with expansion. Request signing_features to inspect allowed verification methods.

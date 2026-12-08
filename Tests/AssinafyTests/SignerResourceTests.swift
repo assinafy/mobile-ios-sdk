@@ -521,6 +521,26 @@ final class SignerResourceTests: XCTestCase {
         )
     }
 
+    func testStopRemindersUsesSignerCodeWithoutBody() async throws {
+        mock.stubJSON(["status": 200, "data": []])
+
+        try await resource.stopReminders(signerAccessCode: "code")
+
+        XCTAssertEqual(mock.lastRequest?.method, .put)
+        XCTAssertEqual(mock.lastRequest?.path, "/signers/stop-reminders")
+        XCTAssertEqual(mock.lastRequest?.queryItems, [
+            URLQueryItem(name: "signer-access-code", value: "code")
+        ])
+        XCTAssertNil(mock.lastRequest?.body)
+        XCTAssertEqual(mock.lastRequest?.credential, .withheld)
+
+        let count = mock.allRequests.count
+        await assertThrowsValidationError {
+            try await self.resource.stopReminders(signerAccessCode: " ")
+        }
+        XCTAssertEqual(mock.allRequests.count, count)
+    }
+
     func testDownloadSignerArtifactBuildsCorrectPath() async throws {
         mock.stub(response: APIResponse(data: Data([0xFF]), headers: [:], statusCode: 200))
         _ = try await resource.downloadSignerDocumentArtifact(

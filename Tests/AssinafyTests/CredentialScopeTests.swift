@@ -137,6 +137,10 @@ final class CredentialScopeTests: XCTestCase {
         assertNoCredential("/signers/accept-terms")
 
         stubEmpty()
+        try await signers.stopReminders(signerAccessCode: "code")
+        assertNoCredential("/signers/stop-reminders")
+
+        stubEmpty()
         try await signers.verifyEmail(
             payload: VerifyEmailPayload(verificationCode: "123456", signerAccessCode: "code")
         )

@@ -167,7 +167,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 /// - ``tags`` — Manage workspace tags and document tag attachments.
 /// - ``workspaces`` — Manage workspaces (accounts).
 /// - ``fields`` — Manage workspace field definitions and validation.
-/// - ``auth`` — Login, password reset, and API key management.
+/// - ``auth`` — Login, password reset, social login, and MFA.
 /// - ``oauth`` — The OAuth 2.1 authorization code flow with PKCE.
 ///
 /// ## Objective-C
@@ -184,7 +184,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 public final class AssinafyClient: NSObject {
 
     /// The SDK version string included in the `User-Agent` header.
-    public static let sdkVersion = "1.17.0"
+    public static let sdkVersion = "1.18.0"
 
     // MARK: Resources
 
@@ -208,7 +208,7 @@ public final class AssinafyClient: NSObject {
     public let workspaces: WorkspaceResource
     /// Manages workspace field definitions and validation.
     public let fields: FieldResource
-    /// Manages login, password, social login, and API key endpoints.
+    /// Manages login, password, social login, and MFA endpoints.
     public let auth: AuthResource
     /// Drives the OAuth 2.1 authorization code flow with PKCE.
     public let oauth: OAuthResource

@@ -62,7 +62,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         withCompletion({ try await self.sendScheduledSend(scheduledSendId: scheduledSendId, accountId: accountId) }, completion: completion)
     }
 
-    /// Mirrors `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`. Backend-only: OAuth apps cannot mint sessions. Open the returned URL once within five minutes.
+    /// Mirrors `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`. OAuth requires `documents:write`. Open the returned URL once within five minutes.
     public func createEmbedSession(documentId: String, assignmentId: String, signerId: String) async throws -> EmbedSession {
         let did = try requireId(documentId, name: "Document ID")
         let aid = try requireId(assignmentId, name: "Assignment ID")

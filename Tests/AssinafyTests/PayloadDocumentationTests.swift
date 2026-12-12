@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class PayloadDocumentationTests: XCTestCase {
@@ -6,10 +7,15 @@ final class PayloadDocumentationTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: root.appendingPathComponent("docs/PAYLOADS.md"), encoding: .utf8)
-        let pattern = try NSRegularExpression(pattern: "### ([A-Za-z][A-Za-z0-9-]*)\\n(?:(?!\\n### )[\\s\\S])*?```json\\n([\\s\\S]*?)\\n```")
-        let examples = Dictionary(uniqueKeysWithValues: pattern.matches(in: source, range: NSRange(source.startIndex..., in: source)).map {
-            (String(source[Range($0.range(at: 1), in: source)!]), Data(source[Range($0.range(at: 2), in: source)!].utf8))
-        })
+        let pattern = try NSRegularExpression(
+            pattern: "### ([A-Za-z][A-Za-z0-9-]*)\\n(?:(?!\\n### )[\\s\\S])*?```json\\n([\\s\\S]*?)\\n```")
+        let examples = Dictionary(
+            uniqueKeysWithValues: pattern.matches(in: source, range: NSRange(source.startIndex..., in: source)).map {
+                (
+                    String(source[Range($0.range(at: 1), in: source)!]),
+                    Data(source[Range($0.range(at: 2), in: source)!].utf8)
+                )
+            })
         func decode<T: Decodable>(_ name: String, as type: T.Type) throws {
             let data = try XCTUnwrap(examples[name], "Missing \(name) payload")
             XCTAssertNoThrow(try JSONDecoder.assinafy.decode(type, from: data), "\(name) payload")
@@ -28,20 +34,30 @@ final class PayloadDocumentationTests: XCTestCase {
         XCTAssertNil(scheduledSend.nextAttemptAt)
         try decode("SignerCapacity", as: SignerCapacity.self)
         try decode("DocumentNotificationHistory", as: DocumentNotificationHistory.self)
-        let testDelivery = try JSONDecoder.assinafy.decode(WebhookDispatch.self, from: XCTUnwrap(examples["WebhookTestDelivery"]))
+        let testDelivery = try JSONDecoder.assinafy.decode(
+            WebhookDispatch.self, from: XCTUnwrap(examples["WebhookTestDelivery"]))
         XCTAssertEqual(testDelivery.durationMilliseconds?.intValue, 120)
         XCTAssertEqual(testDelivery.kind, "manual")
-        let scheduledAssignment = try CreateAssignmentPayload(jsonData: XCTUnwrap(examples["ScheduledAssignmentRequest"]))
+        let scheduledAssignment = try CreateAssignmentPayload(
+            jsonData: XCTUnwrap(examples["ScheduledAssignmentRequest"]))
         XCTAssertEqual(scheduledAssignment.signerCapacities["signer_example_001"], "Witness")
         let scheduledEnvelope = try CreateEnvelopePayload(jsonData: XCTUnwrap(examples["ScheduledEnvelopeRequest"]))
         let sendAt = try XCTUnwrap(ISO8601DateFormatter().date(from: "2099-01-02T12:00:00Z"))
         let scheduledBodies = [
-            ("ScheduledAssignmentRequest", try JSONEncoder.assinafy.encode(ScheduledSendBody(payload: buildAssignmentBody(scheduledAssignment), sendAt: sendAt))),
-            ("ScheduledEnvelopeRequest", try JSONEncoder.assinafy.encode(ScheduledSendBody(payload: scheduledEnvelope, sendAt: sendAt))),
+            (
+                "ScheduledAssignmentRequest",
+                try JSONEncoder.assinafy.encode(
+                    ScheduledSendBody(payload: buildAssignmentBody(scheduledAssignment), sendAt: sendAt))
+            ),
+            (
+                "ScheduledEnvelopeRequest",
+                try JSONEncoder.assinafy.encode(ScheduledSendBody(payload: scheduledEnvelope, sendAt: sendAt))
+            ),
         ]
         for (name, body) in scheduledBodies {
             let encoded = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? NSDictionary)
-            let documented = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(examples[name])) as? NSDictionary)
+            let documented = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: XCTUnwrap(examples[name])) as? NSDictionary)
             XCTAssertEqual(encoded, documented, "\(name) must match the complete request body")
         }
         try decode("DocumentEnvelope", as: DocumentEnvelope.self)
@@ -70,12 +86,14 @@ final class PayloadDocumentationTests: XCTestCase {
         for name in ["DocumentContractAmendment", "DocumentContractAmendmentApplied"] {
             try decode(name, as: DocumentContractAmendment.self)
         }
-        let contract = try JSONDecoder.assinafy.decode(ContractDetails.self, from: XCTUnwrap(examples["DocumentContract"]))
+        let contract = try JSONDecoder.assinafy.decode(
+            ContractDetails.self, from: XCTUnwrap(examples["DocumentContract"]))
         XCTAssertEqual(contract.contract?.value, NSDecimalNumber(string: "1300"))
         XCTAssertNotNil(contract.contract?.document)
         XCTAssertEqual(contract.contract?.amendments.count, 1)
         XCTAssertNil(contract.amendment)
-        let amendment = try JSONDecoder.assinafy.decode(ContractDetails.self, from: XCTUnwrap(examples["DocumentContractAmendment"]))
+        let amendment = try JSONDecoder.assinafy.decode(
+            ContractDetails.self, from: XCTUnwrap(examples["DocumentContractAmendment"]))
         XCTAssertEqual(amendment.amendment?.relationType, "amendment")
         XCTAssertNotNil(amendment.amendment?.termsJSON)
         XCTAssertNil(amendment.contract)
@@ -83,7 +101,8 @@ final class PayloadDocumentationTests: XCTestCase {
         try decode("IdentityVerificationSession", as: IdentityVerificationSession.self)
         try decode("SignerIdentityReview", as: SignerIdentityReview.self)
         try decode("CreatedWebhookEndpoint", as: WebhookEndpoint.self)
-        let review = try JSONDecoder.assinafy.decode(SignerIdentityReview.self, from: XCTUnwrap(examples["SignerIdentityReview"]))
+        let review = try JSONDecoder.assinafy.decode(
+            SignerIdentityReview.self, from: XCTUnwrap(examples["SignerIdentityReview"]))
         XCTAssertEqual(review.expected?.cpf, "00000000000")
         XCTAssertEqual(review.document?.type, "CNH")
         XCTAssertEqual(review.matches?.cpf?.boolValue, true)
@@ -93,7 +112,8 @@ final class PayloadDocumentationTests: XCTestCase {
         XCTAssertEqual(review.checks.first?.reasons, ["NAME_MISMATCH"])
         XCTAssertEqual(review.checks.first?.score?.doubleValue, 0.52)
         XCTAssertEqual(review.images, ["document_front", "document_back", "face"])
-        let endpoint = try JSONDecoder.assinafy.decode(WebhookEndpoint.self, from: XCTUnwrap(examples["CreatedWebhookEndpoint"]))
+        let endpoint = try JSONDecoder.assinafy.decode(
+            WebhookEndpoint.self, from: XCTUnwrap(examples["CreatedWebhookEndpoint"]))
         XCTAssertNotNil(endpoint.secret)
         XCTAssertFalse(endpoint.isHeld)
         XCTAssertNil(endpoint.heldSince)
@@ -138,7 +158,8 @@ final class PayloadDocumentationTests: XCTestCase {
         XCTAssertEqual(assignment.documentId, "document_example_001")
         XCTAssertEqual(assignment.createdAt, "2099-01-01T12:00:00Z")
         try decode("CostEstimate", as: CostEstimate.self)
-        let reminder = try JSONDecoder.assinafy.decode(CostEstimate.self, from: XCTUnwrap(examples["ResendCostEstimate"]))
+        let reminder = try JSONDecoder.assinafy.decode(
+            CostEstimate.self, from: XCTUnwrap(examples["ResendCostEstimate"]))
         XCTAssertEqual(reminder.totalCredits, 0.45)
         XCTAssertTrue(reminder.hasSufficientResources)
         XCTAssertTrue(reminder.hasSufficientBalance)
@@ -150,7 +171,8 @@ final class PayloadDocumentationTests: XCTestCase {
         try decode("Template", as: TemplateDetails.self)
         try decode("WebhookSubscription", as: WebhookSubscription.self)
         try decode("WebhookDispatch", as: WebhookDispatch.self)
-        let dispatch = try JSONDecoder.assinafy.decode(WebhookDispatch.self, from: XCTUnwrap(examples["WebhookDispatch"]))
+        let dispatch = try JSONDecoder.assinafy.decode(
+            WebhookDispatch.self, from: XCTUnwrap(examples["WebhookDispatch"]))
         XCTAssertEqual(dispatch.webhookId, "delivery_example_001")
         XCTAssertEqual(dispatch.attempt?.intValue, 2)
         XCTAssertEqual(dispatch.kind, "scheduled")
@@ -165,12 +187,14 @@ final class PayloadDocumentationTests: XCTestCase {
         try decode("SendToken", as: SendTokenResponse.self)
         try decode("DocumentActivity", as: DocumentActivity.self)
         try decode("WhatsappNotification", as: WhatsappNotification.self)
-        let notification = try JSONDecoder.assinafy.decode(WhatsappNotification.self, from: XCTUnwrap(examples["WhatsappNotification"]))
+        let notification = try JSONDecoder.assinafy.decode(
+            WhatsappNotification.self, from: XCTUnwrap(examples["WhatsappNotification"]))
         XCTAssertEqual(notification.sentAtString, "2099-01-01T12:00:00Z")
         XCTAssertGreaterThan(notification.sentAt, 0)
         try decode("DocumentStatsRow", as: DocumentStatsRow.self)
         try decode("NotificationPreferences", as: NotificationPreferences.self)
-        let preferences = try JSONDecoder.assinafy.decode(NotificationPreferences.self, from: XCTUnwrap(examples["NotificationPreferences"]))
+        let preferences = try JSONDecoder.assinafy.decode(
+            NotificationPreferences.self, from: XCTUnwrap(examples["NotificationPreferences"]))
         XCTAssertTrue(preferences.contractRenewalNotice)
         XCTAssertTrue(preferences.contractExpiring)
         XCTAssertTrue(preferences.contractExpired)

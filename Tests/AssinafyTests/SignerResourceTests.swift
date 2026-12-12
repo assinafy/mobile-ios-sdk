@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class SignerResourceTests: XCTestCase {
@@ -11,7 +12,9 @@ final class SignerResourceTests: XCTestCase {
         resource = SignerResource(http: mock, defaultAccountId: "test-account")
     }
 
-    private func signerDict(id: String = "1", name: String = "Test", email: String = "test@example.invalid") -> [String: Any] {
+    private func signerDict(id: String = "1", name: String = "Test", email: String = "test@example.invalid") -> [String:
+        Any]
+    {
         ["id": id, "full_name": name, "email": email]
     }
 
@@ -20,8 +23,10 @@ final class SignerResourceTests: XCTestCase {
     func testCreatePayloadSupportsGovernmentIdAndKeepsLegacyShape() throws {
         let old = CreateSignerPayload(fullName: "Signer", email: "signer@example.invalid")
         let new = CreateSignerPayload(fullName: "Signer", email: "signer@example.invalid", governmentId: "00000000000")
-        let oldBody = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(old)) as? [String: Any])
-        let newBody = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(new)) as? [String: Any])
+        let oldBody = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(old)) as? [String: Any])
+        let newBody = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(new)) as? [String: Any])
         XCTAssertNil(oldBody["government_id"])
         XCTAssertEqual(newBody["government_id"] as? String, "00000000000")
     }
@@ -86,7 +91,8 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/test-account/signers")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No request body")
             return
         }
@@ -139,7 +145,8 @@ final class SignerResourceTests: XCTestCase {
             CreateSignerPayload(fullName: "John", email: "john@example.invalid", whatsappPhoneNumber: "+5548999990000")
         )
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No request body")
             return
         }
@@ -153,7 +160,8 @@ final class SignerResourceTests: XCTestCase {
             CreateSignerPayload(fullName: "John", email: "john@example.invalid")
         )
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No request body")
             return
         }
@@ -288,9 +296,11 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertEqual(result.resource, "signer")
         XCTAssertTrue(result.hasSignature)
         XCTAssertTrue(result.isSignatureReusable)
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "signer-access-code", value: "code")
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "signer-access-code", value: "code")
+            ])
     }
 
     func testAcceptTermsUsesQueryAndHandlesBareEnvelope() async throws {
@@ -303,9 +313,11 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/signers/accept-terms")
         XCTAssertNil(mock.lastRequest?.body)
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "signer-access-code", value: "code")
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "signer-access-code", value: "code")
+            ])
     }
 
     func testAcceptTermsStillDecodesLegacyResponseData() async throws {
@@ -343,9 +355,11 @@ final class SignerResourceTests: XCTestCase {
 
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/verify")
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "signer-access-code", value: "code")
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "signer-access-code", value: "code")
+            ])
         let data = try XCTUnwrap(mock.lastRequest?.body)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(body.count, 1)
@@ -358,15 +372,19 @@ final class SignerResourceTests: XCTestCase {
         _ = try await resource.downloadSignature(signerAccessCode: "code", type: .initial)
 
         XCTAssertEqual(mock.lastRequest?.path, "/signature/initial")
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "signer-access-code", value: "code")
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "signer-access-code", value: "code")
+            ])
     }
 
     func testGetCurrentDocumentUsesSignerEndpoint() async throws {
         mock.stubEnvelope([
             "id": "doc1",
-            "current_signer": ["id": "s1", "full_name": "Signer", "verification_method": "IdDocumentFaceMatchBasic", "completed": true],
+            "current_signer": [
+                "id": "s1", "full_name": "Signer", "verification_method": "IdDocumentFaceMatchBasic", "completed": true,
+            ],
             "account_id": "acc1",
             "name": "test.pdf",
             "status": "metadata_ready",
@@ -436,7 +454,8 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/signers/documents/sign-multiple")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -458,7 +477,8 @@ final class SignerResourceTests: XCTestCase {
         )
         XCTAssertEqual(mock.lastRequest?.path, "/signers/documents/decline-multiple")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -498,13 +518,16 @@ final class SignerResourceTests: XCTestCase {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         for preference: Bool? in [true, false, nil] {
             mock.stubJSON(["status": 200])
-            try await resource.uploadSignature(signerAccessCode: "code", type: .signature, imageData: png, reusePreference: preference)
+            try await resource.uploadSignature(
+                signerAccessCode: "code", type: .signature, imageData: png, reusePreference: preference)
             XCTAssertEqual(mock.lastRequest?.path, "/signature")
             XCTAssertEqual(mock.lastRequest?.method, .post)
             XCTAssertEqual(mock.lastRequest?.body, png)
             XCTAssertEqual(mock.lastRequest?.contentType, "image/png")
             XCTAssertEqual(mock.lastRequest?.credential, .withheld)
-            XCTAssertEqual(mock.lastRequest?.queryItems?.first { $0.name == "reuse" }?.value, preference.map { $0 ? "true" : "false" })
+            XCTAssertEqual(
+                mock.lastRequest?.queryItems?.first { $0.name == "reuse" }?.value,
+                preference.map { $0 ? "true" : "false" })
         }
         mock.stubJSON(["status": 200])
         try await resource.uploadSignature(signerAccessCode: "code", type: .signature, imageData: png)
@@ -528,9 +551,11 @@ final class SignerResourceTests: XCTestCase {
 
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/signers/stop-reminders")
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "signer-access-code", value: "code")
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "signer-access-code", value: "code")
+            ])
         XCTAssertNil(mock.lastRequest?.body)
         XCTAssertEqual(mock.lastRequest?.credential, .withheld)
 
@@ -568,7 +593,9 @@ final class SignerResourceTests: XCTestCase {
     func testGetSigningDocumentUsesGenericSignEndpoint() async throws {
         mock.stubEnvelope([
             "id": "doc1",
-            "current_signer": ["id": "s1", "full_name": "Signer", "verification_method": "IdDocumentFaceMatchBasic", "completed": true],
+            "current_signer": [
+                "id": "s1", "full_name": "Signer", "verification_method": "IdDocumentFaceMatchBasic", "completed": true,
+            ],
             "account_id": "acc1",
             "name": "test.pdf",
             "status": "pending_signature",
@@ -588,10 +615,14 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertEqual(pairs["has_accepted_terms"], "true")
     }
     func testFindByEmailContinuesToLaterSearchPages() async throws {
-        mock.stubEnvelopeList([signerDict(id: "other", email: "other@example.invalid")], headers:
-            MockHTTPClient.paginationHeaders(currentPage: 1, perPage: 100, total: 101, pageCount: 2))
-        mock.stubEnvelopeList([signerDict(id: "matched", email: "MATCH@example.invalid")], headers:
-            MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 100, total: 101, pageCount: 2))
+        mock.stubEnvelopeList(
+            [signerDict(id: "other", email: "other@example.invalid")],
+            headers:
+                MockHTTPClient.paginationHeaders(currentPage: 1, perPage: 100, total: 101, pageCount: 2))
+        mock.stubEnvelopeList(
+            [signerDict(id: "matched", email: "MATCH@example.invalid")],
+            headers:
+                MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 100, total: 101, pageCount: 2))
         let result = try await resource.findByEmail("match@example.invalid")
         XCTAssertEqual(result?.id, "matched")
         XCTAssertEqual(mock.allRequests.count, 2)

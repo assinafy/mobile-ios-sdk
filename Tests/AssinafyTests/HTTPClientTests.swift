@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class HTTPClientTests: XCTestCase {
@@ -44,7 +45,12 @@ final class HTTPClientTests: XCTestCase {
         private var recorded: [URLRequest] = []
         private var status = 302
 
-        func reset(status: Int = 302) { lock.withLock { recorded = []; self.status = status } }
+        func reset(status: Int = 302) {
+            lock.withLock {
+                recorded = []
+                self.status = status
+            }
+        }
         func redirectStatus() -> Int { lock.withLock { status } }
         func record(_ request: URLRequest) { lock.withLock { recorded.append(request) } }
         func requests() -> [URLRequest] { lock.withLock { recorded } }
@@ -65,9 +71,11 @@ final class HTTPClientTests: XCTestCase {
             guard !url.path.hasPrefix("/moved") else {
                 let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-                client?.urlProtocol(self, didLoad: Data(
-                    #"{"access_token":"at-2","token_type":"Bearer","expires_in":3600,"refresh_token":"rt-2"}"#.utf8
-                ))
+                client?.urlProtocol(
+                    self,
+                    didLoad: Data(
+                        #"{"access_token":"at-2","token_type":"Bearer","expires_in":3600,"refresh_token":"rt-2"}"#.utf8
+                    ))
                 client?.urlProtocolDidFinishLoading(self)
                 return
             }
@@ -146,7 +154,8 @@ final class HTTPClientTests: XCTestCase {
         )
 
         let built = try client.buildURLRequest(from: request)
-        XCTAssertEqual(built.url?.absoluteString, "https://sandbox.example.invalid/v1/documents/doc-1?search=two%20words")
+        XCTAssertEqual(
+            built.url?.absoluteString, "https://sandbox.example.invalid/v1/documents/doc-1?search=two%20words")
         XCTAssertEqual(built.httpMethod, "PUT")
         XCTAssertEqual(built.value(forHTTPHeaderField: "X-Api-Key"), "secret")
         XCTAssertEqual(built.value(forHTTPHeaderField: "Accept"), "application/json")
@@ -213,10 +222,12 @@ final class HTTPClientTests: XCTestCase {
     }
 
     func testQueryPreservesLiteralPlusForFormDecoding() throws {
-        let request = APIRequest.get("/signers", queryItems: [
-            URLQueryItem(name: "search", value: "signer+alias@example.invalid"),
-            URLQueryItem(name: "url", value: "https://example.invalid/hook?q=a+b%2Bc"),
-        ])
+        let request = APIRequest.get(
+            "/signers",
+            queryItems: [
+                URLQueryItem(name: "search", value: "signer+alias@example.invalid"),
+                URLQueryItem(name: "url", value: "https://example.invalid/hook?q=a+b%2Bc"),
+            ])
 
         let built = try transport().buildURLRequest(from: request)
 
@@ -283,7 +294,11 @@ final class HTTPClientTests: XCTestCase {
 
     func testInsufficientScopeIsReadFromTheWWWAuthenticateChallenge() async {
         let challenges: [(Int, String?, String?)] = [
-            (403, #"Bearer error="insufficient_scope", scope="documents:write", resource_metadata="https://api.assinafy.com.br/.well-known/oauth-protected-resource""#, "documents:write"),
+            (
+                403,
+                #"Bearer error="insufficient_scope", scope="documents:write", resource_metadata="https://api.assinafy.com.br/.well-known/oauth-protected-resource""#,
+                "documents:write"
+            ),
             (403, nil, nil),
             (401, #"Bearer error="invalid_token""#, nil),
         ]
@@ -444,14 +459,18 @@ final class HTTPClientTests: XCTestCase {
             apiBaseURL: baseURL
         )
         let calls: [(String, () async throws -> Void)] = [
-            ("exchange", {
-                _ = try await oauth.exchangeAuthorizationCode(.authorizationCode(
-                    code: "code-1",
-                    redirectURI: "https://app.example.invalid/oauth/callback",
-                    codeVerifier: OAuthPKCE().codeVerifier,
-                    clientId: "client-123"
-                ))
-            }),
+            (
+                "exchange",
+                {
+                    _ = try await oauth.exchangeAuthorizationCode(
+                        .authorizationCode(
+                            code: "code-1",
+                            redirectURI: "https://app.example.invalid/oauth/callback",
+                            codeVerifier: OAuthPKCE().codeVerifier,
+                            clientId: "client-123"
+                        ))
+                }
+            ),
             ("refresh", { _ = try await oauth.refreshAccessToken(.refreshToken("rt-1", clientId: "client-123")) }),
             ("revoke", { try await oauth.revoke(OAuthRevokePayload(token: "rt-1", clientId: "client-123")) }),
         ]

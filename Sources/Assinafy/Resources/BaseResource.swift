@@ -166,7 +166,8 @@ open class BaseResource: NSObject {
     private func unwrapEnvelope<T: Decodable>(_ data: Data, label: String) throws -> T {
         if let error = embeddedAPIError(in: data) { throw error }
         if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           object["data"] != nil || object["status"] is Int {
+            object["data"] != nil || object["status"] is Int
+        {
             let envelope = try JSONDecoder.assinafy.decode(AssinafyEnvelope<T>.self, from: data)
             guard let value = envelope.data else {
                 throw AssinafySDKError("\(label): response envelope contained no data")
@@ -179,7 +180,8 @@ open class BaseResource: NSObject {
     private func unwrapListEnvelope<T: Decodable>(_ data: Data, label: String) throws -> [T] {
         if let error = embeddedAPIError(in: data) { throw error }
         if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           object["data"] != nil || object["status"] != nil || object["message"] != nil {
+            object["data"] != nil || object["status"] != nil || object["message"] != nil
+        {
             let envelope = try JSONDecoder.assinafy.decode(AssinafyEnvelope<[T]>.self, from: data)
             guard let values = envelope.data else {
                 throw AssinafySDKError("\(label): response envelope contained no data")
@@ -217,7 +219,8 @@ private func toSDKError(_ error: Error, fallback: String) -> Error {
 
 private func embeddedAPIError(in data: Data) -> APIError? {
     guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let status = object["status"] as? Int,
-          !(200..<300).contains(status) else { return nil }
+        let status = object["status"] as? Int,
+        !(200..<300).contains(status)
+    else { return nil }
     return APIError.from(statusCode: status, responseData: object)
 }

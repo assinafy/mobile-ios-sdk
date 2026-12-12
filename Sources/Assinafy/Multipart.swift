@@ -30,7 +30,8 @@ struct MultipartFormData {
     /// Appends a binary file part.
     mutating func addFile(name: String, filename: String, contentType: String, data: Data) {
         body.append("--\(boundary)\r\n".utf8Data)
-        body.append("Content-Disposition: form-data; name=\"\(quoted(name))\"; filename=\"\(quoted(filename))\"\r\n".utf8Data)
+        body.append(
+            "Content-Disposition: form-data; name=\"\(quoted(name))\"; filename=\"\(quoted(filename))\"\r\n".utf8Data)
         body.append("Content-Type: \(safeContentType(contentType))\r\n\r\n".utf8Data)
         body.append(data)
         body.append("\r\n".utf8Data)
@@ -66,7 +67,7 @@ enum PDFValidation {
     /// Maximum accepted upload size, matching the platform limit (25 MB).
     static let maxFileSizeBytes = 25 * 1024 * 1024
 
-    private static let magicBytes: [UInt8] = [0x25, 0x50, 0x44, 0x46] // "%PDF"
+    private static let magicBytes: [UInt8] = [0x25, 0x50, 0x44, 0x46]  // "%PDF"
 
     /// Validates that `data` is a non-empty PDF within the size limit.
     ///

@@ -13,8 +13,10 @@ public final class IdentityVerificationState: NSObject, Decodable, @unchecked Se
     public let completedAt: String?
 
     enum CodingKeys: String, CodingKey {
-        case canStart = "can_start", status, url
-        case expiresAt = "expires_at", completedAt = "completed_at"
+        case canStart = "can_start"
+        case status, url
+        case expiresAt = "expires_at"
+        case completedAt = "completed_at"
     }
 
     public init(from decoder: Decoder) throws {
@@ -36,7 +38,10 @@ public final class IdentityVerificationSession: NSObject, Decodable, @unchecked 
     public let url: String
     public let expiresAt: String?
 
-    enum CodingKeys: String, CodingKey { case id, url, expiresAt = "expires_at" }
+    enum CodingKeys: String, CodingKey {
+        case id, url
+        case expiresAt = "expires_at"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -94,10 +99,15 @@ public final class SignerIdentityReview: NSObject, Decodable, @unchecked Sendabl
 
     enum CodingKeys: String, CodingKey {
         case id, status, provider, expected, document, matches, checks, images
-        case verificationMethod = "verification_method", reasonCodes = "reason_codes"
-        case evidenceAvailable = "evidence_available", rulesetVersion = "ruleset_version"
-        case evidenceSHA256 = "evidence_sha256", reviewedBy = "reviewed_by"
-        case reviewedAt = "reviewed_at", reviewNote = "review_note", completedAt = "completed_at"
+        case verificationMethod = "verification_method"
+        case reasonCodes = "reason_codes"
+        case evidenceAvailable = "evidence_available"
+        case rulesetVersion = "ruleset_version"
+        case evidenceSHA256 = "evidence_sha256"
+        case reviewedBy = "reviewed_by"
+        case reviewedAt = "reviewed_at"
+        case reviewNote = "review_note"
+        case completedAt = "completed_at"
     }
 
     public init(from decoder: Decoder) throws {
@@ -129,7 +139,10 @@ public final class IdentityReviewReason: NSObject, Decodable, @unchecked Sendabl
     public let code: String
     public let reasonDescription: String
 
-    enum CodingKeys: String, CodingKey { case code, reasonDescription = "description" }
+    enum CodingKeys: String, CodingKey {
+        case code
+        case reasonDescription = "description"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -156,7 +169,10 @@ public final class IdentityReviewMatches: NSObject, Decodable, @unchecked Sendab
     public let name: NSNumber?
     public let birthDate: NSNumber?
 
-    enum CodingKeys: String, CodingKey { case cpf, name, birthDate = "birth_date" }
+    enum CodingKeys: String, CodingKey {
+        case cpf, name
+        case birthDate = "birth_date"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

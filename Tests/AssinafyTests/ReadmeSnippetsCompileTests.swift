@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 /// Compiles every API shape shown in `README.md`.
@@ -151,7 +152,7 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
     @available(*, unavailable)
     private func convenienceFlow(client: AssinafyClient, pdfData: Data) async throws {
         let options = AssinafyClient.UploadOptions(signers: [
-            AssinafyClient.SignerInput(name: "Ana Souza", email: "ana@example.invalid"),
+            AssinafyClient.SignerInput(name: "Ana Souza", email: "ana@example.invalid")
         ])
         options.message = "Please review and sign."
         _ = try await client.uploadAndRequestSignatures(documentData: pdfData, options: options)
@@ -167,9 +168,10 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
         verificationCode: String
     ) async throws {
         _ = try await client.signers.getSelf(signerAccessCode: accessCode)
-        try await client.signers.verifyEmail(payload: VerifyEmailPayload(
-            verificationCode: verificationCode, signerAccessCode: accessCode
-        ))
+        try await client.signers.verifyEmail(
+            payload: VerifyEmailPayload(
+                verificationCode: verificationCode, signerAccessCode: accessCode
+            ))
         try await client.signers.acceptTermsWithoutResponse(signerAccessCode: accessCode)
         _ = try await client.documents.confirmSignerDataAndReturnSigner(
             documentId: documentId,
@@ -236,7 +238,7 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
         _ = try await client.tags.replaceDocumentTags(documentId: documentId, tagIds: [])
         _ = try await client.fields.validate(fieldId: fieldId, value: JSONValue(.integer(42)))
         _ = try await client.fields.validateMultiple(items: [
-            FieldValidateMultipleItem(fieldId: fieldId, value: "2026-08-27"),
+            FieldValidateMultipleItem(fieldId: fieldId, value: "2026-08-27")
         ])
         _ = try await client.workspaces.theme()
         try await client.workspaces.uploadLogo(pngData)
@@ -332,13 +334,15 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
 
     @available(*, unavailable)
     private func verifyWebhook(rawBody: Data, headers: [String: String], secret: String) throws {
-        guard WebhookSignature.verify(
-            body: rawBody,
-            id: headers["webhook-id"] ?? "",
-            timestamp: headers["webhook-timestamp"] ?? "",
-            signatureHeader: headers["webhook-signature"] ?? "",
-            secret: secret
-        ) else { throw AssinafySDKError("Invalid webhook signature") }
+        guard
+            WebhookSignature.verify(
+                body: rawBody,
+                id: headers["webhook-id"] ?? "",
+                timestamp: headers["webhook-timestamp"] ?? "",
+                signatureHeader: headers["webhook-signature"] ?? "",
+                secret: secret
+            )
+        else { throw AssinafySDKError("Invalid webhook signature") }
     }
 
     // MARK: - OAuth 2.1
@@ -406,7 +410,7 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
             _ = try await client.oauth.exchangeAuthorizationCode(payload)
         } catch let error as APIError {
             switch error.oauthError?.code {
-            case "invalid_grant":  break
+            case "invalid_grant": break
             case "invalid_client": break
             case "invalid_target": break
             default: break

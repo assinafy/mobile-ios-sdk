@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class WorkspaceResourceTests: XCTestCase {
@@ -30,7 +31,9 @@ final class WorkspaceResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/other/customer")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
-        XCTAssertEqual(try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? NSDictionary, fields as NSDictionary)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? NSDictionary,
+            fields as NSDictionary)
     }
 
     private func workspaceDict(id: String = "ws1", name: String = "Test Workspace") -> [String: Any] {
@@ -61,7 +64,8 @@ final class WorkspaceResourceTests: XCTestCase {
             CreateWorkspacePayload(name: "Acme Corp", notificationSenderType: NotificationSenderType.account)
         )
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No request body")
             return
         }
@@ -94,7 +98,8 @@ final class WorkspaceResourceTests: XCTestCase {
         mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 204))
         try await resource.delete(workspaceId: "ws1", force: true)
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No request body")
             return
         }
@@ -110,12 +115,13 @@ final class WorkspaceResourceTests: XCTestCase {
 
     func testListUsesAccountsEndpoint() async throws {
         mock.stubEnvelopeList([])
-        _ = try await resource.list(params: ListParams(
-            page: 999,
-            perPage: 1,
-            search: "ignored",
-            sort: "-created_at"
-        ))
+        _ = try await resource.list(
+            params: ListParams(
+                page: 999,
+                perPage: 1,
+                search: "ignored",
+                sort: "-created_at"
+            ))
         XCTAssertEqual(mock.lastRequest?.path, "/accounts")
         XCTAssertEqual(mock.lastRequest?.method, .get)
         XCTAssertNil(mock.lastRequest?.queryItems)

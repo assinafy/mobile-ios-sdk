@@ -27,17 +27,23 @@ public final class Signer: NSObject {
     /// Provider identity verification state for this assignment, when reported.
     public let identityVerificationStatus: String?
 
-    init(id: String, fullName: String, email: String,
-         whatsappPhoneNumber: String? = nil, hasAcceptedTerms: Bool = false) {
+    init(
+        id: String, fullName: String, email: String,
+        whatsappPhoneNumber: String? = nil, hasAcceptedTerms: Bool = false
+    ) {
         self.resource = nil
-        self.id = id; self.fullName = fullName; self.email = email
+        self.id = id
+        self.fullName = fullName
+        self.email = email
         self.whatsappPhoneNumber = whatsappPhoneNumber
         self.hasAcceptedTerms = hasAcceptedTerms
         self.language = nil
-        self.verificationMethod = nil; self.notificationMethods = []
+        self.verificationMethod = nil
+        self.notificationMethods = []
         self.step = 0
         self.notified = nil
-        self.completed = false; self.notificationHistory = []
+        self.completed = false
+        self.notificationHistory = []
         self.governmentId = nil
         self.identityVerificationStatus = nil
     }
@@ -62,7 +68,9 @@ public final class Signer: NSObject {
         self.identityVerificationStatus = identityVerificationStatus
         self.governmentId = governmentId
         self.resource = resource
-        self.id = id; self.fullName = fullName; self.email = email
+        self.id = id
+        self.fullName = fullName
+        self.email = email
         self.whatsappPhoneNumber = whatsappPhoneNumber
         self.hasAcceptedTerms = hasAcceptedTerms
         self.language = language
@@ -84,33 +92,34 @@ extension Signer: @unchecked Sendable {}
 extension Signer: Decodable {
     enum CodingKeys: String, CodingKey {
         case resource, id, language, email, step, notified, completed
-        case fullName            = "full_name"
+        case fullName = "full_name"
         case whatsappPhoneNumber = "whatsapp_phone_number"
-        case hasAcceptedTerms    = "has_accepted_terms"
-        case verificationMethod  = "verification_method"
+        case hasAcceptedTerms = "has_accepted_terms"
+        case verificationMethod = "verification_method"
         case notificationMethods = "notification_methods"
         case notificationHistory = "notification_history"
-        case governmentId        = "government_id"
+        case governmentId = "government_id"
         case identityVerificationStatus = "identity_verification_status"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:             try c.decodeIfPresent(String.self,  forKey: .resource),
-            id:                   try c.decode(String.self,           forKey: .id),
-            fullName:             try c.decode(String.self,           forKey: .fullName),
-            email:                try c.decodeIfPresent(String.self,  forKey: .email),
-            whatsappPhoneNumber:  try c.decodeIfPresent(String.self,  forKey: .whatsappPhoneNumber),
-            language:             try c.decodeIfPresent(String.self, forKey: .language),
-            hasAcceptedTerms:     try c.decodeIfPresent(Bool.self,    forKey: .hasAcceptedTerms) ?? false,
-            verificationMethod:   try c.decodeIfPresent(String.self,  forKey: .verificationMethod),
-            notificationMethods:  try c.decodeIfPresent([String].self, forKey: .notificationMethods) ?? [],
-            step:                 try c.decodeIfPresent(Int.self,     forKey: .step) ?? 0,
-            notified:             try c.decodeIfPresent(Bool.self, forKey: .notified).map { NSNumber(value: $0) },
-            completed:            try c.decodeIfPresent(Bool.self,    forKey: .completed) ?? false,
-            notificationHistory:  try c.decodeIfPresent([SignerNotificationHistory].self, forKey: .notificationHistory) ?? [],
-            governmentId:         try c.decodeIfPresent(String.self, forKey: .governmentId),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            fullName: try c.decode(String.self, forKey: .fullName),
+            email: try c.decodeIfPresent(String.self, forKey: .email),
+            whatsappPhoneNumber: try c.decodeIfPresent(String.self, forKey: .whatsappPhoneNumber),
+            language: try c.decodeIfPresent(String.self, forKey: .language),
+            hasAcceptedTerms: try c.decodeIfPresent(Bool.self, forKey: .hasAcceptedTerms) ?? false,
+            verificationMethod: try c.decodeIfPresent(String.self, forKey: .verificationMethod),
+            notificationMethods: try c.decodeIfPresent([String].self, forKey: .notificationMethods) ?? [],
+            step: try c.decodeIfPresent(Int.self, forKey: .step) ?? 0,
+            notified: try c.decodeIfPresent(Bool.self, forKey: .notified).map { NSNumber(value: $0) },
+            completed: try c.decodeIfPresent(Bool.self, forKey: .completed) ?? false,
+            notificationHistory: try c.decodeIfPresent([SignerNotificationHistory].self, forKey: .notificationHistory)
+                ?? [],
+            governmentId: try c.decodeIfPresent(String.self, forKey: .governmentId),
             identityVerificationStatus: try c.decodeIfPresent(String.self, forKey: .identityVerificationStatus)
         )
     }
@@ -132,9 +141,11 @@ public final class SignerNotificationHistory: NSObject {
     /// First open/read time; a hint, not proof that a person read the notification.
     public let openedAt: String?
 
-    init(event: String, status: String, errorCode: String? = nil, errorMessage: String? = nil,
-         sentAt: String? = nil, failedAt: String? = nil,
-         deliveredAt: String? = nil, openedAt: String? = nil) {
+    init(
+        event: String, status: String, errorCode: String? = nil, errorMessage: String? = nil,
+        sentAt: String? = nil, failedAt: String? = nil,
+        deliveredAt: String? = nil, openedAt: String? = nil
+    ) {
         self.event = event
         self.status = status
         self.errorCode = errorCode
@@ -155,7 +166,8 @@ extension SignerNotificationHistory: Decodable {
         case errorMessage = "error_message"
         case sentAt = "sent_at"
         case failedAt = "failed_at"
-        case deliveredAt = "delivered_at", openedAt = "opened_at"
+        case deliveredAt = "delivered_at"
+        case openedAt = "opened_at"
     }
 
     public convenience init(from decoder: Decoder) throws {
@@ -182,7 +194,8 @@ public final class DocumentNotificationHistory: NSObject, Decodable {
     public let notificationHistory: [SignerNotificationHistory]
 
     enum CodingKeys: String, CodingKey {
-        case signerId = "signer_id", notificationHistory = "notification_history"
+        case signerId = "signer_id"
+        case notificationHistory = "notification_history"
     }
 }
 
@@ -196,7 +209,10 @@ public final class SignerCapacity: NSObject, Decodable {
     /// Exact capacity code, such as Sign, Witness or LegalRepresentative.
     public let signAs: String
 
-    enum CodingKeys: String, CodingKey { case signerId = "signer_id", signAs = "sign_as" }
+    enum CodingKeys: String, CodingKey {
+        case signerId = "signer_id"
+        case signAs = "sign_as"
+    }
 }
 
 extension SignerCapacity: @unchecked Sendable {}
@@ -247,8 +263,10 @@ public final class CreateSignerPayload: NSObject, Encodable {
 
     /// Creates a signer with the identifier used by certificate or biometric verification.
     @objc(initWithFullName:email:whatsappPhoneNumber:governmentId:)
-    public convenience init(fullName: String, email: String? = nil,
-                            whatsappPhoneNumber: String? = nil, governmentId: String) {
+    public convenience init(
+        fullName: String, email: String? = nil,
+        whatsappPhoneNumber: String? = nil, governmentId: String
+    ) {
         self.init(fullName: fullName, email: email, whatsappPhoneNumber: whatsappPhoneNumber)
         self.governmentId = governmentId
     }
@@ -349,17 +367,22 @@ public final class SignerSelfInfo: NSObject {
     /// Verification method selected on this signature request.
     public let verificationMethod: String?
 
-    init(resource: String? = nil, id: String, fullName: String, email: String?, whatsappPhoneNumber: String? = nil,
-         language: String? = nil, hasAcceptedTerms: Bool, hasSignature: Bool, hasInitial: Bool,
-         isSignatureReusable: Bool = false, governmentId: String? = nil, verificationMethod: String? = nil) {
+    init(
+        resource: String? = nil, id: String, fullName: String, email: String?, whatsappPhoneNumber: String? = nil,
+        language: String? = nil, hasAcceptedTerms: Bool, hasSignature: Bool, hasInitial: Bool,
+        isSignatureReusable: Bool = false, governmentId: String? = nil, verificationMethod: String? = nil
+    ) {
         self.language = language
         self.verificationMethod = verificationMethod
         self.governmentId = governmentId
         self.resource = resource
-        self.id = id; self.fullName = fullName; self.email = email
+        self.id = id
+        self.fullName = fullName
+        self.email = email
         self.whatsappPhoneNumber = whatsappPhoneNumber
         self.hasAcceptedTerms = hasAcceptedTerms
-        self.hasSignature = hasSignature; self.hasInitial = hasInitial
+        self.hasSignature = hasSignature
+        self.hasInitial = hasInitial
         self.isSignatureReusable = isSignatureReusable
     }
 }
@@ -369,30 +392,30 @@ extension SignerSelfInfo: @unchecked Sendable {}
 extension SignerSelfInfo: Decodable {
     enum CodingKeys: String, CodingKey {
         case resource, id, language, email
-        case fullName            = "full_name"
+        case fullName = "full_name"
         case whatsappPhoneNumber = "whatsapp_phone_number"
-        case hasAcceptedTerms   = "has_accepted_terms"
-        case hasSignature       = "has_signature"
-        case hasInitial         = "has_initial"
+        case hasAcceptedTerms = "has_accepted_terms"
+        case hasSignature = "has_signature"
+        case hasInitial = "has_initial"
         case isSignatureReusable = "is_signature_reusable"
-        case governmentId        = "government_id"
+        case governmentId = "government_id"
         case verificationMethod = "verification_method"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:             try c.decodeIfPresent(String.self, forKey: .resource),
-            id:                   try c.decode(String.self, forKey: .id),
-            fullName:             try c.decode(String.self, forKey: .fullName),
-            email:                try c.decodeIfPresent(String.self, forKey: .email),
-            whatsappPhoneNumber:  try c.decodeIfPresent(String.self, forKey: .whatsappPhoneNumber),
-            language:             try c.decodeIfPresent(String.self, forKey: .language),
-            hasAcceptedTerms:    try c.decodeIfPresent(Bool.self, forKey: .hasAcceptedTerms) ?? false,
-            hasSignature:        try c.decodeIfPresent(Bool.self, forKey: .hasSignature) ?? false,
-            hasInitial:          try c.decodeIfPresent(Bool.self, forKey: .hasInitial) ?? false,
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            fullName: try c.decode(String.self, forKey: .fullName),
+            email: try c.decodeIfPresent(String.self, forKey: .email),
+            whatsappPhoneNumber: try c.decodeIfPresent(String.self, forKey: .whatsappPhoneNumber),
+            language: try c.decodeIfPresent(String.self, forKey: .language),
+            hasAcceptedTerms: try c.decodeIfPresent(Bool.self, forKey: .hasAcceptedTerms) ?? false,
+            hasSignature: try c.decodeIfPresent(Bool.self, forKey: .hasSignature) ?? false,
+            hasInitial: try c.decodeIfPresent(Bool.self, forKey: .hasInitial) ?? false,
             isSignatureReusable: try c.decodeIfPresent(Bool.self, forKey: .isSignatureReusable) ?? false,
-            governmentId:        try c.decodeIfPresent(String.self, forKey: .governmentId),
+            governmentId: try c.decodeIfPresent(String.self, forKey: .governmentId),
             verificationMethod: try c.decodeIfPresent(String.self, forKey: .verificationMethod)
         )
     }
@@ -408,7 +431,9 @@ public final class AcceptTermsResponse: NSObject {
     public let hasAcceptedTerms: Bool
 
     init(fullName: String, email: String, hasAcceptedTerms: Bool) {
-        self.fullName = fullName; self.email = email; self.hasAcceptedTerms = hasAcceptedTerms
+        self.fullName = fullName
+        self.email = email
+        self.hasAcceptedTerms = hasAcceptedTerms
     }
 }
 
@@ -416,7 +441,7 @@ extension AcceptTermsResponse: @unchecked Sendable {}
 
 extension AcceptTermsResponse: Decodable {
     enum CodingKeys: String, CodingKey {
-        case fullName         = "full_name"
+        case fullName = "full_name"
         case email
         case hasAcceptedTerms = "has_accepted_terms"
     }
@@ -424,8 +449,8 @@ extension AcceptTermsResponse: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            fullName:         try c.decodeIfPresent(String.self, forKey: .fullName) ?? "",
-            email:            try c.decodeIfPresent(String.self, forKey: .email) ?? "",
+            fullName: try c.decodeIfPresent(String.self, forKey: .fullName) ?? "",
+            email: try c.decodeIfPresent(String.self, forKey: .email) ?? "",
             hasAcceptedTerms: try c.decodeIfPresent(Bool.self, forKey: .hasAcceptedTerms) ?? true
         )
     }
@@ -449,8 +474,8 @@ public final class VerifyEmailPayload: NSObject, Encodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case verificationCode  = "verification-code"
-        case signerAccessCode  = "signer-access-code"
+        case verificationCode = "verification-code"
+        case signerAccessCode = "signer-access-code"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -493,11 +518,11 @@ public final class ConfirmSignerDataPayload: NSObject, Encodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case fullName            = "full_name"
+        case fullName = "full_name"
         case email
-        case governmentId        = "government_id"
+        case governmentId = "government_id"
         case whatsappPhoneNumber = "whatsapp_phone_number"
-        case hasAcceptedTerms    = "has_accepted_terms"
+        case hasAcceptedTerms = "has_accepted_terms"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -524,7 +549,7 @@ extension ConfirmSignerDataPayload: @unchecked Sendable {}
     var stringValue: String {
         switch self {
         case .signature: return "signature"
-        case .initial:   return "initial"
+        case .initial: return "initial"
         }
     }
 }
@@ -682,16 +707,16 @@ public enum SignerNotificationMethod: String, Sendable, CaseIterable {
     case whatsapp = "Whatsapp"
 }
 
-public extension Signer {
+extension Signer {
     /// ``verificationMethod`` as a typed value, or `nil` when the server sent
     /// nothing or a value this SDK release does not know.
-    var verification: SignerVerificationMethod? {
+    public var verification: SignerVerificationMethod? {
         verificationMethod.flatMap(SignerVerificationMethod.init(rawValue:))
     }
 
     /// ``notificationMethods`` as typed values, dropping any this SDK release
     /// does not know.
-    var notifications: [SignerNotificationMethod] {
+    public var notifications: [SignerNotificationMethod] {
         notificationMethods.compactMap(SignerNotificationMethod.init(rawValue:))
     }
 }

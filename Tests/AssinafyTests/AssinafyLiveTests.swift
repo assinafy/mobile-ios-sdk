@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class AssinafyLiveTests: XCTestCase {
@@ -11,20 +12,23 @@ final class AssinafyLiveTests: XCTestCase {
     private func credentials() throws -> LiveCredentials {
         let env = ProcessInfo.processInfo.environment
         guard let apiKey = env["ASSINAFY_API_KEY"], !apiKey.isEmpty,
-              let accountId = env["ASSINAFY_ACCOUNT_ID"], !accountId.isEmpty else {
+            let accountId = env["ASSINAFY_ACCOUNT_ID"], !accountId.isEmpty
+        else {
             throw XCTSkip("Set ASSINAFY_API_KEY and ASSINAFY_ACCOUNT_ID to run live API tests.")
         }
-        let baseURL = env["ASSINAFY_BASE_URL"].flatMap { $0.isEmpty ? nil : $0 }
+        let baseURL =
+            env["ASSINAFY_BASE_URL"].flatMap { $0.isEmpty ? nil : $0 }
             ?? "https://sandbox.assinafy.com.br/v1"
         guard let components = URLComponents(string: baseURL),
-              components.scheme == "https",
-              components.host == "sandbox.assinafy.com.br",
-              components.port == nil,
-              components.user == nil,
-              components.password == nil,
-              components.query == nil,
-              components.fragment == nil,
-              components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "v1" else {
+            components.scheme == "https",
+            components.host == "sandbox.assinafy.com.br",
+            components.port == nil,
+            components.user == nil,
+            components.password == nil,
+            components.query == nil,
+            components.fragment == nil,
+            components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "v1"
+        else {
             throw XCTSkip("Live tests are restricted to https://sandbox.assinafy.com.br/v1.")
         }
         return LiveCredentials(apiKey: apiKey, accountId: accountId, baseURL: baseURL)
@@ -49,8 +53,9 @@ final class AssinafyLiveTests: XCTestCase {
     private func notificationRecipients() throws -> (String, String) {
         let env = ProcessInfo.processInfo.environment
         guard let first = env["ASSINAFY_TEST_EMAIL_A"], !first.isEmpty,
-              let second = env["ASSINAFY_TEST_EMAIL_B"], !second.isEmpty,
-              first.caseInsensitiveCompare(second) != .orderedSame else {
+            let second = env["ASSINAFY_TEST_EMAIL_B"], !second.isEmpty,
+            first.caseInsensitiveCompare(second) != .orderedSame
+        else {
             throw XCTSkip("Set distinct ASSINAFY_TEST_EMAIL_A and ASSINAFY_TEST_EMAIL_B recipients.")
         }
         return (first, second)
@@ -110,8 +115,9 @@ final class AssinafyLiveTests: XCTestCase {
     }
 
     private func minimalPNG() -> Data {
-        Data(base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        Data(
+            base64Encoded:
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
         )!
     }
 
@@ -228,8 +234,9 @@ final class AssinafyLiveTests: XCTestCase {
                 )
             )
             guard created.name == workspaceName,
-                  created.id != mainWorkspaceId,
-                  !preexistingWorkspaceIds.contains(created.id) else {
+                created.id != mainWorkspaceId,
+                !preexistingWorkspaceIds.contains(created.id)
+            else {
                 throw AssinafySDKError(
                     "Sandbox workspace creation returned a pre-existing workspace"
                 )
@@ -290,7 +297,8 @@ final class AssinafyLiveTests: XCTestCase {
                 for workspace in workspaces.data
                 where !preexistingWorkspaceIds.contains(workspace.id)
                     && workspace.id != mainWorkspaceId
-                    && (workspace.name == workspaceName || workspace.name == updatedWorkspaceName) {
+                    && (workspace.name == workspaceName || workspace.name == updatedWorkspaceName)
+                {
                     cleanupIds.insert(workspace.id)
                 }
             } catch {
@@ -573,7 +581,8 @@ final class AssinafyLiveTests: XCTestCase {
             var fetched = try await client.templates.get(templateId: created.id)
             for _ in 0..<60
             where fetched.status.lowercased() != "ready"
-                && fetched.status.lowercased() != "failed" {
+                && fetched.status.lowercased() != "failed"
+            {
                 try await Task.sleep(nanoseconds: 2_000_000_000)
                 fetched = try await client.templates.get(templateId: created.id)
             }

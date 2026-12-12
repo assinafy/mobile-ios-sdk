@@ -228,8 +228,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (Tag?, Error?) -> Void
     ) {
-        withCompletion({ try await self.update(tagId: tagId, payload: payload, accountId: accountId) },
-                       completion: completion)
+        withCompletion(
+            { try await self.update(tagId: tagId, payload: payload, accountId: accountId) },
+            completion: completion)
     }
 
     /// Deletes a workspace tag and notifies the **main queue** upon completion.
@@ -240,8 +241,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.delete(tagId: tagId, force: force, accountId: accountId) },
-                           completion: completion)
+        withVoidCompletion(
+            { try await self.delete(tagId: tagId, force: force, accountId: accountId) },
+            completion: completion)
     }
 
     // MARK: - Private
@@ -292,8 +294,10 @@ public final class TagResource: BaseResource, @unchecked Sendable {
 
     private func validateTagColor(_ color: String?) throws {
         guard let color else { return }
-        guard color.range(of: "^#?[0-9A-Fa-f]{6}$", options: .regularExpression)
-                == color.startIndex..<color.endIndex else {
+        guard
+            color.range(of: "^#?[0-9A-Fa-f]{6}$", options: .regularExpression)
+                == color.startIndex..<color.endIndex
+        else {
             throw ValidationError("Tag color must be a 6-character hexadecimal value")
         }
     }
@@ -353,7 +357,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (NSNumber?, Error?) -> Void
     ) {
-        withCompletion({ NSNumber(value: try await self.deleteAndReturnStatus(tagId: tagId, force: force, accountId: accountId)) }, completion: completion)
+        withCompletion(
+            { NSNumber(value: try await self.deleteAndReturnStatus(tagId: tagId, force: force, accountId: accountId)) },
+            completion: completion)
     }
 
     /// Completion form of `listDocumentTags`; delivers the result on the main queue.
@@ -363,7 +369,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([Tag]?, Error?) -> Void
     ) {
-        withCompletion({ try await self.listDocumentTags(documentId: documentId, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.listDocumentTags(documentId: documentId, accountId: accountId) }, completion: completion)
     }
 
     /// Completion form of `replaceDocumentTags`; delivers the result on the main queue.
@@ -374,7 +381,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([Tag]?, Error?) -> Void
     ) {
-        withCompletion({ try await self.replaceDocumentTags(documentId: documentId, tagIds: tagIds, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.replaceDocumentTags(documentId: documentId, tagIds: tagIds, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form retained for the deprecated `tagNames` label.
@@ -386,11 +395,12 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([Tag]?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.replaceDocumentTags(
-                documentId: documentId, tagIds: tagNames, accountId: accountId
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.replaceDocumentTags(
+                    documentId: documentId, tagIds: tagNames, accountId: accountId
+                )
+            }, completion: completion)
     }
 
     /// Completion form of `appendDocumentTags`; delivers the result on the main queue.
@@ -401,7 +411,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([Tag]?, Error?) -> Void
     ) {
-        withCompletion({ try await self.appendDocumentTags(documentId: documentId, tagIds: tagIds, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.appendDocumentTags(documentId: documentId, tagIds: tagIds, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form retained for the deprecated `tagNames` label.
@@ -413,11 +425,12 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([Tag]?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.appendDocumentTags(
-                documentId: documentId, tagIds: tagNames, accountId: accountId
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.appendDocumentTags(
+                    documentId: documentId, tagIds: tagNames, accountId: accountId
+                )
+            }, completion: completion)
     }
 
     /// Completion form of `detachDocumentTag`; delivers the result on the main queue.
@@ -428,7 +441,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.detachDocumentTag(documentId: documentId, tagId: tagId, accountId: accountId) }, completion: completion)
+        withVoidCompletion(
+            { try await self.detachDocumentTag(documentId: documentId, tagId: tagId, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `detachDocumentTagAndReturnStatus`; delivers the result on the main queue.
@@ -439,7 +454,12 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (NSNumber?, Error?) -> Void
     ) {
-        withCompletion({ NSNumber(value: try await self.detachDocumentTagAndReturnStatus(documentId: documentId, tagId: tagId, accountId: accountId)) }, completion: completion)
+        withCompletion(
+            {
+                NSNumber(
+                    value: try await self.detachDocumentTagAndReturnStatus(
+                        documentId: documentId, tagId: tagId, accountId: accountId))
+            }, completion: completion)
     }
 
 }

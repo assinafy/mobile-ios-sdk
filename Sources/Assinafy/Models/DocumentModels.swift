@@ -7,54 +7,54 @@ import Foundation
 /// Exposed to Objective-C as the `DocumentStatus` integer enum.
 /// Use ``stringValue`` to obtain the raw API string for display or logging.
 @objc public enum DocumentStatus: Int, Sendable {
-    case unknown          = -1
-    case uploading        =  0
-    case uploaded         =  1
+    case unknown = -1
+    case uploading = 0
+    case uploaded = 1
     case metadataProcessing = 2
-    case metadataReady    =  3
-    case pendingSignature =  4
-    case expired          =  5
-    case certificating    =  6
-    case certificated     =  7
-    case rejectedBySigner =  8
-    case rejectedByUser   =  9
-    case failed           = 10
+    case metadataReady = 3
+    case pendingSignature = 4
+    case expired = 5
+    case certificating = 6
+    case certificated = 7
+    case rejectedBySigner = 8
+    case rejectedByUser = 9
+    case failed = 10
 }
 
-public extension DocumentStatus {
+extension DocumentStatus {
     /// The raw API string for this status.
-    var stringValue: String {
+    public var stringValue: String {
         switch self {
-        case .uploading:         return "uploading"
-        case .uploaded:          return "uploaded"
-        case .metadataProcessing:return "metadata_processing"
-        case .metadataReady:     return "metadata_ready"
-        case .pendingSignature:  return "pending_signature"
-        case .expired:           return "expired"
-        case .certificating:     return "certificating"
-        case .certificated:      return "certificated"
-        case .rejectedBySigner:  return "rejected_by_signer"
-        case .rejectedByUser:    return "rejected_by_user"
-        case .failed:            return "failed"
-        case .unknown:           return "unknown"
+        case .uploading: return "uploading"
+        case .uploaded: return "uploaded"
+        case .metadataProcessing: return "metadata_processing"
+        case .metadataReady: return "metadata_ready"
+        case .pendingSignature: return "pending_signature"
+        case .expired: return "expired"
+        case .certificating: return "certificating"
+        case .certificated: return "certificated"
+        case .rejectedBySigner: return "rejected_by_signer"
+        case .rejectedByUser: return "rejected_by_user"
+        case .failed: return "failed"
+        case .unknown: return "unknown"
         }
     }
 
     /// Creates a status from its API string, returning ``unknown`` for unrecognized values.
-    init(string: String) {
+    public init(string: String) {
         switch string {
-        case "uploading":           self = .uploading
-        case "uploaded":            self = .uploaded
+        case "uploading": self = .uploading
+        case "uploaded": self = .uploaded
         case "metadata_processing": self = .metadataProcessing
-        case "metadata_ready":      self = .metadataReady
-        case "pending_signature":   self = .pendingSignature
-        case "expired":            self = .expired
-        case "certificating":      self = .certificating
-        case "certificated":       self = .certificated
+        case "metadata_ready": self = .metadataReady
+        case "pending_signature": self = .pendingSignature
+        case "expired": self = .expired
+        case "certificating": self = .certificating
+        case "certificated": self = .certificated
         case "rejected_by_signer": self = .rejectedBySigner
-        case "rejected_by_user":   self = .rejectedByUser
-        case "failed":             self = .failed
-        default:                   self = .unknown
+        case "rejected_by_user": self = .rejectedByUser
+        case "failed": self = .failed
+        default: self = .unknown
         }
     }
 }
@@ -75,14 +75,14 @@ public extension DocumentStatus {
     case pades = 4
 }
 
-public extension DocumentArtifactName {
-    var pathValue: String {
+extension DocumentArtifactName {
+    public var pathValue: String {
         switch self {
-        case .original:        return "original"
-        case .certificated:    return "certificated"
+        case .original: return "original"
+        case .certificated: return "certificated"
         case .certificatePage: return "certificate-page"
-        case .pades:           return "pades"
-        case .bundle:          return "bundle"
+        case .pades: return "pades"
+        case .bundle: return "bundle"
         }
     }
 }
@@ -103,8 +103,10 @@ public final class DocumentArtifacts: NSObject {
     public let pades: String?
     public let bundle: String?
 
-    init(original: String, thumbnail: String? = nil, certificated: String? = nil,
-         certificatePage: String? = nil, pades: String? = nil, bundle: String? = nil) {
+    init(
+        original: String, thumbnail: String? = nil, certificated: String? = nil,
+        certificatePage: String? = nil, pades: String? = nil, bundle: String? = nil
+    ) {
         self.original = original
         self.thumbnail = thumbnail
         self.certificated = certificated
@@ -125,12 +127,12 @@ extension DocumentArtifacts: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            original:        try c.decode(String.self,         forKey: .original),
-            thumbnail:       try c.decodeIfPresent(String.self, forKey: .thumbnail),
-            certificated:    try c.decodeIfPresent(String.self, forKey: .certificated),
+            original: try c.decode(String.self, forKey: .original),
+            thumbnail: try c.decodeIfPresent(String.self, forKey: .thumbnail),
+            certificated: try c.decodeIfPresent(String.self, forKey: .certificated),
             certificatePage: try c.decodeIfPresent(String.self, forKey: .certificatePage),
-            pades:           try c.decodeIfPresent(String.self, forKey: .pades),
-            bundle:          try c.decodeIfPresent(String.self, forKey: .bundle)
+            pades: try c.decodeIfPresent(String.self, forKey: .pades),
+            bundle: try c.decodeIfPresent(String.self, forKey: .bundle)
         )
     }
 }
@@ -166,10 +168,10 @@ extension DocumentPage: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:          try c.decode(String.self, forKey: .id),
-            number:      try c.decode(Int.self,    forKey: .number),
-            height:      try c.decode(Int.self,    forKey: .height),
-            width:       try c.decode(Int.self,    forKey: .width),
+            id: try c.decode(String.self, forKey: .id),
+            number: try c.decode(Int.self, forKey: .number),
+            height: try c.decode(Int.self, forKey: .height),
+            width: try c.decode(Int.self, forKey: .width),
             downloadUrl: try c.decode(String.self, forKey: .downloadUrl)
         )
     }
@@ -208,14 +210,17 @@ public final class DocumentListItem: NSObject {
     /// Hosted signing URL for the document, when the API provides one.
     public let signingUrl: String?
 
-    init(resource: String? = nil, id: String, name: String,
-         status: DocumentStatus, statusString: String,
-         accountId: String? = nil, templateId: String? = nil,
-         assignment: Assignment? = nil, artifacts: DocumentArtifacts? = nil,
-         pages: [DocumentPage] = [], tags: [Tag] = [],
-         createdAt: String, updatedAt: String? = nil, isClosed: Bool = false,
-         declineReason: String? = nil, declinedBy: Signer? = nil,
-         signingUrl: String? = nil, verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil) {
+    init(
+        resource: String? = nil, id: String, name: String,
+        status: DocumentStatus, statusString: String,
+        accountId: String? = nil, templateId: String? = nil,
+        assignment: Assignment? = nil, artifacts: DocumentArtifacts? = nil,
+        pages: [DocumentPage] = [], tags: [Tag] = [],
+        createdAt: String, updatedAt: String? = nil, isClosed: Bool = false,
+        declineReason: String? = nil, declinedBy: Signer? = nil,
+        signingUrl: String? = nil, verificationCode: String? = nil, verificationURL: String? = nil,
+        teamId: String? = nil, hasContract: NSNumber? = nil
+    ) {
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
         self.teamId = teamId
@@ -263,23 +268,23 @@ extension DocumentListItem: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let statusString = try c.decode(String.self, forKey: .status)
         self.init(
-            resource:      try c.decodeIfPresent(String.self, forKey: .resource),
-            id:            try c.decode(String.self,        forKey: .id),
-            name:          try c.decode(String.self,        forKey: .name),
-            status:        DocumentStatus(string: statusString),
-            statusString:  statusString,
-            accountId:     try c.decodeIfPresent(String.self, forKey: .accountId),
-            templateId:    try c.decodeIfPresent(String.self, forKey: .templateId),
-            assignment:    try c.decodeIfPresent(Assignment.self, forKey: .assignment),
-            artifacts:     try c.decodeIfPresent(DocumentArtifacts.self, forKey: .artifacts),
-            pages:         try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? [],
-            tags:          try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
-            createdAt:     try decodeFlexibleString(from: c, forKey: .createdAt),
-            updatedAt:     try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
-            isClosed:      try c.decodeIfPresent(Bool.self,   forKey: .isClosed) ?? false,
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            status: DocumentStatus(string: statusString),
+            statusString: statusString,
+            accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            templateId: try c.decodeIfPresent(String.self, forKey: .templateId),
+            assignment: try c.decodeIfPresent(Assignment.self, forKey: .assignment),
+            artifacts: try c.decodeIfPresent(DocumentArtifacts.self, forKey: .artifacts),
+            pages: try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? [],
+            tags: try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
+            createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
+            updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
+            isClosed: try c.decodeIfPresent(Bool.self, forKey: .isClosed) ?? false,
             declineReason: try c.decodeIfPresent(String.self, forKey: .declineReason),
-            declinedBy:    try c.decodeIfPresent(Signer.self, forKey: .declinedBy),
-            signingUrl:    try c.decodeIfPresent(String.self, forKey: .signingUrl),
+            declinedBy: try c.decodeIfPresent(Signer.self, forKey: .declinedBy),
+            signingUrl: try c.decodeIfPresent(String.self, forKey: .signingUrl),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
             teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
@@ -353,24 +358,34 @@ public final class DocumentUploadResponse: NSObject {
     public let tags: [Tag]
     public let assignment: Assignment?
 
-    init(resource: String? = nil, id: String, accountId: String?, templateId: String? = nil,
-         name: String, status: DocumentStatus, statusString: String,
-         artifacts: DocumentArtifacts, pages: [DocumentPage],
-         createdAt: String, updatedAt: String, isClosed: Bool = false,
-         signingUrl: String? = nil, declineReason: String? = nil,
-         declinedBySigner: Signer? = nil, declinedBy: DeclinedBySigner? = nil,
-         tags: [Tag] = [], assignment: Assignment? = nil,
-         verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil) {
+    init(
+        resource: String? = nil, id: String, accountId: String?, templateId: String? = nil,
+        name: String, status: DocumentStatus, statusString: String,
+        artifacts: DocumentArtifacts, pages: [DocumentPage],
+        createdAt: String, updatedAt: String, isClosed: Bool = false,
+        signingUrl: String? = nil, declineReason: String? = nil,
+        declinedBySigner: Signer? = nil, declinedBy: DeclinedBySigner? = nil,
+        tags: [Tag] = [], assignment: Assignment? = nil,
+        verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil,
+        hasContract: NSNumber? = nil
+    ) {
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
         self.teamId = teamId
         self.hasContract = hasContract
         self.resource = resource
-        self.id = id; self.accountId = accountId; self.templateId = templateId
-        self.name = name; self.status = status; self.statusString = statusString
-        self.artifacts = artifacts; self.pages = pages
-        self.createdAt = createdAt; self.updatedAt = updatedAt
-        self.isClosed = isClosed; self.signingUrl = signingUrl
+        self.id = id
+        self.accountId = accountId
+        self.templateId = templateId
+        self.name = name
+        self.status = status
+        self.statusString = statusString
+        self.artifacts = artifacts
+        self.pages = pages
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.isClosed = isClosed
+        self.signingUrl = signingUrl
         self.declineReason = declineReason
         self.declinedBySigner = declinedBySigner
         self.declinedBy = declinedBy
@@ -388,14 +403,14 @@ extension DocumentUploadResponse: Decodable {
         case teamId = "team_id"
         case hasContract = "has_contract"
         case resource, id, name, status, artifacts, pages, tags, assignment
-        case accountId    = "account_id"
-        case templateId   = "template_id"
-        case createdAt    = "created_at"
-        case updatedAt    = "updated_at"
-        case isClosed     = "is_closed"
-        case signingUrl   = "signing_url"
+        case accountId = "account_id"
+        case templateId = "template_id"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case isClosed = "is_closed"
+        case signingUrl = "signing_url"
         case declineReason = "decline_reason"
-        case declinedBy   = "declined_by"
+        case declinedBy = "declined_by"
     }
 
     public convenience init(from decoder: Decoder) throws {
@@ -403,26 +418,26 @@ extension DocumentUploadResponse: Decodable {
         let statusString = try c.decode(String.self, forKey: .status)
         let declinedBySigner = try c.decodeIfPresent(Signer.self, forKey: .declinedBy)
         self.init(
-            resource:      try c.decodeIfPresent(String.self, forKey: .resource),
-            id:            try c.decode(String.self,             forKey: .id),
-            accountId:     try c.decodeIfPresent(String.self,    forKey: .accountId),
-            templateId:    try c.decodeIfPresent(String.self,    forKey: .templateId),
-            name:          try c.decode(String.self,             forKey: .name),
-            status:        DocumentStatus(string: statusString),
-            statusString:  statusString,
-            artifacts:     try c.decode(DocumentArtifacts.self,  forKey: .artifacts),
-            pages:         try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? [],
-            createdAt:     try decodeFlexibleString(from: c, forKey: .createdAt),
-            updatedAt:     try decodeFlexibleString(from: c, forKey: .updatedAt),
-            isClosed:      try c.decodeIfPresent(Bool.self,      forKey: .isClosed) ?? false,
-            signingUrl:    try c.decodeIfPresent(String.self,    forKey: .signingUrl),
-            declineReason: try c.decodeIfPresent(String.self,    forKey: .declineReason),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            templateId: try c.decodeIfPresent(String.self, forKey: .templateId),
+            name: try c.decode(String.self, forKey: .name),
+            status: DocumentStatus(string: statusString),
+            statusString: statusString,
+            artifacts: try c.decode(DocumentArtifacts.self, forKey: .artifacts),
+            pages: try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? [],
+            createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
+            updatedAt: try decodeFlexibleString(from: c, forKey: .updatedAt),
+            isClosed: try c.decodeIfPresent(Bool.self, forKey: .isClosed) ?? false,
+            signingUrl: try c.decodeIfPresent(String.self, forKey: .signingUrl),
+            declineReason: try c.decodeIfPresent(String.self, forKey: .declineReason),
             declinedBySigner: declinedBySigner,
             declinedBy: declinedBySigner.map {
                 DeclinedBySigner(id: $0.id, fullName: $0.fullName, email: $0.email)
             },
-            tags:          try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
-            assignment:    try c.decodeIfPresent(Assignment.self, forKey: .assignment),
+            tags: try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
+            assignment: try c.decodeIfPresent(Assignment.self, forKey: .assignment),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
             teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
@@ -453,13 +468,21 @@ public final class DocumentActivity: NSObject {
     public let payload: String?
     public let createdAt: String
 
-    init(id: Int, event: String, message: String, originJSON: JSONValue? = nil,
-         payloadJSON: JSONValue? = nil, origin: String, payload: String? = nil,
-         createdAt: String, documentId: String? = nil, documentName: String? = nil) {
-        self.documentId = documentId; self.documentName = documentName
-        self.id = id; self.event = event; self.message = message
-        self.originJSON = originJSON; self.payloadJSON = payloadJSON
-        self.origin = origin; self.payload = payload; self.createdAt = createdAt
+    init(
+        id: Int, event: String, message: String, originJSON: JSONValue? = nil,
+        payloadJSON: JSONValue? = nil, origin: String, payload: String? = nil,
+        createdAt: String, documentId: String? = nil, documentName: String? = nil
+    ) {
+        self.documentId = documentId
+        self.documentName = documentName
+        self.id = id
+        self.event = event
+        self.message = message
+        self.originJSON = originJSON
+        self.payloadJSON = payloadJSON
+        self.origin = origin
+        self.payload = payload
+        self.createdAt = createdAt
     }
 }
 
@@ -467,7 +490,8 @@ extension DocumentActivity: @unchecked Sendable {}
 
 extension DocumentActivity: Decodable {
     enum CodingKeys: String, CodingKey {
-        case documentId = "document_id", documentName = "document_name"
+        case documentId = "document_id"
+        case documentName = "document_name"
         case id, event, message, origin, payload
         case createdAt = "created_at"
     }
@@ -477,13 +501,13 @@ extension DocumentActivity: Decodable {
         let originJSON = try decodeJSONValue(from: c, forKey: .origin)
         let payloadJSON = try decodeJSONValue(from: c, forKey: .payload)
         self.init(
-            id:        try c.decode(Int.self,    forKey: .id),
-            event:     try c.decode(String.self, forKey: .event),
-            message:   try c.decode(String.self, forKey: .message),
+            id: try c.decode(Int.self, forKey: .id),
+            event: try c.decode(String.self, forKey: .event),
+            message: try c.decode(String.self, forKey: .message),
             originJSON: originJSON,
             payloadJSON: payloadJSON,
-            origin:    originJSON?.stringValue ?? "",
-            payload:   payloadJSON?.stringValue,
+            origin: originJSON?.stringValue ?? "",
+            payload: payloadJSON?.stringValue,
             createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
             documentId: try c.decodeIfPresent(String.self, forKey: .documentId),
             documentName: try c.decodeIfPresent(String.self, forKey: .documentName)
@@ -539,36 +563,51 @@ public final class DocumentDetails: NSObject {
     public let declinedBy: DeclinedBySigner?
     public let activities: [DocumentActivity]?
 
-    init(resource: String? = nil, id: String, accountId: String?, templateId: String? = nil,
-         name: String, status: DocumentStatus, statusString: String,
-         assignment: Assignment? = nil, downloadUrl: String? = nil, downloadFinalUrl: String? = nil,
-         signingUrl: String? = nil, artifacts: DocumentArtifacts? = nil, pages: [DocumentPage] = [],
-         tags: [Tag] = [],
-         createdAt: String, updatedAt: String, isClosed: Bool = false,
-         declineReason: String? = nil, declinedBySigner: Signer? = nil,
-         declinedBy: DeclinedBySigner? = nil,
-         activities: [DocumentActivity]? = nil, currentSigner: Signer? = nil,
-         verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil,
-         isSignerAccessClosed: Bool = false, certifiedCopy: CertifiedCopy? = nil,
-         envelopeId: String? = nil, envelope: EnvelopeSummary? = nil) {
-        self.isSignerAccessClosed = isSignerAccessClosed; self.certifiedCopy = certifiedCopy
-        self.envelopeId = envelopeId; self.envelope = envelope
+    init(
+        resource: String? = nil, id: String, accountId: String?, templateId: String? = nil,
+        name: String, status: DocumentStatus, statusString: String,
+        assignment: Assignment? = nil, downloadUrl: String? = nil, downloadFinalUrl: String? = nil,
+        signingUrl: String? = nil, artifacts: DocumentArtifacts? = nil, pages: [DocumentPage] = [],
+        tags: [Tag] = [],
+        createdAt: String, updatedAt: String, isClosed: Bool = false,
+        declineReason: String? = nil, declinedBySigner: Signer? = nil,
+        declinedBy: DeclinedBySigner? = nil,
+        activities: [DocumentActivity]? = nil, currentSigner: Signer? = nil,
+        verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil,
+        hasContract: NSNumber? = nil,
+        isSignerAccessClosed: Bool = false, certifiedCopy: CertifiedCopy? = nil,
+        envelopeId: String? = nil, envelope: EnvelopeSummary? = nil
+    ) {
+        self.isSignerAccessClosed = isSignerAccessClosed
+        self.certifiedCopy = certifiedCopy
+        self.envelopeId = envelopeId
+        self.envelope = envelope
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
         self.teamId = teamId
         self.hasContract = hasContract
         self.currentSigner = currentSigner
         self.resource = resource
-        self.id = id; self.accountId = accountId; self.templateId = templateId; self.name = name
-        self.status = status; self.statusString = statusString
-        self.assignment = assignment; self.downloadUrl = downloadUrl
+        self.id = id
+        self.accountId = accountId
+        self.templateId = templateId
+        self.name = name
+        self.status = status
+        self.statusString = statusString
+        self.assignment = assignment
+        self.downloadUrl = downloadUrl
         self.downloadFinalUrl = downloadFinalUrl
         self.signingUrl = signingUrl
-        self.artifacts = artifacts; self.pages = pages; self.tags = tags
-        self.createdAt = createdAt; self.updatedAt = updatedAt
-        self.isClosed = isClosed; self.declineReason = declineReason
+        self.artifacts = artifacts
+        self.pages = pages
+        self.tags = tags
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.isClosed = isClosed
+        self.declineReason = declineReason
         self.declinedBySigner = declinedBySigner
-        self.declinedBy = declinedBy; self.activities = activities
+        self.declinedBy = declinedBy
+        self.activities = activities
     }
 }
 
@@ -580,21 +619,23 @@ extension DocumentDetails: Decodable {
         case verificationURL = "verification_url"
         case teamId = "team_id"
         case hasContract = "has_contract"
-        case isSignerAccessClosed = "is_signer_access_closed", certifiedCopy = "certified_copy"
-        case envelopeId = "envelope_id", envelope
+        case isSignerAccessClosed = "is_signer_access_closed"
+        case certifiedCopy = "certified_copy"
+        case envelopeId = "envelope_id"
+        case envelope
         case resource, id, name, status, assignment, artifacts, pages, activities
         case currentSigner = "current_signer"
-        case accountId       = "account_id"
-        case templateId      = "template_id"
-        case downloadUrl     = "download_url"
+        case accountId = "account_id"
+        case templateId = "template_id"
+        case downloadUrl = "download_url"
         case downloadFinalUrl = "download_final_url"
-        case signingUrl      = "signing_url"
+        case signingUrl = "signing_url"
         case tags
-        case createdAt       = "created_at"
-        case updatedAt       = "updated_at"
-        case isClosed        = "is_closed"
-        case declineReason   = "decline_reason"
-        case declinedBy      = "declined_by"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case isClosed = "is_closed"
+        case declineReason = "decline_reason"
+        case declinedBy = "declined_by"
     }
 
     public convenience init(from decoder: Decoder) throws {
@@ -602,30 +643,30 @@ extension DocumentDetails: Decodable {
         let statusString = try c.decode(String.self, forKey: .status)
         let declinedBySigner = try c.decodeIfPresent(Signer.self, forKey: .declinedBy)
         self.init(
-            resource:         try c.decodeIfPresent(String.self, forKey: .resource),
-            id:               try c.decode(String.self,                  forKey: .id),
-            accountId:        try c.decodeIfPresent(String.self,         forKey: .accountId),
-            templateId:       try c.decodeIfPresent(String.self,         forKey: .templateId),
-            name:             try c.decode(String.self,                  forKey: .name),
-            status:           DocumentStatus(string: statusString),
-            statusString:     statusString,
-            assignment:       try c.decodeIfPresent(Assignment.self,     forKey: .assignment),
-            downloadUrl:      try c.decodeIfPresent(String.self,         forKey: .downloadUrl),
-            downloadFinalUrl: try c.decodeIfPresent(String.self,         forKey: .downloadFinalUrl),
-            signingUrl:       try c.decodeIfPresent(String.self,         forKey: .signingUrl),
-            artifacts:        try c.decodeIfPresent(DocumentArtifacts.self, forKey: .artifacts),
-            pages:            try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? [],
-            tags:             try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
-            createdAt:        try decodeFlexibleOptionalString(from: c, forKey: .createdAt) ?? "",
-            updatedAt:        try decodeFlexibleOptionalString(from: c, forKey: .updatedAt) ?? "",
-            isClosed:         try c.decodeIfPresent(Bool.self,           forKey: .isClosed) ?? false,
-            declineReason:    try c.decodeIfPresent(String.self,         forKey: .declineReason),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            templateId: try c.decodeIfPresent(String.self, forKey: .templateId),
+            name: try c.decode(String.self, forKey: .name),
+            status: DocumentStatus(string: statusString),
+            statusString: statusString,
+            assignment: try c.decodeIfPresent(Assignment.self, forKey: .assignment),
+            downloadUrl: try c.decodeIfPresent(String.self, forKey: .downloadUrl),
+            downloadFinalUrl: try c.decodeIfPresent(String.self, forKey: .downloadFinalUrl),
+            signingUrl: try c.decodeIfPresent(String.self, forKey: .signingUrl),
+            artifacts: try c.decodeIfPresent(DocumentArtifacts.self, forKey: .artifacts),
+            pages: try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? [],
+            tags: try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
+            createdAt: try decodeFlexibleOptionalString(from: c, forKey: .createdAt) ?? "",
+            updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt) ?? "",
+            isClosed: try c.decodeIfPresent(Bool.self, forKey: .isClosed) ?? false,
+            declineReason: try c.decodeIfPresent(String.self, forKey: .declineReason),
             declinedBySigner: declinedBySigner,
             declinedBy: declinedBySigner.map {
                 DeclinedBySigner(id: $0.id, fullName: $0.fullName, email: $0.email)
             },
-            activities:       try c.decodeIfPresent([DocumentActivity].self, forKey: .activities),
-            currentSigner:    try c.decodeIfPresent(Signer.self, forKey: .currentSigner),
+            activities: try c.decodeIfPresent([DocumentActivity].self, forKey: .activities),
+            currentSigner: try c.decodeIfPresent(Signer.self, forKey: .currentSigner),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
             teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
@@ -654,8 +695,10 @@ public final class SigningProgress: NSObject {
 
     /// Creates a signing-progress summary from signer counts and completion percentage.
     public init(signed: Int, total: Int, pending: Int, percentage: Double) {
-        self.signed = signed; self.total = total
-        self.pending = pending; self.percentage = percentage
+        self.signed = signed
+        self.total = total
+        self.pending = pending
+        self.percentage = percentage
     }
 }
 
@@ -886,7 +929,8 @@ extension DocumentVerification: Decodable {
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        let isValid = try c.decodeIfPresent(Bool.self, forKey: .isValid)
+        let isValid =
+            try c.decodeIfPresent(Bool.self, forKey: .isValid)
             ?? c.decodeIfPresent(Bool.self, forKey: .verified)
             ?? false
         self.init(
@@ -937,7 +981,8 @@ public final class DocumentStatusInfo: NSObject {
     public let deletable: Bool
 
     init(code: String, deletable: Bool) {
-        self.code = code; self.deletable = deletable
+        self.code = code
+        self.deletable = deletable
     }
 }
 
@@ -1017,7 +1062,8 @@ public final class PublicDocumentInfo: NSObject {
         updatedAt: String? = nil,
         pageCount: Int? = nil,
         createdBy: String? = nil,
-        verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil
+        verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil,
+        hasContract: NSNumber? = nil
     ) {
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
@@ -1069,7 +1115,8 @@ extension PublicDocumentInfo: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let pages = try c.decodeIfPresent([DocumentPage].self, forKey: .pages) ?? []
-        let count = (try? c.decode(Int.self, forKey: .pageCount))
+        let count =
+            (try? c.decode(Int.self, forKey: .pageCount))
             ?? (try? c.decode(String.self, forKey: .pageCount)).flatMap(Int.init)
         let statusString = try c.decodeIfPresent(String.self, forKey: .status) ?? "unknown"
         self.init(

@@ -70,12 +70,18 @@ public final class DocumentContract: NSObject, Decodable, @unchecked Sendable {
 
     enum CodingKeys: String, CodingKey {
         case resource, status, value, currency, term, metadata, document, amendments
-        case documentId = "document_id", counterpartyName = "counterparty_name"
+        case documentId = "document_id"
+        case counterpartyName = "counterparty_name"
         case counterpartyTaxpayerId = "counterparty_taxpayer_id"
-        case startDate = "start_date", endDate = "end_date", autoRenew = "auto_renew"
-        case renewalTermMonths = "renewal_term_months", noticePeriodDays = "notice_period_days"
-        case ownerId = "owner_id", externalReferences = "external_references"
-        case createdAt = "created_at", updatedAt = "updated_at"
+        case startDate = "start_date"
+        case endDate = "end_date"
+        case autoRenew = "auto_renew"
+        case renewalTermMonths = "renewal_term_months"
+        case noticePeriodDays = "notice_period_days"
+        case ownerId = "owner_id"
+        case externalReferences = "external_references"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
     }
 
     public init(from decoder: Decoder) throws {
@@ -144,10 +150,15 @@ public final class DocumentContractAmendment: NSObject, Decodable, @unchecked Se
 
     enum CodingKeys: String, CodingKey {
         case resource, number, status, currency, terms, changes
-        case documentId = "document_id", documentName = "document_name"
-        case parentDocumentId = "parent_document_id", relationType = "relation_type"
-        case documentStatus = "document_status", applyError = "apply_error"
-        case appliedAt = "applied_at", createdAt = "created_at", updatedAt = "updated_at"
+        case documentId = "document_id"
+        case documentName = "document_name"
+        case parentDocumentId = "parent_document_id"
+        case relationType = "relation_type"
+        case documentStatus = "document_status"
+        case applyError = "apply_error"
+        case appliedAt = "applied_at"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
     }
 
     public init(from decoder: Decoder) throws {
@@ -181,12 +192,16 @@ public final class ContractDetails: NSObject, Decodable, @unchecked Sendable {
     /// The instrument link, when this document amends another contract.
     public let amendment: DocumentContractAmendment?
 
-    enum CodingKeys: String, CodingKey { case resource, parentDocumentId = "parent_document_id" }
+    enum CodingKeys: String, CodingKey {
+        case resource
+        case parentDocumentId = "parent_document_id"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         if try c.decodeIfPresent(String.self, forKey: .resource) == "document_contract_amendment"
-            || c.decodeIfPresent(String.self, forKey: .parentDocumentId) != nil {
+            || c.decodeIfPresent(String.self, forKey: .parentDocumentId) != nil
+        {
             contract = nil
             amendment = try DocumentContractAmendment(from: decoder)
         } else {
@@ -232,7 +247,10 @@ public final class ContractListParams: NSObject, @unchecked Sendable {
         let values: [(String, String?)] = [
             ("status", status), ("counterparty", counterparty), ("search", search),
             ("end_date_from", endDateFrom), ("end_date_to", endDateTo),
-            ("ending_within_days", try contractInteger(endingWithinDays, name: "ending_within_days", range: 0...3650).map(String.init)),
+            (
+                "ending_within_days",
+                try contractInteger(endingWithinDays, name: "ending_within_days", range: 0...3650).map(String.init)
+            ),
             ("external_system", externalSystem), ("external_id", externalId),
             ("sort", sort), ("expand", expand),
             ("page", try contractInteger(page, name: "page", range: 1...Int.max).map(String.init)),
@@ -291,28 +309,47 @@ public final class UpdateContractPayload: NSObject, Encodable, @unchecked Sendab
         externalReferences: [ContractExternalReference]? = nil, parentDocumentId: String? = nil,
         relationType: String? = nil, updatedAt: String? = nil, clearFields: [String] = []
     ) {
-        self.status = status; self.counterpartyName = counterpartyName
-        self.counterpartyTaxpayerId = counterpartyTaxpayerId; self.value = value
-        self.currency = currency; self.startDate = startDate; self.endDate = endDate
-        self.autoRenew = autoRenew; self.renewalTermMonths = renewalTermMonths
-        self.noticePeriodDays = noticePeriodDays; self.ownerId = ownerId; self.metadata = metadata
-        self.externalReferences = externalReferences; self.parentDocumentId = parentDocumentId
-        self.relationType = relationType; self.updatedAt = updatedAt; self.clearFields = clearFields
+        self.status = status
+        self.counterpartyName = counterpartyName
+        self.counterpartyTaxpayerId = counterpartyTaxpayerId
+        self.value = value
+        self.currency = currency
+        self.startDate = startDate
+        self.endDate = endDate
+        self.autoRenew = autoRenew
+        self.renewalTermMonths = renewalTermMonths
+        self.noticePeriodDays = noticePeriodDays
+        self.ownerId = ownerId
+        self.metadata = metadata
+        self.externalReferences = externalReferences
+        self.parentDocumentId = parentDocumentId
+        self.relationType = relationType
+        self.updatedAt = updatedAt
+        self.clearFields = clearFields
     }
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case status, value, currency, metadata
-        case counterpartyName = "counterparty_name", counterpartyTaxpayerId = "counterparty_taxpayer_id"
-        case startDate = "start_date", endDate = "end_date", autoRenew = "auto_renew"
-        case renewalTermMonths = "renewal_term_months", noticePeriodDays = "notice_period_days"
-        case ownerId = "owner_id", externalReferences = "external_references"
-        case parentDocumentId = "parent_document_id", relationType = "relation_type", updatedAt = "updated_at"
+        case counterpartyName = "counterparty_name"
+        case counterpartyTaxpayerId = "counterparty_taxpayer_id"
+        case startDate = "start_date"
+        case endDate = "end_date"
+        case autoRenew = "auto_renew"
+        case renewalTermMonths = "renewal_term_months"
+        case noticePeriodDays = "notice_period_days"
+        case ownerId = "owner_id"
+        case externalReferences = "external_references"
+        case parentDocumentId = "parent_document_id"
+        case relationType = "relation_type"
+        case updatedAt = "updated_at"
     }
 
     public func encode(to encoder: Encoder) throws {
         let clears = Set(clearFields)
         let nullable = Set(CodingKeys.allCases.filter { $0 != .status && $0 != .relationType }.map(\.rawValue))
-        guard clears.isSubset(of: nullable) else { throw ValidationError("Unknown or non-nullable contract clear field") }
+        guard clears.isSubset(of: nullable) else {
+            throw ValidationError("Unknown or non-nullable contract clear field")
+        }
         var c = encoder.container(keyedBy: CodingKeys.self)
         var hasField = false
         func encode<T: Encodable>(_ value: T?, _ key: CodingKeys) throws {
@@ -360,13 +397,22 @@ public final class RenewContractPayload: NSObject, Encodable, @unchecked Sendabl
     public let updatedAt: String?
 
     /// Creates a renewal guarded by the current term or explicit end date.
-    public init(term: NSNumber? = nil, endDate: String? = nil, value: NSDecimalNumber? = nil,
-                clearsValue: Bool = false, updatedAt: String? = nil) {
-        self.term = term; self.endDate = endDate; self.value = value
-        self.clearsValue = clearsValue; self.updatedAt = updatedAt
+    public init(
+        term: NSNumber? = nil, endDate: String? = nil, value: NSDecimalNumber? = nil,
+        clearsValue: Bool = false, updatedAt: String? = nil
+    ) {
+        self.term = term
+        self.endDate = endDate
+        self.value = value
+        self.clearsValue = clearsValue
+        self.updatedAt = updatedAt
     }
 
-    enum CodingKeys: String, CodingKey { case term, value, endDate = "end_date", updatedAt = "updated_at" }
+    enum CodingKeys: String, CodingKey {
+        case term, value
+        case endDate = "end_date"
+        case updatedAt = "updated_at"
+    }
 
     public func encode(to encoder: Encoder) throws {
         let term = try contractInteger(term, name: "term", range: 1...Int.max)
@@ -378,8 +424,11 @@ public final class RenewContractPayload: NSObject, Encodable, @unchecked Sendabl
         try c.encodeIfPresent(term, forKey: .term)
         try c.encodeIfPresent(endDate, forKey: .endDate)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
-        if clearsValue { try c.encodeNil(forKey: .value) }
-        else { try c.encodeIfPresent(contractDecimal(value), forKey: .value) }
+        if clearsValue {
+            try c.encodeNil(forKey: .value)
+        } else {
+            try c.encodeIfPresent(contractDecimal(value), forKey: .value)
+        }
     }
 }
 
@@ -393,10 +442,14 @@ public final class TerminateContractPayload: NSObject, Encodable, @unchecked Sen
 
     /// Creates a termination request; both fields may be omitted.
     public init(reason: String? = nil, updatedAt: String? = nil) {
-        self.reason = reason; self.updatedAt = updatedAt
+        self.reason = reason
+        self.updatedAt = updatedAt
     }
 
-    enum CodingKeys: String, CodingKey { case reason, updatedAt = "updated_at" }
+    enum CodingKeys: String, CodingKey {
+        case reason
+        case updatedAt = "updated_at"
+    }
 }
 
 private func contractInteger(_ number: NSNumber?, name: String, range: ClosedRange<Int>) throws -> Int? {

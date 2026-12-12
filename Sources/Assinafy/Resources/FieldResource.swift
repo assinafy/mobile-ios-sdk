@@ -57,8 +57,9 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
     public func get(fieldId: String, accountId: String? = nil) async throws -> FieldDefinition {
         let id = try self.accountId(accountId)
         let fid = try requireId(fieldId, name: "Field ID")
-        return try await call("Failed to fetch field",
-                              request: .get("/accounts/\(id)/fields/\(fid)"))
+        return try await call(
+            "Failed to fetch field",
+            request: .get("/accounts/\(id)/fields/\(fid)"))
     }
 
     /// Updates a field definition.
@@ -82,8 +83,9 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
     public func delete(fieldId: String, accountId: String? = nil) async throws {
         let id = try self.accountId(accountId)
         let fid = try requireId(fieldId, name: "Field ID")
-        try await callVoid("Failed to delete field",
-                           request: .delete("/accounts/\(id)/fields/\(fid)"))
+        try await callVoid(
+            "Failed to delete field",
+            request: .delete("/accounts/\(id)/fields/\(fid)"))
     }
 
     /// Validates a value against a field definition.
@@ -285,7 +287,8 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (FieldDefinition?, Error?) -> Void
     ) {
-        withCompletion({ try await self.update(fieldId: fieldId, payload: payload, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.update(fieldId: fieldId, payload: payload, accountId: accountId) }, completion: completion)
     }
 
     /// Completion form of `validate`; delivers the result on the main queue.
@@ -297,7 +300,11 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (FieldValidationResult?, Error?) -> Void
     ) {
-        withCompletion({ try await self.validate(fieldId: fieldId, value: value, signerAccessCode: signerAccessCode, accountId: accountId) }, completion: completion)
+        withCompletion(
+            {
+                try await self.validate(
+                    fieldId: fieldId, value: value, signerAccessCode: signerAccessCode, accountId: accountId)
+            }, completion: completion)
     }
 
     /// Completion form of `validate`; delivers the result on the main queue.
@@ -309,7 +316,11 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (FieldValidationResult?, Error?) -> Void
     ) {
-        withCompletion({ try await self.validate(fieldId: fieldId, value: value, signerAccessCode: signerAccessCode, accountId: accountId) }, completion: completion)
+        withCompletion(
+            {
+                try await self.validate(
+                    fieldId: fieldId, value: value, signerAccessCode: signerAccessCode, accountId: accountId)
+            }, completion: completion)
     }
 
     /// Completion form of `validateMultiple`; delivers the result on the main queue.
@@ -320,7 +331,9 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([FieldValidationResult]?, Error?) -> Void
     ) {
-        withCompletion({ try await self.validateMultiple(items: items, signerAccessCode: signerAccessCode, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.validateMultiple(items: items, signerAccessCode: signerAccessCode, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `validateMultiple`; delivers the result on the main queue.
@@ -331,7 +344,9 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([FieldValidationResult]?, Error?) -> Void
     ) {
-        withCompletion({ try await self.validateMultiple(items: items, signerAccessCode: signerAccessCode, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.validateMultiple(items: items, signerAccessCode: signerAccessCode, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `listFieldTypes`; delivers the result on the main queue.

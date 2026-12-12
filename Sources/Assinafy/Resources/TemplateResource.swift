@@ -67,8 +67,9 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
     public func delete(templateId: String, accountId: String? = nil) async throws {
         let id = try self.accountId(accountId)
         let tid = try requireId(templateId, name: "Template ID")
-        try await callVoid("Failed to delete template",
-                           request: .delete("/accounts/\(id)/templates/\(tid)"))
+        try await callVoid(
+            "Failed to delete template",
+            request: .delete("/accounts/\(id)/templates/\(tid)"))
     }
 
     /// Lists all templates in a workspace.
@@ -83,9 +84,11 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<TemplateListItem> {
         let id = try self.accountId(accountId)
         let items = params.toQueryItems()
-        return try await callList("Failed to list templates",
-                                  request: .get("/accounts/\(id)/templates",
-                                                queryItems: items.isEmpty ? nil : items))
+        return try await callList(
+            "Failed to list templates",
+            request: .get(
+                "/accounts/\(id)/templates",
+                queryItems: items.isEmpty ? nil : items))
     }
 
     /// Lists templates in a workspace using documented search and pagination parameters.
@@ -99,9 +102,11 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<TemplateListItem> {
         let id = try self.accountId(accountId)
         let items = params.toQueryItems()
-        return try await callList("Failed to list templates",
-                                  request: .get("/accounts/\(id)/templates",
-                                                queryItems: items.isEmpty ? nil : items))
+        return try await callList(
+            "Failed to list templates",
+            request: .get(
+                "/accounts/\(id)/templates",
+                queryItems: items.isEmpty ? nil : items))
     }
 
     /// Fetches a template with its full role definitions.
@@ -113,8 +118,9 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
     public func get(templateId: String, accountId: String? = nil) async throws -> TemplateDetails {
         let id = try self.accountId(accountId)
         let tid = try requireId(templateId, name: "Template ID")
-        return try await call("Failed to fetch template",
-                              request: .get("/accounts/\(id)/templates/\(tid)"))
+        return try await call(
+            "Failed to fetch template",
+            request: .get("/accounts/\(id)/templates/\(tid)"))
     }
 
     // MARK: - Objective-C / completion-handler API
@@ -145,7 +151,8 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.delete(templateId: templateId, accountId: accountId) }, completion: completion)
+        withVoidCompletion(
+            { try await self.delete(templateId: templateId, accountId: accountId) }, completion: completion)
     }
 
     /// Completion form of `create`; delivers the result on the main queue.
@@ -156,7 +163,8 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (TemplateDetails?, Error?) -> Void
     ) {
-        withCompletion({ try await self.create(name: name, pdfData: pdfData, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.create(name: name, pdfData: pdfData, accountId: accountId) }, completion: completion)
     }
 
     /// Completion form of `update`; delivers the result on the main queue.
@@ -167,7 +175,9 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (TemplateDetails?, Error?) -> Void
     ) {
-        withCompletion({ try await self.update(templateId: templateId, payload: payload, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.update(templateId: templateId, payload: payload, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `list`; delivers the result on the main queue.
@@ -197,7 +207,8 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([TemplateListItem]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.list(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
+        withListCompletion(
+            { try await self.list(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
     }
 
 }

@@ -17,8 +17,10 @@ public final class Tag: NSObject {
     public let createdAt: String?
     public let updatedAt: String?
 
-    init(resource: String? = nil, id: String, name: String, color: String? = nil,
-         createdAt: String? = nil, updatedAt: String? = nil) {
+    init(
+        resource: String? = nil, id: String, name: String, color: String? = nil,
+        createdAt: String? = nil, updatedAt: String? = nil
+    ) {
         self.resource = resource
         self.id = id
         self.name = name

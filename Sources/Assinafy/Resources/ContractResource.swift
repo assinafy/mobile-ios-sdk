@@ -16,9 +16,11 @@ public final class ContractResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<DocumentContract> {
         let id = try self.accountId(accountId)
         let items = try params.toQueryItems()
-        return try await callList("Failed to list contracts", request: .get(
-            "/accounts/\(id)/contracts", queryItems: items.isEmpty ? nil : items
-        ))
+        return try await callList(
+            "Failed to list contracts",
+            request: .get(
+                "/accounts/\(id)/contracts", queryItems: items.isEmpty ? nil : items
+            ))
     }
 
     /// Mirrors `GET /accounts/{accountId}/documents/{documentId}/contract`.
@@ -109,8 +111,10 @@ public final class ContractResource: BaseResource, @unchecked Sendable {
 
     /// Lists contracts and delivers the items on the main queue.
     @objc(listContractsWithParams:accountId:completion:)
-    public func list(params: ContractListParams, accountId: String?,
-                     completion: @escaping ([DocumentContract]?, Error?) -> Void) {
+    public func list(
+        params: ContractListParams, accountId: String?,
+        completion: @escaping ([DocumentContract]?, Error?) -> Void
+    ) {
         withListCompletion({ try await self.list(params: params, accountId: accountId) }, completion: completion)
     }
 
@@ -122,14 +126,20 @@ public final class ContractResource: BaseResource, @unchecked Sendable {
 
     /// Updates terms or an amendment and delivers the result on the main queue.
     @objc(updateContractWithDocumentId:payload:accountId:completion:)
-    public func update(documentId: String, payload: UpdateContractPayload, accountId: String?,
-                       completion: @escaping (ContractDetails?, Error?) -> Void) {
-        withCompletion({ try await self.update(documentId: documentId, payload: payload, accountId: accountId) }, completion: completion)
+    public func update(
+        documentId: String, payload: UpdateContractPayload, accountId: String?,
+        completion: @escaping (ContractDetails?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.update(documentId: documentId, payload: payload, accountId: accountId) },
+            completion: completion)
     }
 
     /// Reads the root contract family and delivers it on the main queue.
     @objc(relatedContractWithDocumentId:accountId:completion:)
-    public func related(documentId: String, accountId: String?, completion: @escaping (DocumentContract?, Error?) -> Void) {
+    public func related(
+        documentId: String, accountId: String?, completion: @escaping (DocumentContract?, Error?) -> Void
+    ) {
         withCompletion({ try await self.related(documentId: documentId, accountId: accountId) }, completion: completion)
     }
 
@@ -139,24 +149,33 @@ public final class ContractResource: BaseResource, @unchecked Sendable {
         documentId: String, expandDocument: Bool, accountId: String?,
         completion: @escaping (DocumentContract?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.related(
-                documentId: documentId, expandDocument: expandDocument, accountId: accountId
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.related(
+                    documentId: documentId, expandDocument: expandDocument, accountId: accountId
+                )
+            }, completion: completion)
     }
 
     /// Renews a contract and delivers it on the main queue.
     @objc(renewContractWithDocumentId:payload:accountId:completion:)
-    public func renew(documentId: String, payload: RenewContractPayload, accountId: String?,
-                      completion: @escaping (DocumentContract?, Error?) -> Void) {
-        withCompletion({ try await self.renew(documentId: documentId, payload: payload, accountId: accountId) }, completion: completion)
+    public func renew(
+        documentId: String, payload: RenewContractPayload, accountId: String?,
+        completion: @escaping (DocumentContract?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.renew(documentId: documentId, payload: payload, accountId: accountId) },
+            completion: completion)
     }
 
     /// Terminates a contract and delivers it on the main queue.
     @objc(terminateContractWithDocumentId:payload:accountId:completion:)
-    public func terminate(documentId: String, payload: TerminateContractPayload, accountId: String?,
-                          completion: @escaping (DocumentContract?, Error?) -> Void) {
-        withCompletion({ try await self.terminate(documentId: documentId, payload: payload, accountId: accountId) }, completion: completion)
+    public func terminate(
+        documentId: String, payload: TerminateContractPayload, accountId: String?,
+        completion: @escaping (DocumentContract?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.terminate(documentId: documentId, payload: payload, accountId: accountId) },
+            completion: completion)
     }
 }

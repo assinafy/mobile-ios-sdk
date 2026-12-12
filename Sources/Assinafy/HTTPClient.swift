@@ -8,10 +8,10 @@ import Foundation
 
     var httpValue: String {
         switch self {
-        case .get:    return "GET"
-        case .post:   return "POST"
-        case .put:    return "PUT"
-        case .patch:  return "PATCH"
+        case .get: return "GET"
+        case .post: return "POST"
+        case .put: return "PUT"
+        case .patch: return "PATCH"
         case .delete: return "DELETE"
         }
     }
@@ -425,7 +425,7 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
 
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = request.method.httpValue
-        urlRequest.httpBody   = request.body
+        urlRequest.httpBody = request.body
 
         // A credential leaves this process only when the request asked for it
         // *and* the URL it is about to travel to shares the base URL's origin.
@@ -458,7 +458,8 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
         // the whole class, then require HTTPS — otherwise an `http://` value
         // would silently resolve as a relative path and produce a request to
         // the wrong URL instead of a clear rejection.
-        let isAbsoluteReference = path.hasPrefix("//")
+        let isAbsoluteReference =
+            path.hasPrefix("//")
             || path.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression) != nil
         if isAbsoluteReference {
             guard let absolute = AssinafyClientConfiguration.normalisedBaseURL(path) else {
@@ -466,7 +467,8 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
             }
             return URLComponents(url: absolute, resolvingAgainstBaseURL: false)
         }
-        let base = baseURL.absoluteString.hasSuffix("/")
+        let base =
+            baseURL.absoluteString.hasSuffix("/")
             ? baseURL
             : URL(string: baseURL.absoluteString + "/")!
         let stripped = path.hasPrefix("/") ? String(path.dropFirst()) : path
@@ -648,13 +650,15 @@ private final class BoundedResponseCollector: NSObject, URLSessionDataDelegate, 
 
 private func safeRedirect(_ request: URLRequest, baseURL: URL) -> URLRequest? {
     guard let url = request.url,
-          url.user == nil,
-          url.password == nil else { return nil }
+        url.user == nil,
+        url.password == nil
+    else { return nil }
     if sameOrigin(url, baseURL) { return request }
     guard url.scheme?.caseInsensitiveCompare("https") == .orderedSame,
-          request.httpMethod == "GET" || request.httpMethod == "HEAD",
-          request.httpBody == nil,
-          request.httpBodyStream == nil else {
+        request.httpMethod == "GET" || request.httpMethod == "HEAD",
+        request.httpBody == nil,
+        request.httpBodyStream == nil
+    else {
         return nil
     }
     var request = request

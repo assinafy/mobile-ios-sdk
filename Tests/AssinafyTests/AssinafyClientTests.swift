@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class AssinafyClientTests: XCTestCase {
@@ -134,9 +135,10 @@ final class AssinafyClientTests: XCTestCase {
     }
 
     func testSocialLoginURLRejectsInvalidConfigurationAndBlankProvider() {
-        let invalid = AssinafyClient(configuration: AssinafyClientConfiguration(
-            baseURL: "http://api.test.com/v1"
-        ))
+        let invalid = AssinafyClient(
+            configuration: AssinafyClientConfiguration(
+                baseURL: "http://api.test.com/v1"
+            ))
         XCTAssertNil(invalid.socialLoginAuthorizationURL(authClient: "google"))
 
         let valid = AssinafyClient(configuration: AssinafyClientConfiguration())
@@ -203,7 +205,7 @@ final class AssinafyClientTests: XCTestCase {
             "artifacts": ["original": "https://example.invalid/original.pdf"],
             "pages": [],
             "created_at": "2026-08-21T12:00:00Z",
-            "updated_at": "2026-08-21T12:00:00Z"
+            "updated_at": "2026-08-21T12:00:00Z",
         ]
         mock.stubEnvelope(document)
         mock.stubEnvelope(document)
@@ -211,12 +213,12 @@ final class AssinafyClientTests: XCTestCase {
         mock.stubEnvelope([
             "id": "signer-1",
             "full_name": "Example Signer",
-            "email": "signer@example.invalid"
+            "email": "signer@example.invalid",
         ])
         mock.stubEnvelope([
             "id": "assignment-1",
             "method": "virtual",
-            "signers": []
+            "signers": [],
         ])
 
         let result = try await client.uploadAndRequestSignatures(
@@ -235,7 +237,7 @@ final class AssinafyClientTests: XCTestCase {
                 "/documents/doc-1",
                 "/accounts/acc/signers",
                 "/accounts/acc/signers",
-                "/documents/doc-1/assignments"
+                "/documents/doc-1/assignments",
             ]
         )
     }

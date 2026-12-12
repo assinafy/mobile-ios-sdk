@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 /// Pins the OAuth 2.1 authorization-code flow: PKCE generation, the authorize
@@ -40,13 +41,16 @@ final class OAuthResourceTests: XCTestCase {
     // MARK: - PKCE
 
     func testRedirectURIsRequireExactHTTPSCallbacksBeforeIO() async throws {
-        for uri in ["myapp://callback", "http://localhost/callback", "https://app.example.invalid/callback#fragment",
-                    "https://user:password@app.example.invalid/callback", " "] {
+        for uri in [
+            "myapp://callback", "http://localhost/callback", "https://app.example.invalid/callback#fragment",
+            "https://user:password@app.example.invalid/callback", " ",
+        ] {
             let request = OAuthAuthorizationRequest(clientId: "client", redirectURI: uri, scopes: [.documentsRead])
             XCTAssertNil(request.authorizationURL(endpoint: OAuthResource.defaultAuthorizationEndpoint))
             do {
-                _ = try await oauth.exchangeAuthorizationCode(.authorizationCode(
-                    code: "code", redirectURI: uri, codeVerifier: request.pkce.codeVerifier, clientId: "client"))
+                _ = try await oauth.exchangeAuthorizationCode(
+                    .authorizationCode(
+                        code: "code", redirectURI: uri, codeVerifier: request.pkce.codeVerifier, clientId: "client"))
                 XCTFail("Expected ValidationError")
             } catch { XCTAssertTrue(error is ValidationError) }
         }
@@ -59,8 +63,9 @@ final class OAuthResourceTests: XCTestCase {
     }
 
     func testPKCEVerifierMatchesRFC7636Grammar() {
-        let allowed = CharacterSet(charactersIn:
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let allowed = CharacterSet(
+            charactersIn:
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         for _ in 0..<50 {
             let pkce = OAuthPKCE()
             XCTAssertTrue((43...128).contains(pkce.codeVerifier.count))
@@ -87,7 +92,10 @@ final class OAuthResourceTests: XCTestCase {
         let request = OAuthAuthorizationRequest(
             clientId: "client-123",
             redirectURI: "https://app.example.invalid/oauth/callback",
-            scopeStrings: [OAuthScope.documentsRead.rawValue, OAuthScope.webhooksWrite, OAuthScope.teamsRead, OAuthScope.teamsWrite, OAuthScope.offlineAccess.rawValue],
+            scopeStrings: [
+                OAuthScope.documentsRead.rawValue, OAuthScope.webhooksWrite, OAuthScope.teamsRead,
+                OAuthScope.teamsWrite, OAuthScope.offlineAccess.rawValue,
+            ],
             pkce: OAuthPKCE(),
             state: "state-123",
             resource: "https://api.assinafy.com.br"
@@ -174,7 +182,10 @@ final class OAuthResourceTests: XCTestCase {
 
     func testCallbackReturnsCodeWhenStateAndIssuerMatch() throws {
         let request = makeRequest()
-        let url = URL(string: "https://app.example.invalid/oauth/callback?code=abc123&state=\(request.state)&iss=https://auth.assinafy.com.br")!
+        let url = URL(
+            string:
+                "https://app.example.invalid/oauth/callback?code=abc123&state=\(request.state)&iss=https://auth.assinafy.com.br"
+        )!
         let callback = try XCTUnwrap(OAuthCallback(callbackURL: url))
         let code = try callback.validate(against: request, issuer: "https://auth.assinafy.com.br")
         XCTAssertEqual(code, "abc123")
@@ -190,9 +201,11 @@ final class OAuthResourceTests: XCTestCase {
         let approved = try XCTUnwrap(OAuthCallback(callbackURL: URL(string: base + "&code=code%2Bvalue")!))
         XCTAssertEqual(try approved.validate(against: request), "code+value")
 
-        let declined = try XCTUnwrap(OAuthCallback(callbackURL: URL(
-            string: base + "&error=access_denied&error_description=User+declined%2Bdetails"
-        )!))
+        let declined = try XCTUnwrap(
+            OAuthCallback(
+                callbackURL: URL(
+                    string: base + "&error=access_denied&error_description=User+declined%2Bdetails"
+                )!))
         XCTAssertThrowsError(try declined.validate(against: request)) { error in
             XCTAssertEqual((error as? APIError)?.oauthError?.description, "User declined+details")
         }
@@ -218,7 +231,8 @@ final class OAuthResourceTests: XCTestCase {
     func testCallbackRejectsMismatchedOrMissingIssuer() throws {
         let request = makeRequest()
         for query in ["code=abc&state=\(request.state)&iss=https://evil.example", "code=abc&state=\(request.state)"] {
-            let callback = try XCTUnwrap(OAuthCallback(callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)")!))
+            let callback = try XCTUnwrap(
+                OAuthCallback(callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)")!))
             XCTAssertThrowsError(
                 try callback.validate(against: request, issuer: "https://auth.assinafy.com.br")
             )
@@ -234,7 +248,8 @@ final class OAuthResourceTests: XCTestCase {
             "error=access_denied&state=\(request.state)&iss=https://evil.example",
             "error=access_denied&state=\(request.state)",
         ] {
-            let callback = try XCTUnwrap(OAuthCallback(callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)")!))
+            let callback = try XCTUnwrap(
+                OAuthCallback(callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)")!))
             XCTAssertThrowsError(try callback.validate(against: request)) { error in
                 XCTAssertTrue(error is ValidationError, "\(query) got \(type(of: error))")
             }
@@ -243,7 +258,10 @@ final class OAuthResourceTests: XCTestCase {
 
     func testCallbackSurfacesServerReportedError() throws {
         let request = makeRequest()
-        let url = URL(string: "https://app.example.invalid/oauth/callback?error=access_denied&error_description=User%20declined&state=\(request.state)&iss=https://auth.assinafy.com.br")!
+        let url = URL(
+            string:
+                "https://app.example.invalid/oauth/callback?error=access_denied&error_description=User%20declined&state=\(request.state)&iss=https://auth.assinafy.com.br"
+        )!
         let callback = try XCTUnwrap(OAuthCallback(callbackURL: url))
         XCTAssertThrowsError(try callback.validate(against: request)) { error in
             guard let apiError = error as? APIError else {
@@ -256,7 +274,9 @@ final class OAuthResourceTests: XCTestCase {
 
     func testCallbackWithoutCodeOrErrorIsRejected() throws {
         let request = makeRequest()
-        let url = URL(string: "https://app.example.invalid/oauth/callback?state=\(request.state)&iss=https://auth.assinafy.com.br")!
+        let url = URL(
+            string: "https://app.example.invalid/oauth/callback?state=\(request.state)&iss=https://auth.assinafy.com.br"
+        )!
         let callback = try XCTUnwrap(OAuthCallback(callbackURL: url))
         XCTAssertThrowsError(try callback.validate(against: request))
     }
@@ -266,30 +286,38 @@ final class OAuthResourceTests: XCTestCase {
     func testCallbackRejectsDuplicateParametersAndConflictingOutcome() throws {
         let request = makeRequest()
         let query = "code=abc&state=\(request.state)&iss=https://auth.assinafy.com.br"
-        for duplicate in ["code=second", "state=second", "iss=second", "error=a&error=b", "error_description=a&error_description=b"] {
-            XCTAssertNil(OAuthCallback(callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)&\(duplicate)")!))
+        for duplicate in [
+            "code=second", "state=second", "iss=second", "error=a&error=b", "error_description=a&error_description=b",
+        ] {
+            XCTAssertNil(
+                OAuthCallback(
+                    callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)&\(duplicate)")!))
         }
-        let callback = try XCTUnwrap(OAuthCallback(
-            callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)&error=access_denied")!
-        ))
+        let callback = try XCTUnwrap(
+            OAuthCallback(
+                callbackURL: URL(string: "https://app.example.invalid/oauth/callback?\(query)&error=access_denied")!
+            ))
         XCTAssertThrowsError(try callback.validate(against: request)) { error in
             XCTAssertTrue(error is ValidationError)
         }
     }
 
     func testInvalidPKCEGrammarIsRejectedBeforeAuthorizationAndExchange() async {
-        for verifier in [String(repeating: "a", count: 42), String(repeating: "a", count: 129),
-                         String(repeating: "é", count: 43), String(repeating: "a", count: 42) + "+"] {
+        for verifier in [
+            String(repeating: "a", count: 42), String(repeating: "a", count: 129),
+            String(repeating: "é", count: 43), String(repeating: "a", count: 42) + "+",
+        ] {
             let request = OAuthAuthorizationRequest(
                 clientId: "client", redirectURI: "https://app.example.invalid/callback",
                 scopes: [.documentsRead], pkce: OAuthPKCE(codeVerifier: verifier)
             )
             XCTAssertNil(oauth.authorizationURL(for: request))
             do {
-                _ = try await oauth.exchangeAuthorizationCode(.authorizationCode(
-                    code: "code", redirectURI: request.redirectURI,
-                    codeVerifier: verifier, clientId: request.clientId
-                ))
+                _ = try await oauth.exchangeAuthorizationCode(
+                    .authorizationCode(
+                        code: "code", redirectURI: request.redirectURI,
+                        codeVerifier: verifier, clientId: request.clientId
+                    ))
                 XCTFail("Expected invalid verifier to throw")
             } catch {
                 XCTAssertTrue(error is ValidationError)

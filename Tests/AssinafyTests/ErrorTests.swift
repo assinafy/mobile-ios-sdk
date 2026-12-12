@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class ErrorTests: XCTestCase {
@@ -44,11 +45,13 @@ final class ErrorTests: XCTestCase {
             statusCode: 400,
             message: "Deletion blocked",
             responseData: [
-                "restrictions": [[
-                    "code": "ActivePaidSubscription",
-                    "message": "Workspace has an active subscription.",
-                    "account_ids": ["account-1"],
-                ]],
+                "restrictions": [
+                    [
+                        "code": "ActivePaidSubscription",
+                        "message": "Workspace has an active subscription.",
+                        "account_ids": ["account-1"],
+                    ]
+                ]
             ]
         )
 

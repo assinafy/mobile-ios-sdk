@@ -32,14 +32,22 @@ public final class FieldDefinition: NSObject {
     /// `true` when the field is visible to signers.
     public let isVisible: Bool
 
-    init(resource: String? = nil, id: String, name: String, type: String, regex: String? = nil,
-         isPreDefined: Bool = false, isActive: Bool = true, isRequired: Bool = false,
-         isStandard: Bool = false, isReadOnly: Bool = false, isVisible: Bool = true) {
+    init(
+        resource: String? = nil, id: String, name: String, type: String, regex: String? = nil,
+        isPreDefined: Bool = false, isActive: Bool = true, isRequired: Bool = false,
+        isStandard: Bool = false, isReadOnly: Bool = false, isVisible: Bool = true
+    ) {
         self.resource = resource
-        self.id = id; self.name = name; self.type = type; self.regex = regex
-        self.isPreDefined = isPreDefined; self.isActive = isActive
-        self.isRequired = isRequired; self.isStandard = isStandard
-        self.isReadOnly = isReadOnly; self.isVisible = isVisible
+        self.id = id
+        self.name = name
+        self.type = type
+        self.regex = regex
+        self.isPreDefined = isPreDefined
+        self.isActive = isActive
+        self.isRequired = isRequired
+        self.isStandard = isStandard
+        self.isReadOnly = isReadOnly
+        self.isVisible = isVisible
     }
 }
 
@@ -49,27 +57,27 @@ extension FieldDefinition: Decodable {
     enum CodingKeys: String, CodingKey {
         case resource, id, name, type, regex
         case isPreDefined = "is_pre_defined"
-        case isActive     = "is_active"
-        case isRequired   = "is_required"
-        case isStandard   = "is_standard"
-        case isReadOnly   = "is_read_only"
-        case isVisible    = "is_visible"
+        case isActive = "is_active"
+        case isRequired = "is_required"
+        case isStandard = "is_standard"
+        case isReadOnly = "is_read_only"
+        case isVisible = "is_visible"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:     try c.decodeIfPresent(String.self, forKey: .resource),
-            id:           try c.decode(String.self, forKey: .id),
-            name:         try c.decode(String.self, forKey: .name),
-            type:         try c.decode(String.self, forKey: .type),
-            regex:        try c.decodeIfPresent(String.self, forKey: .regex),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            type: try c.decode(String.self, forKey: .type),
+            regex: try c.decodeIfPresent(String.self, forKey: .regex),
             isPreDefined: try c.decodeIfPresent(Bool.self, forKey: .isPreDefined) ?? false,
-            isActive:     try c.decodeIfPresent(Bool.self, forKey: .isActive) ?? true,
-            isRequired:   try c.decodeIfPresent(Bool.self, forKey: .isRequired) ?? false,
-            isStandard:   try c.decodeIfPresent(Bool.self, forKey: .isStandard) ?? false,
-            isReadOnly:   try c.decodeIfPresent(Bool.self, forKey: .isReadOnly) ?? false,
-            isVisible:    try c.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true
+            isActive: try c.decodeIfPresent(Bool.self, forKey: .isActive) ?? true,
+            isRequired: try c.decodeIfPresent(Bool.self, forKey: .isRequired) ?? false,
+            isStandard: try c.decodeIfPresent(Bool.self, forKey: .isStandard) ?? false,
+            isReadOnly: try c.decodeIfPresent(Bool.self, forKey: .isReadOnly) ?? false,
+            isVisible: try c.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true
         )
     }
 }
@@ -100,14 +108,17 @@ public final class CreateFieldPayload: NSObject, Encodable {
         isRequired: Bool = true,
         isActive: Bool = true
     ) {
-        self.type = type; self.name = name; self.regex = regex
-        self.isRequired = isRequired; self.isActive = isActive
+        self.type = type
+        self.name = name
+        self.regex = regex
+        self.isRequired = isRequired
+        self.isActive = isActive
     }
 
     enum CodingKeys: String, CodingKey {
         case type, name, regex
         case isRequired = "is_required"
-        case isActive   = "is_active"
+        case isActive = "is_active"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -147,8 +158,11 @@ public final class UpdateFieldPayload: NSObject, Encodable {
         isRequired: NSNumber? = nil,
         isActive: NSNumber? = nil
     ) {
-        self.type = type; self.name = name; self.regex = regex
-        self.isRequired = isRequired; self.isActive = isActive
+        self.type = type
+        self.name = name
+        self.regex = regex
+        self.isRequired = isRequired
+        self.isActive = isActive
         self.clearsRegex = false
     }
 
@@ -165,15 +179,18 @@ public final class UpdateFieldPayload: NSObject, Encodable {
         isActive: NSNumber? = nil,
         clearsRegex: Bool
     ) {
-        self.type = type; self.name = name; self.regex = regex
-        self.isRequired = isRequired; self.isActive = isActive
+        self.type = type
+        self.name = name
+        self.regex = regex
+        self.isRequired = isRequired
+        self.isActive = isActive
         self.clearsRegex = clearsRegex
     }
 
     enum CodingKeys: String, CodingKey {
         case type, name, regex
         case isRequired = "is_required"
-        case isActive   = "is_active"
+        case isActive = "is_active"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -186,7 +203,7 @@ public final class UpdateFieldPayload: NSObject, Encodable {
             try c.encodeIfPresent(regex, forKey: .regex)
         }
         if let r = isRequired { try c.encode(r.boolValue, forKey: .isRequired) }
-        if let a = isActive   { try c.encode(a.boolValue, forKey: .isActive)   }
+        if let a = isActive { try c.encode(a.boolValue, forKey: .isActive) }
     }
 }
 
@@ -231,8 +248,10 @@ public final class FieldValidationResult: NSObject {
     public let errorMessage: String
 
     init(fieldId: String? = nil, type: String? = nil, success: Bool, errorMessage: String) {
-        self.fieldId = fieldId; self.type = type
-        self.success = success; self.errorMessage = errorMessage
+        self.fieldId = fieldId
+        self.type = type
+        self.success = success
+        self.errorMessage = errorMessage
     }
 }
 
@@ -248,9 +267,9 @@ extension FieldValidationResult: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            fieldId:      try c.decodeIfPresent(String.self, forKey: .fieldId),
-            type:         try c.decodeIfPresent(String.self, forKey: .type),
-            success:      try c.decodeIfPresent(Bool.self,   forKey: .success) ?? false,
+            fieldId: try c.decodeIfPresent(String.self, forKey: .fieldId),
+            type: try c.decodeIfPresent(String.self, forKey: .type),
+            success: try c.decodeIfPresent(Bool.self, forKey: .success) ?? false,
             errorMessage: try c.decodeIfPresent(String.self, forKey: .errorMessage) ?? ""
         )
     }
@@ -272,7 +291,8 @@ public final class FieldValidateMultipleItem: NSObject, Encodable {
 
     /// Creates one field/value pair for batch validation.
     @objc public init(fieldId: String, value: String) {
-        self.fieldId = fieldId; self.value = value
+        self.fieldId = fieldId
+        self.value = value
     }
 
     enum CodingKeys: String, CodingKey {
@@ -315,7 +335,8 @@ public final class FieldTypeInfo: NSObject {
     public let name: String
 
     init(type: String, name: String) {
-        self.type = type; self.name = name
+        self.type = type
+        self.name = name
     }
 }
 

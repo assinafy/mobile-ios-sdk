@@ -555,7 +555,9 @@ public final class ResetPasswordPayload: NSObject, Encodable {
 extension ResetPasswordPayload: @unchecked Sendable {}
 
 /// Retained for source compatibility with the removed API-key creation operation.
-@available(*, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations.")
+@available(
+    *, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations."
+)
 @objcMembers
 public final class CreateAPIKeyPayload: NSObject, Encodable {
     public let password: String
@@ -566,7 +568,9 @@ public final class CreateAPIKeyPayload: NSObject, Encodable {
     }
 }
 
-@available(*, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations.")
+@available(
+    *, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations."
+)
 extension CreateAPIKeyPayload: @unchecked Sendable {}
 
 /// Payload for `POST /auth/link-social-login`.
@@ -621,8 +625,11 @@ public final class MFAMethod: NSObject {
     public let lastUsedAt: String?
 
     init(id: String, type: String, label: String?, confirmedAt: String?, lastUsedAt: String?) {
-        self.id = id; self.type = type; self.label = label
-        self.confirmedAt = confirmedAt; self.lastUsedAt = lastUsedAt
+        self.id = id
+        self.type = type
+        self.label = label
+        self.confirmedAt = confirmedAt
+        self.lastUsedAt = lastUsedAt
     }
 }
 
@@ -632,17 +639,17 @@ extension MFAMethod: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, type, label
         case confirmedAt = "confirmed_at"
-        case lastUsedAt  = "last_used_at"
+        case lastUsedAt = "last_used_at"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:          try c.decode(String.self, forKey: .id),
-            type:        try c.decodeIfPresent(String.self, forKey: .type) ?? "",
-            label:       try c.decodeIfPresent(String.self, forKey: .label),
+            id: try c.decode(String.self, forKey: .id),
+            type: try c.decodeIfPresent(String.self, forKey: .type) ?? "",
+            label: try c.decodeIfPresent(String.self, forKey: .label),
             confirmedAt: try decodeFlexibleOptionalString(from: c, forKey: .confirmedAt),
-            lastUsedAt:  try decodeFlexibleOptionalString(from: c, forKey: .lastUsedAt)
+            lastUsedAt: try decodeFlexibleOptionalString(from: c, forKey: .lastUsedAt)
         )
     }
 }
@@ -691,7 +698,9 @@ public final class TOTPEnrollment: NSObject {
     public let provisioningURI: String
 
     init(id: String, secret: String, provisioningURI: String) {
-        self.id = id; self.secret = secret; self.provisioningURI = provisioningURI
+        self.id = id
+        self.secret = secret
+        self.provisioningURI = provisioningURI
     }
 }
 
@@ -706,8 +715,8 @@ extension TOTPEnrollment: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:              try c.decode(String.self, forKey: .id),
-            secret:          try c.decode(String.self, forKey: .secret),
+            id: try c.decode(String.self, forKey: .id),
+            secret: try c.decode(String.self, forKey: .secret),
             provisioningURI: try c.decodeIfPresent(String.self, forKey: .provisioningURI) ?? ""
         )
     }
@@ -729,8 +738,10 @@ public final class ConfirmTOTPPayload: NSObject, Encodable {
 
     /// Creates an enrollment confirmation.
     @objc public init(id: String, code: String, password: String? = nil, reauthCode: String? = nil) {
-        self.id = id; self.code = code
-        self.password = password; self.reauthCode = reauthCode
+        self.id = id
+        self.code = code
+        self.password = password
+        self.reauthCode = reauthCode
     }
 
     enum CodingKeys: String, CodingKey {

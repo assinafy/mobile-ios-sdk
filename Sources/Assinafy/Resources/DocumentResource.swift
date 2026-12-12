@@ -20,12 +20,15 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     /// Mirrors `PUT /documents/{documentId}/team`. Nil makes the document visible workspace-wide.
     public func moveToTeam(documentId: String, teamId: String?) async throws -> DocumentDetails {
         let id = try requireId(documentId, name: "Document ID")
-        return try await call("Failed to move document", request: .put("/documents/\(id)/team", body: teamDestination(teamId)))
+        return try await call(
+            "Failed to move document", request: .put("/documents/\(id)/team", body: teamDestination(teamId)))
     }
 
     /// Delivers the result on the main queue.
-    public func moveToTeam(documentId: String, teamId: String?,
-                     completion: @escaping (DocumentDetails?, Error?) -> Void) {
+    public func moveToTeam(
+        documentId: String, teamId: String?,
+        completion: @escaping (DocumentDetails?, Error?) -> Void
+    ) {
         withCompletion({ try await self.moveToTeam(documentId: documentId, teamId: teamId) }, completion: completion)
     }
 
@@ -46,12 +49,16 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let id = try requireId(documentId, name: "Document ID")
         guard watcherIds.count <= 10 else { throw ValidationError("A document takes at most 10 watchers") }
         for watcherId in watcherIds { _ = try requireId(watcherId, name: "Watcher ID") }
-        return try await call("Failed to set document watchers", request: .put("/documents/\(id)/watchers", body: ["watcher_ids": watcherIds]))
+        return try await call(
+            "Failed to set document watchers",
+            request: .put("/documents/\(id)/watchers", body: ["watcher_ids": watcherIds]))
     }
 
     /// Delivers the updated watchers on the main queue.
-    public func setWatchers(documentId: String, watcherIds: [String], completion: @escaping ([Signer]?, Error?) -> Void) {
-        withCompletion({ try await self.setWatchers(documentId: documentId, watcherIds: watcherIds) }, completion: completion)
+    public func setWatchers(documentId: String, watcherIds: [String], completion: @escaping ([Signer]?, Error?) -> Void)
+    {
+        withCompletion(
+            { try await self.setWatchers(documentId: documentId, watcherIds: watcherIds) }, completion: completion)
     }
 
     /// Mirrors `GET /documents/{documentId}/signer-capacities`. Empty before assignment; OAuth needs documents:read.
@@ -68,11 +75,14 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     /// Mirrors `GET /documents/{documentId}/notification-history`. Includes delivery/open times; OAuth needs documents:read.
     public func notificationHistory(documentId: String) async throws -> [DocumentNotificationHistory] {
         let id = try requireId(documentId, name: "Document ID")
-        return try await call("Failed to fetch notification history", request: .get("/documents/\(id)/notification-history"))
+        return try await call(
+            "Failed to fetch notification history", request: .get("/documents/\(id)/notification-history"))
     }
 
     /// Delivers the delivery history on the main queue.
-    public func notificationHistory(documentId: String, completion: @escaping ([DocumentNotificationHistory]?, Error?) -> Void) {
+    public func notificationHistory(
+        documentId: String, completion: @escaping ([DocumentNotificationHistory]?, Error?) -> Void
+    ) {
         withCompletion({ try await self.notificationHistory(documentId: documentId) }, completion: completion)
     }
 
@@ -119,9 +129,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<DocumentListItem> {
         let id = try self.accountId(accountId)
         let items = params.toQueryItems()
-        return try await callList("Failed to list documents",
-                                  request: .get("/accounts/\(id)/documents",
-                                                queryItems: items.isEmpty ? nil : items))
+        return try await callList(
+            "Failed to list documents",
+            request: .get(
+                "/accounts/\(id)/documents",
+                queryItems: items.isEmpty ? nil : items))
     }
 
     /// Lists documents in a workspace using the documented document filters.
@@ -134,9 +146,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<DocumentListItem> {
         let id = try self.accountId(accountId)
         let items = params.toQueryItems()
-        return try await callList("Failed to list documents",
-                                  request: .get("/accounts/\(id)/documents",
-                                                queryItems: items.isEmpty ? nil : items))
+        return try await callList(
+            "Failed to list documents",
+            request: .get(
+                "/accounts/\(id)/documents",
+                queryItems: items.isEmpty ? nil : items))
     }
 
     /// Searches documents in a workspace (lightweight).
@@ -180,8 +194,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         perPage: Int,
         accountId: String? = nil
     ) async throws -> PaginatedResult<DocumentListItem> {
-        try await self.search(search: search, status: status, sort: nil,
-                              page: page, perPage: perPage, accountId: accountId)
+        try await self.search(
+            search: search, status: status, sort: nil,
+            page: page, perPage: perPage, accountId: accountId)
     }
 
     /// Mirrors `GET /accounts/{accountId}/documents/search` with sorting and pagination.
@@ -201,9 +216,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         if let status { items.append(.init(name: "status", value: status)) }
         if page > 0 { items.append(.init(name: "page", value: "\(page)")) }
         if perPage > 0 { items.append(.init(name: "per-page", value: "\(perPage)")) }
-        return try await callList("Failed to search documents",
-                                  request: .get("/accounts/\(id)/documents/search",
-                                                queryItems: items.isEmpty ? nil : items))
+        return try await callList(
+            "Failed to search documents",
+            request: .get(
+                "/accounts/\(id)/documents/search",
+                queryItems: items.isEmpty ? nil : items))
     }
 
     /// Fetches full details for a document including assignment and activities.
@@ -274,13 +291,15 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let pollIntervalSeconds = options.pollIntervalSeconds
         let largestSleepSeconds = Double(UInt64.max) / 1_000_000_000
         guard maxWaitSeconds.isFinite,
-              maxWaitSeconds > 0,
-              maxWaitSeconds < largestSleepSeconds else {
+            maxWaitSeconds > 0,
+            maxWaitSeconds < largestSleepSeconds
+        else {
             throw ValidationError("Maximum wait must be a finite positive interval")
         }
         guard pollIntervalSeconds.isFinite,
-              pollIntervalSeconds > 0,
-              pollIntervalSeconds < largestSleepSeconds else {
+            pollIntervalSeconds > 0,
+            pollIntervalSeconds < largestSleepSeconds
+        else {
             throw ValidationError("Poll interval must be a finite positive interval")
         }
         let elapsed: @Sendable () -> TimeInterval
@@ -307,8 +326,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
             case .metadataReady, .pendingSignature, .certificating, .certificated:
                 return doc
             case .failed, .expired, .rejectedBySigner, .rejectedByUser:
-                throw AssinafySDKError("Document reached terminal status \(doc.statusString)",
-                                       context: ["documentId": did, "status": doc.statusString])
+                throw AssinafySDKError(
+                    "Document reached terminal status \(doc.statusString)",
+                    context: ["documentId": did, "status": doc.statusString])
             default:
                 break
             }
@@ -335,8 +355,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         artifact: DocumentArtifactName
     ) async throws -> Data {
         let did = try requireId(documentId, name: "Document ID")
-        return try await callData("Failed to download artifact",
-                                  request: .get("/documents/\(did)/download/\(artifact.pathValue)"))
+        return try await callData(
+            "Failed to download artifact",
+            request: .get("/documents/\(did)/download/\(artifact.pathValue)"))
     }
 
     /// Mirrors the signer-scoped `GET /documents/{documentId}/download/{artifactName}` operation.
@@ -360,8 +381,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     /// - Returns: The raw image data (typically JPEG or PNG).
     public func downloadThumbnail(documentId: String) async throws -> Data {
         let did = try requireId(documentId, name: "Document ID")
-        return try await callData("Failed to download thumbnail",
-                                  request: .get("/documents/\(did)/thumbnail"))
+        return try await callData(
+            "Failed to download thumbnail",
+            request: .get("/documents/\(did)/thumbnail"))
     }
 
     /// Downloads the thumbnail rendered from the certificated document.
@@ -397,8 +419,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     ) async throws -> Data {
         let did = try requireId(documentId, name: "Document ID")
         let pid = try requireId(pageId, name: "Page ID")
-        return try await callData("Failed to download page",
-                                  request: .get("/documents/\(did)/pages/\(pid)/download"))
+        return try await callData(
+            "Failed to download page",
+            request: .get("/documents/\(did)/pages/\(pid)/download"))
     }
 
     /// Downloads a page rendered from the certificated document.
@@ -478,7 +501,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     /// Delivers the result on the main queue.
     @objc(deleteDocumentWithId:unassignedOnly:completion:)
     public func delete(documentId: String, unassignedOnly: Bool, completion: @escaping (Error?) -> Void) {
-        withVoidCompletion({ try await self.delete(documentId: documentId, unassignedOnly: unassignedOnly) }, completion: completion)
+        withVoidCompletion(
+            { try await self.delete(documentId: documentId, unassignedOnly: unassignedOnly) }, completion: completion)
     }
 
     /// Creates a new document from a template with pre-assigned signers.
@@ -520,10 +544,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
             }
         }
         let teamId = try options?.teamId.map { try requireId($0, name: "Team ID") }
-        let body = Body(teamId: teamId, maxTotalCredits: ceiling, signers: signers, name: options?.name,
-                        message: options?.message, expiresAt: options?.expiresAt,
-                        editorFields: options?.editorFields.isEmpty == false ? options?.editorFields : nil,
-                        tags: options?.tags.isEmpty == false ? options?.tags : nil)
+        let body = Body(
+            teamId: teamId, maxTotalCredits: ceiling, signers: signers, name: options?.name,
+            message: options?.message, expiresAt: options?.expiresAt,
+            editorFields: options?.editorFields.isEmpty == false ? options?.editorFields : nil,
+            tags: options?.tags.isEmpty == false ? options?.tags : nil)
         let request = try APIRequest.post(
             "/accounts/\(id)/templates/\(tid)/documents", body: body
         ).withIdempotencyKey(options?.idempotencyKey)
@@ -594,10 +619,10 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         documentId: String
     ) async throws -> SigningProgress {
         let details = try await get(documentId: documentId)
-        let total   = details.assignment?.summary?.signerCount ?? 0
-        let signed  = details.assignment?.summary?.completedCount ?? 0
+        let total = details.assignment?.summary?.signerCount ?? 0
+        let signed = details.assignment?.summary?.completedCount ?? 0
         let pending = total - signed
-        let pct     = total > 0 ? (Double(signed) / Double(total)) * 100.0 : 0
+        let pct = total > 0 ? (Double(signed) / Double(total)) * 100.0 : 0
         return SigningProgress(signed: signed, total: total, pending: pending, percentage: pct)
     }
 
@@ -621,9 +646,10 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     /// has verified their access code.
     public func getPublicInfo(documentId: String) async throws -> PublicDocumentInfo {
         let did = try requireId(documentId, name: "Document ID")
-        return try await call("Failed to fetch public document info",
-                              request: APIRequest.get("/public/documents/\(did)")
-                                  .withoutWorkspaceCredential())
+        return try await call(
+            "Failed to fetch public document info",
+            request: APIRequest.get("/public/documents/\(did)")
+                .withoutWorkspaceCredential())
     }
 
     /// Emails the 6-digit signing token to a signer.
@@ -754,9 +780,10 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         completion: @escaping (DocumentDetails?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.get(documentId: documentId, signerAccessCode: signerAccessCode)
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.get(documentId: documentId, signerAccessCode: signerAccessCode)
+            }, completion: completion)
     }
 
     /// Deletes a document and notifies the **main queue** upon completion.
@@ -795,8 +822,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([DocumentListItem]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.search(search: search, status: status, accountId: accountId) },
-                           completion: completion)
+        withListCompletion(
+            { try await self.search(search: search, status: status, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `upload`; delivers the result on the main queue.
@@ -839,7 +867,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([DocumentListItem]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.search(search: search, status: status, page: page, perPage: perPage, accountId: accountId) }, completion: completion)
+        withListCompletion(
+            {
+                try await self.search(
+                    search: search, status: status, page: page, perPage: perPage, accountId: accountId)
+            }, completion: completion)
     }
 
     /// Searches with sorting and pagination and delivers items on the main queue.
@@ -848,8 +880,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         search: String?, status: String?, sort: String?, page: Int, perPage: Int, accountId: String?,
         completion: @escaping ([DocumentListItem]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.search(search: search, status: status, sort: sort,
-                                                   page: page, perPage: perPage, accountId: accountId) }, completion: completion)
+        withListCompletion(
+            {
+                try await self.search(
+                    search: search, status: status, sort: sort,
+                    page: page, perPage: perPage, accountId: accountId)
+            }, completion: completion)
     }
 
     /// Completion form of `waitUntilReady`; delivers the result on the main queue.
@@ -859,7 +895,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         options: WaitUntilReadyOptions,
         completion: @escaping (DocumentUploadResponse?, Error?) -> Void
     ) {
-        withCompletion({ try await self.waitUntilReady(documentId: documentId, options: options) }, completion: completion)
+        withCompletion(
+            { try await self.waitUntilReady(documentId: documentId, options: options) }, completion: completion)
     }
 
     /// Completion form of `downloadArtifact`; delivers the result on the main queue.
@@ -869,7 +906,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         artifact: DocumentArtifactName,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({ try await self.downloadArtifact(documentId: documentId, artifact: artifact) }, completion: completion)
+        withCompletion(
+            { try await self.downloadArtifact(documentId: documentId, artifact: artifact) }, completion: completion)
     }
 
     /// Downloads a signer-scoped artifact on the main queue.
@@ -880,11 +918,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.downloadArtifact(
-                documentId: documentId, artifact: artifact, signerAccessCode: signerAccessCode
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.downloadArtifact(
+                    documentId: documentId, artifact: artifact, signerAccessCode: signerAccessCode
+                )
+            }, completion: completion)
     }
 
     /// Completion form of `downloadThumbnail`; delivers the result on the main queue.
@@ -902,9 +941,10 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         documentId: String,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.downloadCertificatedThumbnail(documentId: documentId)
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.downloadCertificatedThumbnail(documentId: documentId)
+            }, completion: completion)
     }
 
     /// Downloads a signer-scoped thumbnail on the main queue.
@@ -914,11 +954,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.downloadThumbnail(
-                documentId: documentId, signerAccessCode: signerAccessCode
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.downloadThumbnail(
+                    documentId: documentId, signerAccessCode: signerAccessCode
+                )
+            }, completion: completion)
     }
 
     /// Completion form of `downloadPage`; delivers the result on the main queue.
@@ -938,9 +979,10 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         pageId: String,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.downloadCertificatedPage(documentId: documentId, pageId: pageId)
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.downloadCertificatedPage(documentId: documentId, pageId: pageId)
+            }, completion: completion)
     }
 
     /// Downloads a signer-scoped page on the main queue.
@@ -951,11 +993,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.downloadPage(
-                documentId: documentId, pageId: pageId, signerAccessCode: signerAccessCode
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.downloadPage(
+                    documentId: documentId, pageId: pageId, signerAccessCode: signerAccessCode
+                )
+            }, completion: completion)
     }
 
     /// Completion form of `activities`; delivers the result on the main queue.
@@ -973,7 +1016,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         documentId: String, params: ListParams,
         completion: @escaping ([DocumentActivity]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.activities(documentId: documentId, params: params) }, completion: completion)
+        withListCompletion(
+            { try await self.activities(documentId: documentId, params: params) }, completion: completion)
     }
 
     /// Accepts `page`, `per-page`, and `sort` and delivers activity items on the main queue.
@@ -982,7 +1026,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         documentId: String, query: [String: String],
         completion: @escaping ([DocumentActivity]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.activities(documentId: documentId, params: ListParams(extra: query)) }, completion: completion)
+        withListCompletion(
+            { try await self.activities(documentId: documentId, params: ListParams(extra: query)) },
+            completion: completion)
     }
 
     /// Completion form of `createFromTemplate`; delivers the result on the main queue.
@@ -994,7 +1040,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (DocumentUploadResponse?, Error?) -> Void
     ) {
-        withCompletion({ try await self.createFromTemplate(templateId: templateId, signers: signers, options: options, accountId: accountId) }, completion: completion)
+        withCompletion(
+            {
+                try await self.createFromTemplate(
+                    templateId: templateId, signers: signers, options: options, accountId: accountId)
+            }, completion: completion)
     }
 
     /// Completion form of `estimateCostFromTemplate`; delivers the result on the main queue.
@@ -1005,7 +1055,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (CostEstimate?, Error?) -> Void
     ) {
-        withCompletion({ try await self.estimateCostFromTemplate(templateId: templateId, signers: signers, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.estimateCostFromTemplate(templateId: templateId, signers: signers, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `verify`; delivers the result on the main queue.
@@ -1032,7 +1084,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         documentId: String,
         completion: @escaping (NSNumber?, Error?) -> Void
     ) {
-        withCompletion({ NSNumber(value: try await self.isFullySigned(documentId: documentId)) }, completion: completion)
+        withCompletion(
+            { NSNumber(value: try await self.isFullySigned(documentId: documentId)) }, completion: completion)
     }
 
     /// Completion form of `getSigningProgress`; delivers the result on the main queue.
@@ -1068,7 +1121,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         payload: SendTokenPayload,
         completion: @escaping (SendTokenResponse?, Error?) -> Void
     ) {
-        withCompletion({ try await self.sendPublicSignToken(documentId: documentId, payload: payload) }, completion: completion)
+        withCompletion(
+            { try await self.sendPublicSignToken(documentId: documentId, payload: payload) }, completion: completion)
     }
 
     /// Completion form of `sendPublicSignToken`; delivers the result on the main queue.
@@ -1078,7 +1132,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         email: String,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.sendPublicSignToken(documentId: documentId, email: email) }, completion: completion)
+        withVoidCompletion(
+            { try await self.sendPublicSignToken(documentId: documentId, email: email) }, completion: completion)
     }
 
     /// Completion form of `confirmSignerData`; delivers the result on the main queue.
@@ -1089,7 +1144,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         payload: ConfirmSignerDataPayload,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.confirmSignerData(documentId: documentId, signerAccessCode: signerAccessCode, payload: payload) }, completion: completion)
+        withVoidCompletion(
+            {
+                try await self.confirmSignerData(
+                    documentId: documentId, signerAccessCode: signerAccessCode, payload: payload)
+            }, completion: completion)
     }
 
     /// Completion form of `confirmSignerDataAndReturnSigner`; delivers the result on the main queue.
@@ -1100,7 +1159,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         payload: ConfirmSignerDataPayload,
         completion: @escaping (Signer?, Error?) -> Void
     ) {
-        withCompletion({ try await self.confirmSignerDataAndReturnSigner(documentId: documentId, signerAccessCode: signerAccessCode, payload: payload) }, completion: completion)
+        withCompletion(
+            {
+                try await self.confirmSignerDataAndReturnSigner(
+                    documentId: documentId, signerAccessCode: signerAccessCode, payload: payload)
+            }, completion: completion)
     }
 
     /// Accepts wire query names and delivers list items on the main queue.
@@ -1110,7 +1173,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([DocumentListItem]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.list(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
+        withListCompletion(
+            { try await self.list(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
     }
 
 }

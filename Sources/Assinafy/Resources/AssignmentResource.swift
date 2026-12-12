@@ -17,62 +17,102 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     /// Mirrors `POST /documents/{documentId}/scheduled-sends`. Saves an assignment for 1 hour–90 days ahead.
     /// Expiration must be at least two hours after sendAt. The server checks its clock and permissions.
     /// Nothing is sent or charged until execution; an uncertain creation must not be retried blindly.
-    public func schedule(documentId: String, payload: CreateAssignmentPayload, sendAt: Date) async throws -> ScheduledSend {
+    public func schedule(documentId: String, payload: CreateAssignmentPayload, sendAt: Date) async throws
+        -> ScheduledSend
+    {
         let id = try requireId(documentId, name: "Document ID")
         let body = try ScheduledSendBody(payload: buildAssignmentBody(payload), sendAt: sendAt)
-        return try await call("Failed to schedule assignment", request: .post("/documents/\(id)/scheduled-sends", body: body))
+        return try await call(
+            "Failed to schedule assignment", request: .post("/documents/\(id)/scheduled-sends", body: body))
     }
 
     /// Accepts the assignment JSON payload and delivers the saved schedule on the main queue.
-    public func schedule(documentId: String, payloadJSON: Data, sendAt: Date, completion: @escaping (ScheduledSend?, Error?) -> Void) {
-        withCompletion({ try await self.schedule(documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON), sendAt: sendAt) }, completion: completion)
+    public func schedule(
+        documentId: String, payloadJSON: Data, sendAt: Date, completion: @escaping (ScheduledSend?, Error?) -> Void
+    ) {
+        withCompletion(
+            {
+                try await self.schedule(
+                    documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON), sendAt: sendAt)
+            }, completion: completion)
     }
 
     /// Mirrors `GET /accounts/{accountId}/scheduled-sends`. Includes assignments and envelopes in every status.
     /// OAuth requires documents:write. Filter one document with params.extra["document_id"].
-    public func listScheduledSends(params: ListParams = ListParams(), accountId: String? = nil) async throws -> PaginatedResult<ScheduledSend> {
-        try await callList("Failed to list scheduled sends", request: .get("/accounts/\(self.accountId(accountId))/scheduled-sends", queryItems: params.toQueryItems()))
+    public func listScheduledSends(params: ListParams = ListParams(), accountId: String? = nil) async throws
+        -> PaginatedResult<ScheduledSend>
+    {
+        try await callList(
+            "Failed to list scheduled sends",
+            request: .get("/accounts/\(self.accountId(accountId))/scheduled-sends", queryItems: params.toQueryItems()))
     }
 
     /// Delivers scheduled sends on the main queue; accepts page, per-page and document_id query names.
-    public func listScheduledSends(query: [String: String], accountId: String?, completion: @escaping ([ScheduledSend]?, Error?) -> Void) {
-        withListCompletion({ try await self.listScheduledSends(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
+    public func listScheduledSends(
+        query: [String: String], accountId: String?, completion: @escaping ([ScheduledSend]?, Error?) -> Void
+    ) {
+        withListCompletion(
+            { try await self.listScheduledSends(params: ListParams(extra: query), accountId: accountId) },
+            completion: completion)
     }
 
     /// Mirrors `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/cancel`. Only pending sends can be cancelled.
     public func cancelScheduledSend(scheduledSendId: String, accountId: String? = nil) async throws -> ScheduledSend {
         let id = try requireId(scheduledSendId, name: "Scheduled send ID")
-        return try await call("Failed to cancel scheduled send", request: .put("/accounts/\(self.accountId(accountId))/scheduled-sends/\(id)/cancel"))
+        return try await call(
+            "Failed to cancel scheduled send",
+            request: .put("/accounts/\(self.accountId(accountId))/scheduled-sends/\(id)/cancel"))
     }
 
     /// Delivers the cancelled schedule on the main queue.
-    public func cancelScheduledSend(scheduledSendId: String, accountId: String?, completion: @escaping (ScheduledSend?, Error?) -> Void) {
-        withCompletion({ try await self.cancelScheduledSend(scheduledSendId: scheduledSendId, accountId: accountId) }, completion: completion)
+    public func cancelScheduledSend(
+        scheduledSendId: String, accountId: String?, completion: @escaping (ScheduledSend?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.cancelScheduledSend(scheduledSendId: scheduledSendId, accountId: accountId) },
+            completion: completion)
     }
 
     /// Mirrors `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/send`. Executes a pending send as its author.
     /// Uses current prices and the saved credit ceiling. A refusal leaves the schedule pending.
     public func sendScheduledSend(scheduledSendId: String, accountId: String? = nil) async throws -> ScheduledSend {
         let id = try requireId(scheduledSendId, name: "Scheduled send ID")
-        return try await call("Failed to send scheduled request", request: .put("/accounts/\(self.accountId(accountId))/scheduled-sends/\(id)/send"))
+        return try await call(
+            "Failed to send scheduled request",
+            request: .put("/accounts/\(self.accountId(accountId))/scheduled-sends/\(id)/send"))
     }
 
     /// Delivers the executed schedule on the main queue.
-    public func sendScheduledSend(scheduledSendId: String, accountId: String?, completion: @escaping (ScheduledSend?, Error?) -> Void) {
-        withCompletion({ try await self.sendScheduledSend(scheduledSendId: scheduledSendId, accountId: accountId) }, completion: completion)
+    public func sendScheduledSend(
+        scheduledSendId: String, accountId: String?, completion: @escaping (ScheduledSend?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.sendScheduledSend(scheduledSendId: scheduledSendId, accountId: accountId) },
+            completion: completion)
     }
 
     /// Mirrors `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`. OAuth requires `documents:write`. Open the returned URL once within five minutes.
-    public func createEmbedSession(documentId: String, assignmentId: String, signerId: String) async throws -> EmbedSession {
+    public func createEmbedSession(documentId: String, assignmentId: String, signerId: String) async throws
+        -> EmbedSession
+    {
         let did = try requireId(documentId, name: "Document ID")
         let aid = try requireId(assignmentId, name: "Assignment ID")
         let sid = try requireId(signerId, name: "Signer ID")
-        return try await call("Failed to create embed session", request: .post("/documents/\(did)/assignments/\(aid)/signers/\(sid)/embed-sessions"))
+        return try await call(
+            "Failed to create embed session",
+            request: .post("/documents/\(did)/assignments/\(aid)/signers/\(sid)/embed-sessions"))
     }
 
     /// Delivers the result on the main queue.
-    public func createEmbedSession(documentId: String, assignmentId: String, signerId: String, completion: @escaping (EmbedSession?, Error?) -> Void) {
-        withCompletion({ try await self.createEmbedSession(documentId: documentId, assignmentId: assignmentId, signerId: signerId) }, completion: completion)
+    public func createEmbedSession(
+        documentId: String, assignmentId: String, signerId: String,
+        completion: @escaping (EmbedSession?, Error?) -> Void
+    ) {
+        withCompletion(
+            {
+                try await self.createEmbedSession(
+                    documentId: documentId, assignmentId: assignmentId, signerId: signerId)
+            }, completion: completion)
     }
 
     // MARK: - Swift async API
@@ -114,7 +154,8 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
             throw ValidationError("Identity review note must not exceed 2000 characters")
         }
         let path = try identityReviewPath(documentId: documentId, assignmentId: assignmentId, signerId: signerId)
-        return try await call("Failed to decide signer identity review", request: try .post(path + "/review", body: payload))
+        return try await call(
+            "Failed to decide signer identity review", request: try .post(path + "/review", body: payload))
     }
 
     private func identityReviewPath(documentId: String, assignmentId: String, signerId: String) throws -> String {
@@ -140,10 +181,11 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<Assignment> {
         var items = params.toQueryItems()
         if let accountId = accountId ?? defaultAccountId {
-            items.append(URLQueryItem(
-                name: "accountId",
-                value: try requireId(accountId, name: "Account ID")
-            ))
+            items.append(
+                URLQueryItem(
+                    name: "accountId",
+                    value: try requireId(accountId, name: "Account ID")
+                ))
         }
         return try await callList(
             "Failed to list assignments",
@@ -360,8 +402,9 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         documentId: String, assignmentId: String, signerId: String,
         completion: @escaping (SignerIdentityReview?, Error?) -> Void
     ) {
-        withCompletion({ try await self.identityReview(documentId: documentId, assignmentId: assignmentId, signerId: signerId) },
-                       completion: completion)
+        withCompletion(
+            { try await self.identityReview(documentId: documentId, assignmentId: assignmentId, signerId: signerId) },
+            completion: completion)
     }
 
     /// Downloads evidence bytes and delivers them on the main queue.
@@ -370,8 +413,12 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         documentId: String, assignmentId: String, signerId: String, name: String,
         completion: @escaping (Data?, Error?) -> Void
     ) {
-        withCompletion({ try await self.downloadIdentityReviewImage(documentId: documentId, assignmentId: assignmentId, signerId: signerId, name: name) },
-                       completion: completion)
+        withCompletion(
+            {
+                try await self.downloadIdentityReviewImage(
+                    documentId: documentId, assignmentId: assignmentId, signerId: signerId, name: name)
+            },
+            completion: completion)
     }
 
     /// Decides the review and delivers the updated evidence on the main queue.
@@ -381,8 +428,12 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         payload: ReviewIdentityVerificationPayload,
         completion: @escaping (SignerIdentityReview?, Error?) -> Void
     ) {
-        withCompletion({ try await self.reviewIdentityVerification(documentId: documentId, assignmentId: assignmentId, signerId: signerId, payload: payload) },
-                       completion: completion)
+        withCompletion(
+            {
+                try await self.reviewIdentityVerification(
+                    documentId: documentId, assignmentId: assignmentId, signerId: signerId, payload: payload)
+            },
+            completion: completion)
     }
 
     /// Lists assignments and delivers the result on the **main queue**.
@@ -413,9 +464,11 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         signerId: String,
         completion: @escaping (ResendNotificationResponse?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.resendNotification(documentId: documentId, assignmentId: assignmentId, signerId: signerId)
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.resendNotification(
+                    documentId: documentId, assignmentId: assignmentId, signerId: signerId)
+            }, completion: completion)
     }
 
     /// Completion form of `list`; delivers the result on the main queue.
@@ -445,7 +498,8 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         payload: CreateAssignmentPayload,
         completion: @escaping (CostEstimate?, Error?) -> Void
     ) {
-        withCompletion({ try await self.estimateCost(documentId: documentId, payload: payload) }, completion: completion)
+        withCompletion(
+            { try await self.estimateCost(documentId: documentId, payload: payload) }, completion: completion)
     }
 
     /// Completion form of `resetExpiration`; delivers the result on the main queue.
@@ -456,7 +510,10 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         expiresAt: String?,
         completion: @escaping (Assignment?, Error?) -> Void
     ) {
-        withCompletion({ try await self.resetExpiration(documentId: documentId, assignmentId: assignmentId, expiresAt: expiresAt) }, completion: completion)
+        withCompletion(
+            {
+                try await self.resetExpiration(documentId: documentId, assignmentId: assignmentId, expiresAt: expiresAt)
+            }, completion: completion)
     }
 
     /// Completion form of `resetExpiration`; delivers the result on the main queue.
@@ -467,7 +524,11 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         newExpiresAt: String,
         completion: @escaping (Assignment?, Error?) -> Void
     ) {
-        withCompletion({ try await self.resetExpiration(documentId: documentId, assignmentId: assignmentId, newExpiresAt: newExpiresAt) }, completion: completion)
+        withCompletion(
+            {
+                try await self.resetExpiration(
+                    documentId: documentId, assignmentId: assignmentId, newExpiresAt: newExpiresAt)
+            }, completion: completion)
     }
 
     /// Completion form of `estimateResendCost`; delivers the result on the main queue.
@@ -478,7 +539,11 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         signerId: String,
         completion: @escaping (CostEstimate?, Error?) -> Void
     ) {
-        withCompletion({ try await self.estimateResendCost(documentId: documentId, assignmentId: assignmentId, signerId: signerId) }, completion: completion)
+        withCompletion(
+            {
+                try await self.estimateResendCost(
+                    documentId: documentId, assignmentId: assignmentId, signerId: signerId)
+            }, completion: completion)
     }
 
     /// Completion form of `sign`; delivers the result on the main queue.
@@ -490,7 +555,12 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         fields: [SignAssignmentField],
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.sign(documentId: documentId, assignmentId: assignmentId, signerAccessCode: signerAccessCode, fields: fields) }, completion: completion)
+        withVoidCompletion(
+            {
+                try await self.sign(
+                    documentId: documentId, assignmentId: assignmentId, signerAccessCode: signerAccessCode,
+                    fields: fields)
+            }, completion: completion)
     }
 
     /// Completion form of `decline`; delivers the result on the main queue.
@@ -502,7 +572,12 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         reason: String,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.decline(documentId: documentId, assignmentId: assignmentId, signerAccessCode: signerAccessCode, reason: reason) }, completion: completion)
+        withVoidCompletion(
+            {
+                try await self.decline(
+                    documentId: documentId, assignmentId: assignmentId, signerAccessCode: signerAccessCode,
+                    reason: reason)
+            }, completion: completion)
     }
 
     /// Completion form of `listWhatsappNotifications`; delivers the result on the main queue.
@@ -512,7 +587,9 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         assignmentId: String,
         completion: @escaping ([WhatsappNotification]?, Error?) -> Void
     ) {
-        withCompletion({ try await self.listWhatsappNotifications(documentId: documentId, assignmentId: assignmentId) }, completion: completion)
+        withCompletion(
+            { try await self.listWhatsappNotifications(documentId: documentId, assignmentId: assignmentId) },
+            completion: completion)
     }
 
     /// Accepts the documented JSON assignment payload and delivers the result on the main queue.
@@ -522,9 +599,10 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         payloadJSON: Data,
         completion: @escaping (Assignment?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.create(documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON))
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.create(documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON))
+            }, completion: completion)
     }
 
     /// Accepts the documented JSON assignment payload and delivers the result on the main queue.
@@ -534,9 +612,11 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         payloadJSON: Data,
         completion: @escaping (CostEstimate?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.estimateCost(documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON))
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.estimateCost(
+                    documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON))
+            }, completion: completion)
     }
 
     /// Accepts wire query names and delivers list items on the main queue.
@@ -546,7 +626,8 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([Assignment]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.list(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
+        withListCompletion(
+            { try await self.list(params: ListParams(extra: query), accountId: accountId) }, completion: completion)
     }
 
 }

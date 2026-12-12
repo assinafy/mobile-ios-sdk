@@ -73,12 +73,14 @@ public final class CostEstimate: NSObject, Decodable {
     /// surfaced as typed properties.
     public let raw: [String: Any]
 
-    init(creditBalance: Double, documentBalance: Double, estimatedCost: Double,
-         hasSufficientBalance: Bool, documents: Double, credits: Double,
-         needsExtraDocument: Bool, extraDocumentCost: Double, totalCredits: Double,
-         breakdown: [CostEstimateBreakdownItem], hasSufficientResources: Bool,
-         blockingReason: String?, message: String?,
-         raw: [String: Any]) {
+    init(
+        creditBalance: Double, documentBalance: Double, estimatedCost: Double,
+        hasSufficientBalance: Bool, documents: Double, credits: Double,
+        needsExtraDocument: Bool, extraDocumentCost: Double, totalCredits: Double,
+        breakdown: [CostEstimateBreakdownItem], hasSufficientResources: Bool,
+        blockingReason: String?, message: String?,
+        raw: [String: Any]
+    ) {
         self.creditBalance = creditBalance
         self.documentBalance = documentBalance
         self.estimatedCost = estimatedCost
@@ -100,7 +102,8 @@ public final class CostEstimate: NSObject, Decodable {
         let credits = try Self.double(raw, "credits")
         let estimated = try Self.double(raw, "estimated_cost")
         let legacyTotal = try Self.double(raw, "total")
-        let hasResources = try Self.bool(raw, "has_sufficient_resources")
+        let hasResources =
+            try Self.bool(raw, "has_sufficient_resources")
             ?? Self.bool(raw, "has_sufficient_credits")
             ?? Self.bool(raw, "has_sufficient_balance")
             ?? false
@@ -129,19 +132,19 @@ public final class CostEstimate: NSObject, Decodable {
             resolvedEstimate = credits
         }
         self.init(
-            creditBalance:        try Self.double(raw, "credit_balance"),
-            documentBalance:      try Self.double(raw, "document_balance"),
-            estimatedCost:        resolvedEstimate,
+            creditBalance: try Self.double(raw, "credit_balance"),
+            documentBalance: try Self.double(raw, "document_balance"),
+            estimatedCost: resolvedEstimate,
             hasSufficientBalance: hasResources,
-            documents:            Double(try Self.integer(raw, "documents")),
-            credits:              credits,
-            needsExtraDocument:   try Self.bool(raw, "needs_extra_document") ?? false,
-            extraDocumentCost:    try Self.double(raw, "extra_document_cost"),
-            totalCredits:         totalCredits,
-            breakdown:            breakdown,
+            documents: Double(try Self.integer(raw, "documents")),
+            credits: credits,
+            needsExtraDocument: try Self.bool(raw, "needs_extra_document") ?? false,
+            extraDocumentCost: try Self.double(raw, "extra_document_cost"),
+            totalCredits: totalCredits,
+            breakdown: breakdown,
             hasSufficientResources: hasResources,
-            blockingReason:       try Self.string(raw, "blocking_reason"),
-            message:              try Self.string(raw, "message"),
+            blockingReason: try Self.string(raw, "blocking_reason"),
+            message: try Self.string(raw, "message"),
             raw: raw
         )
     }
@@ -156,8 +159,9 @@ public final class CostEstimate: NSObject, Decodable {
         }
         guard values["status"] == nil, values["data"] == nil else {
             throw DecodingError.dataCorrupted(
-                .init(codingPath: decoder.codingPath,
-                      debugDescription: "Expected estimate data, not a response envelope")
+                .init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Expected estimate data, not a response envelope")
             )
         }
         let knownKeys: Set<String> = [
@@ -169,8 +173,9 @@ public final class CostEstimate: NSObject, Decodable {
         ]
         guard values.keys.contains(where: knownKeys.contains) else {
             throw DecodingError.dataCorrupted(
-                .init(codingPath: decoder.codingPath,
-                      debugDescription: "Cost estimate contains no recognized fields")
+                .init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Cost estimate contains no recognized fields")
             )
         }
         try self.init(raw: values.mapValues(\.foundationValue))
@@ -229,9 +234,10 @@ public final class CostEstimate: NSObject, Decodable {
 
     fileprivate static func safeInteger(_ value: Double) -> Int? {
         guard value.isFinite,
-              value.rounded(.towardZero) == value,
-              value >= Double(Int.min),
-              value < Double(Int.max) else { return nil }
+            value.rounded(.towardZero) == value,
+            value >= Double(Int.min),
+            value < Double(Int.max)
+        else { return nil }
         return Int(value)
     }
 

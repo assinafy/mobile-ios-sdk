@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class BaseResourceTests: XCTestCase {

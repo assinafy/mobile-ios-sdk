@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class WebhookResourceTests: XCTestCase {
@@ -43,7 +44,8 @@ final class WebhookResourceTests: XCTestCase {
 
     func testRegisterUsesCorrectEndpoint() async throws {
         mock.stubEnvelope(subscriptionDict())
-        _ = try await resource.register(WebhookRegisterPayload(url: "https://example.invalid/hook", email: "test@example.invalid"))
+        _ = try await resource.register(
+            WebhookRegisterPayload(url: "https://example.invalid/hook", email: "test@example.invalid"))
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/test-account/webhooks/subscriptions")
         XCTAssertEqual(mock.lastRequest?.method, .put)
     }
@@ -130,16 +132,18 @@ final class WebhookResourceTests: XCTestCase {
     }
 
     func testContractWebhookEventNames() {
-        XCTAssertEqual([
-            WebhookEventType.documentContractUpdated, WebhookEventType.documentContractRenewalNotice,
-            WebhookEventType.documentContractExpiring, WebhookEventType.documentContractExpired,
-            WebhookEventType.documentContractRenewed, WebhookEventType.documentContractTerminated,
-            WebhookEventType.documentContractAmended, WebhookEventType.documentContractAmendmentUpdated,
-        ], [
-            "document_contract_updated", "document_contract_renewal_notice", "document_contract_expiring",
-            "document_contract_expired", "document_contract_renewed", "document_contract_terminated",
-            "document_contract_amended", "document_contract_amendment_updated",
-        ])
+        XCTAssertEqual(
+            [
+                WebhookEventType.documentContractUpdated, WebhookEventType.documentContractRenewalNotice,
+                WebhookEventType.documentContractExpiring, WebhookEventType.documentContractExpired,
+                WebhookEventType.documentContractRenewed, WebhookEventType.documentContractTerminated,
+                WebhookEventType.documentContractAmended, WebhookEventType.documentContractAmendmentUpdated,
+            ],
+            [
+                "document_contract_updated", "document_contract_renewal_notice", "document_contract_expiring",
+                "document_contract_expired", "document_contract_renewed", "document_contract_terminated",
+                "document_contract_amended", "document_contract_amendment_updated",
+            ])
     }
 
     func testListEventTypesCallsGlobalEndpoint() async throws {
@@ -150,7 +154,8 @@ final class WebhookResourceTests: XCTestCase {
 
     func testListDispatchesSendsQueryFilters() async throws {
         mock.stubEnvelopeList([])
-        let params = WebhookDispatchListParams(page: 2, perPage: 20, event: "document_signed", delivered: false, hasDeliveredFilter: true)
+        let params = WebhookDispatchListParams(
+            page: 2, perPage: 20, event: "document_signed", delivered: false, hasDeliveredFilter: true)
         _ = try await resource.listDispatches(params: params)
         let queryItems = mock.lastRequest?.queryItems ?? []
         XCTAssertTrue(queryItems.contains(URLQueryItem(name: "page", value: "2")))
@@ -175,7 +180,8 @@ final class WebhookResourceTests: XCTestCase {
     func testRequiresAccountID() async {
         let noAccount = WebhookResource(http: mock, defaultAccountId: nil)
         await assertThrowsValidationError {
-            _ = try await noAccount.register(WebhookRegisterPayload(url: "https://example.invalid/hook", email: "test@example.invalid"))
+            _ = try await noAccount.register(
+                WebhookRegisterPayload(url: "https://example.invalid/hook", email: "test@example.invalid"))
         }
     }
 

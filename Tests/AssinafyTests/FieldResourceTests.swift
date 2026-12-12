@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class FieldResourceTests: XCTestCase {
@@ -36,15 +37,17 @@ final class FieldResourceTests: XCTestCase {
 
     func testCreateEncodesOnlyDocumentedFields() async throws {
         mock.stubEnvelope(fieldDict())
-        _ = try await resource.create(CreateFieldPayload(
-            type: "text",
-            name: "Custom",
-            regex: "/[0-9]{5}/",
-            isRequired: false,
-            isActive: true
-        ))
+        _ = try await resource.create(
+            CreateFieldPayload(
+                type: "text",
+                name: "Custom",
+                regex: "/[0-9]{5}/",
+                isRequired: false,
+                isActive: true
+            ))
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -100,7 +103,8 @@ final class FieldResourceTests: XCTestCase {
         )
         XCTAssertEqual(mock.lastRequest?.method, .put)
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -188,7 +192,8 @@ final class FieldResourceTests: XCTestCase {
         XCTAssertTrue(results[1].success)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/fields/validate-multiple")
         guard let body = mock.lastRequest?.body,
-              let arr = try? JSONSerialization.jsonObject(with: body) as? [[String: Any]] else {
+            let arr = try? JSONSerialization.jsonObject(with: body) as? [[String: Any]]
+        else {
             XCTFail("No array body")
             return
         }
@@ -215,13 +220,13 @@ final class FieldResourceTests: XCTestCase {
 
     func testValidateMultiplePreservesNestedJSONValues() async throws {
         mock.stubEnvelopeList([
-            ["field_id": "f1", "type": "object", "success": true, "error_message": ""],
+            ["field_id": "f1", "type": "object", "success": true, "error_message": ""]
         ])
         _ = try await resource.validateMultiple(items: [
             FieldJSONValidationItem(
                 fieldId: "f1",
                 value: JSONValue(.object(["approved": JSONValue(.bool(true))]))
-            ),
+            )
         ])
         let body = try XCTUnwrap(mock.lastRequest?.body)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [[String: Any]])

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class AssignmentPayloadTests: XCTestCase {
@@ -28,7 +29,7 @@ final class AssignmentPayloadTests: XCTestCase {
             [.descriptor(id: "a", step: 1), .id("b")],
             [.descriptor(id: "a", step: 1), .descriptor(id: "b", step: 3)],
             [.signer(id: "a", verification: .digitalCertificate), .id("b")],
-            [.signer(id: "a", verification: .digitalCertificate, step: 1), .descriptor(id: "b", step: 1)]
+            [.signer(id: "a", verification: .digitalCertificate, step: 1), .descriptor(id: "b", step: 1)],
         ] {
             XCTAssertThrowsError(try buildAssignmentBody(CreateAssignmentPayload(signers: signers)))
         }
@@ -44,7 +45,8 @@ final class AssignmentPayloadTests: XCTestCase {
         XCTAssertEqual(body["copy_receiver_ids"] as? [String], ["c"])
         XCTAssertNil(body["copy_receivers"])
         XCTAssertEqual(body["reminder"] as? String, "daily")
-        XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: Data(json.replacingOccurrences(of: "daily", with: "monthly").utf8)))
+        XCTAssertThrowsError(
+            try CreateAssignmentPayload(jsonData: Data(json.replacingOccurrences(of: "daily", with: "monthly").utf8)))
         XCTAssertThrowsError(try buildAssignmentBody(.withSignerIds(["s"], copyReceivers: [" "])))
         let conflict = #"{"method":"virtual","signers":[{"id":"s"}],"copy_receivers":["c"],"copy_receiver_ids":["d"]}"#
         XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: Data(conflict.utf8)))
@@ -91,7 +93,8 @@ final class AssignmentPayloadTests: XCTestCase {
 
     func testCollectCanInferSignersFromFields() throws {
         let field = AssignmentField(signerId: "s1", fieldId: "f1", displaySettings: settings)
-        var payload = CreateAssignmentPayload(method: .collect, signers: [], entries: [.init(pageId: "p1", fields: [field])])
+        var payload = CreateAssignmentPayload(
+            method: .collect, signers: [], entries: [.init(pageId: "p1", fields: [field])])
         let data = try JSONEncoder.assinafy.encode(buildAssignmentBody(payload))
         XCTAssertNil(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])["signers"])
         XCTAssertTrue(try CreateAssignmentPayload(jsonData: data).signers.isEmpty)
@@ -217,9 +220,10 @@ final class AssignmentPayloadTests: XCTestCase {
     func testEveryEstimateRequiresAtLeastOneSigner() {
         let field = AssignmentField(signerId: "s1", fieldId: "f1", displaySettings: settings)
         for payload in [
-            CreateAssignmentPayload(method: .collect, signers: [],
-                                    entries: [AssignmentEntry(pageId: "p1", fields: [field])]),
-            CreateAssignmentPayload(method: .virtual, signers: [])
+            CreateAssignmentPayload(
+                method: .collect, signers: [],
+                entries: [AssignmentEntry(pageId: "p1", fields: [field])]),
+            CreateAssignmentPayload(method: .virtual, signers: []),
         ] {
             XCTAssertThrowsError(try buildAssignmentEstimateBody(payload)) { error in
                 XCTAssertTrue(error is ValidationError)
@@ -244,18 +248,26 @@ final class AssignmentPayloadTests: XCTestCase {
         let blankPage = CreateAssignmentPayload(
             method: .collect,
             signers: [.id("s1")],
-            entries: [AssignmentEntry(pageId: "  ", fields: [
-                AssignmentField(signerId: "s1", fieldId: "f1")
-            ])]
+            entries: [
+                AssignmentEntry(
+                    pageId: "  ",
+                    fields: [
+                        AssignmentField(signerId: "s1", fieldId: "f1")
+                    ])
+            ]
         )
         XCTAssertThrowsError(try buildAssignmentBody(blankPage))
 
         let blankSigner = CreateAssignmentPayload(
             method: .collect,
             signers: [.id("s1")],
-            entries: [AssignmentEntry(pageId: "p1", fields: [
-                AssignmentField(signerId: "\n", fieldId: "f1")
-            ])]
+            entries: [
+                AssignmentEntry(
+                    pageId: "p1",
+                    fields: [
+                        AssignmentField(signerId: "\n", fieldId: "f1")
+                    ])
+            ]
         )
         XCTAssertThrowsError(try buildAssignmentBody(blankSigner))
     }
@@ -312,8 +324,9 @@ final class AssignmentResourceTests: XCTestCase {
         mock.stubEnvelope(assignmentDict())
         _ = try await resource.create(documentId: "doc1", payload: .withSignerIds(["s1", "s2"]))
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-              let signers = json["signers"] as? [[String: Any]] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let signers = json["signers"] as? [[String: Any]]
+        else {
             XCTFail("No request body")
             return
         }
@@ -337,9 +350,13 @@ final class AssignmentResourceTests: XCTestCase {
         let payload = CreateAssignmentPayload(
             method: .collect,
             signers: [.descriptor(id: "s1", verificationMethod: "DigitalCertificate")],
-            entries: [AssignmentEntry(pageId: "p1", fields: [
-                AssignmentField(signerId: "s1", fieldId: "f1")
-            ])]
+            entries: [
+                AssignmentEntry(
+                    pageId: "p1",
+                    fields: [
+                        AssignmentField(signerId: "s1", fieldId: "f1")
+                    ])
+            ]
         )
         let operations: [() async throws -> Void] = [
             { _ = try await self.resource.create(documentId: "doc1", payload: payload) },
@@ -508,7 +525,8 @@ final class AssignmentResourceTests: XCTestCase {
         let assignment = try await resource.list().data.first
         XCTAssertEqual(assignment?.documentId, "doc1")
         XCTAssertEqual(assignment?.createdAt, "2026-10-28T12:00:00Z")
-        let deleted = try JSONDecoder.assinafy.decode(Assignment.self, from: Data(#"{"id":"a1","document_id":null}"#.utf8))
+        let deleted = try JSONDecoder.assinafy.decode(
+            Assignment.self, from: Data(#"{"id":"a1","document_id":null}"#.utf8))
         XCTAssertNil(deleted.documentId)
         XCTAssertNil(deleted.createdAt)
     }
@@ -519,7 +537,7 @@ final class AssignmentResourceTests: XCTestCase {
             "method": "virtual",
             "signers": [],
             "copy_receivers": [
-                ["id": "s2", "full_name": "Eric Flores", "email": "eric@example.invalid"],
+                ["id": "s2", "full_name": "Eric Flores", "email": "eric@example.invalid"]
             ],
         ])
         let assignment = try await resource.create(
@@ -595,7 +613,8 @@ final class AssignmentResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.queryItems?.first?.name, "signer-access-code")
         XCTAssertEqual(mock.lastRequest?.queryItems?.first?.value, "code-123")
         guard let body = mock.lastRequest?.body,
-              let arr = try? JSONSerialization.jsonObject(with: body) as? [[String: Any]] else {
+            let arr = try? JSONSerialization.jsonObject(with: body) as? [[String: Any]]
+        else {
             XCTFail("Expected array body")
             return
         }
@@ -660,7 +679,8 @@ final class AssignmentResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1/assignments/a1/reject")
         XCTAssertEqual(mock.lastRequest?.queryItems?.first?.value, "code")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -682,7 +702,7 @@ final class AssignmentResourceTests: XCTestCase {
     func testListWhatsappNotificationsDecodesButtons() async throws {
         mock.stubEnvelopeList([
             [
-                "sent_at": 1710000000,
+                "sent_at": 1_710_000_000,
                 "header": "Documento para assinatura",
                 "body": "Texto",
                 "buttons": [["text": "Abrir documento"]],
@@ -692,22 +712,24 @@ final class AssignmentResourceTests: XCTestCase {
         ])
         let result = try await resource.listWhatsappNotifications(documentId: "doc1", assignmentId: "a1")
         XCTAssertEqual(result.count, 1)
-        XCTAssertEqual(result.first?.sentAt, 1710000000)
+        XCTAssertEqual(result.first?.sentAt, 1_710_000_000)
         XCTAssertEqual(result.first?.buttonTexts, ["Abrir documento"])
-        XCTAssertEqual(mock.lastRequest?.path,
-                       "/documents/doc1/assignments/a1/whatsapp-notifications")
+        XCTAssertEqual(
+            mock.lastRequest?.path,
+            "/documents/doc1/assignments/a1/whatsapp-notifications")
     }
 
     func testWhatsappNotificationsDecodeISO8601AndLegacyTimestamps() async throws {
         mock.stubEnvelopeList([
             ["sent_at": "2024-03-09T16:00:00Z"],
             ["sent_at": "2024-03-09T16:00:00.500Z"],
-            ["sent_at": 1710000000],
+            ["sent_at": 1_710_000_000],
             ["sent_at": NSNull()],
         ])
         let messages = try await resource.listWhatsappNotifications(documentId: "doc1", assignmentId: "a1")
-        XCTAssertEqual(messages.map(\.sentAt), [1710000000, 1710000000, 1710000000, 0])
-        XCTAssertEqual(messages.map(\.sentAtString), ["2024-03-09T16:00:00Z", "2024-03-09T16:00:00.500Z", "1710000000", nil])
+        XCTAssertEqual(messages.map(\.sentAt), [1_710_000_000, 1_710_000_000, 1_710_000_000, 0])
+        XCTAssertEqual(
+            messages.map(\.sentAtString), ["2024-03-09T16:00:00Z", "2024-03-09T16:00:00.500Z", "1710000000", nil])
     }
 
     func testCreateAssignmentSendsCopyReceiverIDsAsStrings() async throws {
@@ -718,7 +740,8 @@ final class AssignmentResourceTests: XCTestCase {
         )
         _ = try await resource.create(documentId: "doc1", payload: payload)
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No request body")
             return
         }

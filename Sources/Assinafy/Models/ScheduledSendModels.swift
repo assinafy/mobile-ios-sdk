@@ -28,9 +28,14 @@ public final class ScheduledSend: NSObject, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, type, status
-        case documentIds = "document_ids", sendAt = "send_at", nextAttemptAt = "next_attempt_at"
-        case assignmentId = "assignment_id", envelopeId = "envelope_id"
-        case failureReason = "failure_reason", createdAt = "created_at", processedAt = "processed_at"
+        case documentIds = "document_ids"
+        case sendAt = "send_at"
+        case nextAttemptAt = "next_attempt_at"
+        case assignmentId = "assignment_id"
+        case envelopeId = "envelope_id"
+        case failureReason = "failure_reason"
+        case createdAt = "created_at"
+        case processedAt = "processed_at"
     }
 }
 

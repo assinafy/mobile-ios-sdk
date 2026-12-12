@@ -212,16 +212,19 @@ public struct EnvelopeDocumentPayload: Sendable, Encodable {
             throw ValidationError("Each envelope document needs distinct signer IDs")
         }
         try validateCreditCeiling(maxTotalCredits)
-        let body = try buildAssignmentBody(CreateAssignmentPayload(
-            method: method, signers: signerIds.map { .id($0) }, entries: entries, copyReceivers: copyReceiverIds
-        ))
+        let body = try buildAssignmentBody(
+            CreateAssignmentPayload(
+                method: method, signers: signerIds.map { .id($0) }, entries: entries, copyReceivers: copyReceiverIds
+            ))
         if method == .collect, let entries = body.entries,
-           Set(entries.flatMap { $0.fields.map(\.signerId) }) != Set(signerIds) {
+            Set(entries.flatMap { $0.fields.map(\.signerId) }) != Set(signerIds)
+        {
             throw ValidationError("Envelope fields must match the document's signer IDs")
         }
-        return EnvelopeDocumentBody(id: id, signerIds: signerIds, method: method.stringValue,
-                                 entries: body.entries, expiresAt: expiresAt,
-                                 copyReceiverIds: copyReceiverIds, maxTotalCredits: maxTotalCredits)
+        return EnvelopeDocumentBody(
+            id: id, signerIds: signerIds, method: method.stringValue,
+            entries: body.entries, expiresAt: expiresAt,
+            copyReceiverIds: copyReceiverIds, maxTotalCredits: maxTotalCredits)
     }
 }
 
@@ -235,8 +238,10 @@ struct EnvelopeDocumentBody: Codable {
     let maxTotalCredits: Decimal?
     enum CodingKeys: String, CodingKey {
         case id, method, entries
-        case signerIds = "signer_ids", expiresAt = "expires_at"
-        case copyReceiverIds = "copy_receiver_ids", maxTotalCredits = "max_total_credits"
+        case signerIds = "signer_ids"
+        case expiresAt = "expires_at"
+        case copyReceiverIds = "copy_receiver_ids"
+        case maxTotalCredits = "max_total_credits"
     }
 }
 
@@ -274,8 +279,9 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
 
     public init(jsonData: Data) throws {
         let body = try JSONDecoder.assinafy.decode(Body.self, from: jsonData)
-        self.init(name: body.name, signers: body.signers.map(\.reference),
-                  documents: try body.documents.map { try EnvelopeDocumentPayload(body: $0) })
+        self.init(
+            name: body.name, signers: body.signers.map(\.reference),
+            documents: try body.documents.map { try EnvelopeDocumentPayload(body: $0) })
         message = body.message
         reminder = body.reminder
         embeddedSignerIds = body.signers.filter { $0.embedded == true }.compactMap(\.id)
@@ -284,24 +290,31 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
 
     public func encode(to encoder: Encoder) throws {
         guard !name.isBlank, name.unicodeScalars.count <= 255, !name.contains("<"),
-              (1...20).contains(signers.count), (1...20).contains(documents.count) else {
+            (1...20).contains(signers.count), (1...20).contains(documents.count)
+        else {
             throw ValidationError("Envelope needs a name of 1–255 characters without <, and 1–20 signers and documents")
         }
         try validateCreditCeiling(maxTotalCredits)
         let signerBodies = try buildSignerBodies(signers, embeddedSignerIds: embeddedSignerIds)
         let ids = signerBodies.compactMap(\.id)
         guard Set(ids).count == ids.count, signerBodies.allSatisfy({ $0.step == nil }),
-              Set(documents.map(\.id)).count == documents.count,
-              Set(documents.flatMap(\.signerIds)) == Set(ids) else {
-            throw ValidationError("Envelope signers and documents must be distinct, without steps; every signer must be used")
+            Set(documents.map(\.id)).count == documents.count,
+            Set(documents.flatMap(\.signerIds)) == Set(ids)
+        else {
+            throw ValidationError(
+                "Envelope signers and documents must be distinct, without steps; every signer must be used")
         }
         for signer in signerBodies where signer.verificationMethod == "DigitalCertificate" {
-            guard documents.filter({ $0.signerIds.contains(signer.id ?? "") }).allSatisfy({
-                $0.method == .virtual && $0.signerIds.count == 1
-            }) else { throw ValidationError("Certificate signers need virtual documents with no other signer") }
+            guard
+                documents.filter({ $0.signerIds.contains(signer.id ?? "") }).allSatisfy({
+                    $0.method == .virtual && $0.signerIds.count == 1
+                })
+            else { throw ValidationError("Certificate signers need virtual documents with no other signer") }
         }
-        try Body(name: name, message: message, reminder: reminder, signers: signerBodies,
-                 documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits).encode(to: encoder)
+        try Body(
+            name: name, message: message, reminder: reminder, signers: signerBodies,
+            documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits
+        ).encode(to: encoder)
     }
 }
 
@@ -315,7 +328,10 @@ public final class UpdateEnvelopePayload: NSObject, Encodable {
 
     public override init() { super.init() }
 
-    enum CodingKeys: String, CodingKey { case name, message, documentIds = "document_ids" }
+    enum CodingKeys: String, CodingKey {
+        case name, message
+        case documentIds = "document_ids"
+    }
 
     public func encode(to encoder: Encoder) throws {
         guard !clearMessage || message == nil else { throw ValidationError("Cannot set and clear message together") }
@@ -327,8 +343,7 @@ public final class UpdateEnvelopePayload: NSObject, Encodable {
         }
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(name, forKey: .name)
-        if clearMessage { try c.encodeNil(forKey: .message) }
-        else { try c.encodeIfPresent(message, forKey: .message) }
+        if clearMessage { try c.encodeNil(forKey: .message) } else { try c.encodeIfPresent(message, forKey: .message) }
         try c.encodeIfPresent(documentIds, forKey: .documentIds)
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 /// Pins which routes may carry the workspace credential.
@@ -253,15 +254,21 @@ final class CredentialScopeTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.queryItems, expected)
 
         for operation in [
-            { try await documents.downloadArtifact(
-                documentId: "doc1", artifact: .original, signerAccessCode: "code"
-            ) },
-            { try await documents.downloadThumbnail(
-                documentId: "doc1", signerAccessCode: "code"
-            ) },
-            { try await documents.downloadPage(
-                documentId: "doc1", pageId: "page1", signerAccessCode: "code"
-            ) },
+            {
+                try await documents.downloadArtifact(
+                    documentId: "doc1", artifact: .original, signerAccessCode: "code"
+                )
+            },
+            {
+                try await documents.downloadThumbnail(
+                    documentId: "doc1", signerAccessCode: "code"
+                )
+            },
+            {
+                try await documents.downloadPage(
+                    documentId: "doc1", pageId: "page1", signerAccessCode: "code"
+                )
+            },
         ] {
             mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 200))
             _ = try await operation()
@@ -307,12 +314,15 @@ final class CredentialScopeTests: XCTestCase {
         // Signer documents accept either credential; the workspace form is explicit.
         let signers = SignerResource(http: mock, defaultAccountId: "acc")
         mock.stubEnvelopeList([])
-        _ = try await signers.listDocumentsAsWorkspace(signerId: "s1", params: SignerDocumentListParams(page: 2, perPage: 10))
+        _ = try await signers.listDocumentsAsWorkspace(
+            signerId: "s1", params: SignerDocumentListParams(page: 2, perPage: 10))
         XCTAssertEqual(mock.lastRequest?.path, "/signers/s1/documents")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "page", value: "2"), URLQueryItem(name: "per-page", value: "10"),
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "page", value: "2"), URLQueryItem(name: "per-page", value: "10"),
+            ])
         mock.stubEnvelopeList([])
         _ = try await signers.searchDocumentsAsWorkspace(signerId: "s1", search: "contract")
         XCTAssertEqual(mock.lastRequest?.path, "/signers/s1/documents/search")
@@ -524,7 +534,9 @@ extension CredentialScopeTests {
         _ = try await signers.theme(signerAccessCode: "code")
         assertNoCredential("/sign/theme")
         XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "signer-access-code", value: "code")])
-        let summary: [String: Any] = ["id": "d", "name": "Document", "status": "certificated", "is_signer_access_closed": true]
+        let summary: [String: Any] = [
+            "id": "d", "name": "Document", "status": "certificated", "is_signer_access_closed": true,
+        ]
         mock.stubEnvelope(summary)
         _ = try await signers.getCurrentDocument(signerId: "s", signerAccessCode: "code", expand: ["envelope"])
         assertNoCredential("/signers/s/document")
@@ -534,7 +546,10 @@ extension CredentialScopeTests {
         mock.stub(response: APIResponse(data: Data("image".utf8), statusCode: 200))
         _ = try await signers.downloadLogo(signerAccessCode: "code")
         assertNoCredential("/sign/logo")
-        mock.stubEnvelope(["available": true, "notification_method": "Email", "resends_left": NSNull(), "sent_to": "s***@example.invalid"])
+        mock.stubEnvelope([
+            "available": true, "notification_method": "Email", "resends_left": NSNull(),
+            "sent_to": "s***@example.invalid",
+        ])
         let copy = try await signers.resendCertifiedCopy(signerAccessCode: "code", documentId: "d")
         assertNoCredential("/sign/certified-copy")
         XCTAssertEqual(mock.lastRequest?.method, .post)
@@ -550,20 +565,42 @@ extension CredentialScopeTests {
         assertNoCredential("/signers/downloads/token/pades")
         XCTAssertEqual(mock.lastRequest?.followsRedirects, false)
         mock.stub(response: APIResponse(data: Data("%PDF".utf8), statusCode: 200))
-        _ = try await signers.downloadSignerDocumentArtifact(signerId: "s", documentId: "d", artifact: .original, signerAccessCode: "code")
+        _ = try await signers.downloadSignerDocumentArtifact(
+            signerId: "s", documentId: "d", artifact: .original, signerAccessCode: "code")
         assertNoCredential("/signers/s/documents/d/download/original")
         XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "signer-access-code", value: "code")])
     }
 
     func testNewSignerRoutesRejectBlankCredentialsBeforeIO() async {
         let signers = SignerResource(http: mock)
-        do { _ = try await signers.theme(signerAccessCode: " "); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
-        do { _ = try await signers.downloadLogo(signerAccessCode: " "); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
-        do { _ = try await signers.resendCertifiedCopy(signerAccessCode: " "); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
-        do { _ = try await signers.resendCertifiedCopy(downloadToken: " "); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
-        do { _ = try await signers.downloadCertifiedCopy(downloadToken: " "); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
-        do { _ = try await signers.getCurrentDocument(signerId: "s", signerAccessCode: " ", expand: []); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
-        do { _ = try await signers.getSigningDocument(signerAccessCode: " ", expand: []); XCTFail() } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.theme(signerAccessCode: " ")
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.downloadLogo(signerAccessCode: " ")
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.resendCertifiedCopy(signerAccessCode: " ")
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.resendCertifiedCopy(downloadToken: " ")
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.downloadCertifiedCopy(downloadToken: " ")
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.getCurrentDocument(signerId: "s", signerAccessCode: " ", expand: [])
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await signers.getSigningDocument(signerAccessCode: " ", expand: [])
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
 }

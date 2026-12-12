@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class AuthResourceTests: XCTestCase {
@@ -29,7 +30,7 @@ final class AuthResourceTests: XCTestCase {
                     "roles": ["owner"],
                     "is_delete_allowed": true,
                     "created_at": "2024-01-01T00:00:00Z",
-                ],
+                ]
             ],
         ]
     }
@@ -96,11 +97,13 @@ final class AuthResourceTests: XCTestCase {
                 "email": "test@example.invalid",
                 "created_at": "2026-01-01T00:00:00Z",
             ],
-            "accounts": [[
-                "id": "account-1",
-                "name": "Test Account",
-                "created_at": "2026-01-01T00:00:00Z",
-            ]],
+            "accounts": [
+                [
+                    "id": "account-1",
+                    "name": "Test Account",
+                    "created_at": "2026-01-01T00:00:00Z",
+                ]
+            ],
         ])
 
         let result = try await resource.currentUser()
@@ -177,15 +180,18 @@ final class AuthResourceTests: XCTestCase {
 
     func testContractNotificationPreferencesSendBooleansAndOmitUnchangedKeys() async throws {
         mock.stubEnvelope(notificationPreferencesDict())
-        _ = try await resource.updateNotificationPreferences(UpdateNotificationPreferencesPayload(
-            contractRenewalNotice: false, contractExpiring: true, contractExpired: false, contractRenewed: true
-        ))
+        _ = try await resource.updateNotificationPreferences(
+            UpdateNotificationPreferencesPayload(
+                contractRenewalNotice: false, contractExpiring: true, contractExpired: false, contractRenewed: true
+            ))
         let data = try XCTUnwrap(mock.lastRequest?.body)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Bool])
-        XCTAssertEqual(body, [
-            "ContractRenewalNotice": false, "ContractExpiring": true,
-            "ContractExpired": false, "ContractRenewed": true,
-        ])
+        XCTAssertEqual(
+            body,
+            [
+                "ContractRenewalNotice": false, "ContractExpiring": true,
+                "ContractExpired": false, "ContractRenewed": true,
+            ])
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
     }
 
@@ -205,8 +211,9 @@ final class AuthResourceTests: XCTestCase {
 
         var malformed = notificationPreferencesDict()
         malformed["ContractRenewed"] = "false"
-        XCTAssertThrowsError(try JSONDecoder.assinafy.decode(
-            NotificationPreferences.self, from: JSONSerialization.data(withJSONObject: malformed)))
+        XCTAssertThrowsError(
+            try JSONDecoder.assinafy.decode(
+                NotificationPreferences.self, from: JSONSerialization.data(withJSONObject: malformed)))
     }
 
     func testNotificationPreferencesDefaultEveryOmittedField() throws {
@@ -233,7 +240,8 @@ final class AuthResourceTests: XCTestCase {
     func testContractNotificationUpdateCompletionUsesMainQueue() async {
         mock.stubEnvelope(notificationPreferencesDict())
         let done = expectation(description: "contract notification completion")
-        resource.updateNotificationPreferences(UpdateNotificationPreferencesPayload(contractRenewed: false)) { result, error in
+        resource.updateNotificationPreferences(UpdateNotificationPreferencesPayload(contractRenewed: false)) {
+            result, error in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertNotNil(result)
             XCTAssertNil(error)
@@ -330,8 +338,12 @@ final class MFATests: XCTestCase {
 
     func testMFAStatusDecodes() async throws {
         mock.stubEnvelope([
-            "methods": [["id": "m1", "type": "Totp", "label": "My phone",
-                         "confirmed_at": "2026-09-09T14:21:03Z", "last_used_at": "2026-09-09T18:02:44Z"]],
+            "methods": [
+                [
+                    "id": "m1", "type": "Totp", "label": "My phone",
+                    "confirmed_at": "2026-09-09T14:21:03Z", "last_used_at": "2026-09-09T18:02:44Z",
+                ]
+            ],
             "recovery_codes_remaining": 8,
         ])
         let status = try await auth.mfaStatus()

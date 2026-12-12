@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class WebhookEndpointTests: XCTestCase {
@@ -43,9 +44,10 @@ final class WebhookEndpointTests: XCTestCase {
         var createdJSON = endpointJSON
         createdJSON["secret"] = "whsec_synthetic"
         mock.stubEnvelope(createdJSON)
-        let endpoint = try await webhooks.createEndpoint(CreateWebhookEndpointPayload(
-            url: "https://example.invalid/hook", email: "ops@example.invalid",
-            events: ["document_ready"], name: "ERP", signingEnabled: true))
+        let endpoint = try await webhooks.createEndpoint(
+            CreateWebhookEndpointPayload(
+                url: "https://example.invalid/hook", email: "ops@example.invalid",
+                events: ["document_ready"], name: "ERP", signingEnabled: true))
         XCTAssertEqual(endpoint.secret, "whsec_synthetic")
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/webhooks/endpoints")
@@ -96,8 +98,9 @@ final class WebhookEndpointTests: XCTestCase {
     func testCreateEndpointRejectsInvalidURLBeforeSending() async {
         for url in ["ftp://example.invalid", "http://example.invalid/hook"] {
             do {
-                _ = try await webhooks.createEndpoint(CreateWebhookEndpointPayload(
-                    url: url, email: "ops@example.invalid"))
+                _ = try await webhooks.createEndpoint(
+                    CreateWebhookEndpointPayload(
+                        url: url, email: "ops@example.invalid"))
                 XCTFail("Expected ValidationError")
             } catch {
                 XCTAssertTrue(error is ValidationError)
@@ -110,7 +113,8 @@ final class WebhookEndpointTests: XCTestCase {
         var response = endpointJSON
         response["secret"] = "whsec_generated_by_update"
         mock.stubEnvelope(response)
-        let updated = try await webhooks.updateEndpoint(id: "ep1", UpdateWebhookEndpointPayload(isActive: false, signingEnabled: true))
+        let updated = try await webhooks.updateEndpoint(
+            id: "ep1", UpdateWebhookEndpointPayload(isActive: false, signingEnabled: true))
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/webhooks/endpoints/ep1")
         let json = try body()
@@ -200,10 +204,12 @@ final class WebhookEndpointTests: XCTestCase {
     }
 
     func testDispatchCarriesEndpointIdAndFilterSendsIt() async throws {
-        mock.stubEnvelopeList([[
-            "id": "d1", "event": "document_ready", "activity_id": 1,
-            "endpoint_id": "ep1", "delivered": true,
-        ]])
+        mock.stubEnvelopeList([
+            [
+                "id": "d1", "event": "document_ready", "activity_id": 1,
+                "endpoint_id": "ep1", "delivered": true,
+            ]
+        ])
         let params = WebhookDispatchListParams()
         params.endpointId = "ep1"
         let result = try await webhooks.listDispatches(params: params)
@@ -247,11 +253,14 @@ final class WebhookSignatureTests: XCTestCase {
     private let body = Data(#"{"event":"document_ready","account_id":"acc"}"#.utf8)
     private let now = Date(timeIntervalSince1970: 1_790_000_010)
 
-    private func verify(body: Data? = nil, id: String = "msg_1", timestamp: String = "1790000000",
-                        header: String? = nil, secret: String? = nil, now: Date? = nil) -> Bool {
-        WebhookSignature.verify(body: body ?? self.body, id: id, timestamp: timestamp,
-                                signatureHeader: header ?? signature, secret: secret ?? self.secret,
-                                tolerance: WebhookSignature.defaultTolerance, now: now ?? self.now)
+    private func verify(
+        body: Data? = nil, id: String = "msg_1", timestamp: String = "1790000000",
+        header: String? = nil, secret: String? = nil, now: Date? = nil
+    ) -> Bool {
+        WebhookSignature.verify(
+            body: body ?? self.body, id: id, timestamp: timestamp,
+            signatureHeader: header ?? signature, secret: secret ?? self.secret,
+            tolerance: WebhookSignature.defaultTolerance, now: now ?? self.now)
     }
 
     func testAcceptsValidSignature() {

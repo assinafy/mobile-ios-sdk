@@ -28,8 +28,11 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     }
 
     /// Delivers the test delivery record on the main queue.
-    public func testEndpoint(endpointId: String, accountId: String?, completion: @escaping (WebhookDispatch?, Error?) -> Void) {
-        withCompletion({ try await self.testEndpoint(endpointId: endpointId, accountId: accountId) }, completion: completion)
+    public func testEndpoint(
+        endpointId: String, accountId: String?, completion: @escaping (WebhookDispatch?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.testEndpoint(endpointId: endpointId, accountId: accountId) }, completion: completion)
     }
 
     // MARK: - Swift async API
@@ -70,8 +73,10 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     ///   ``inactivate(accountId:)`` and is retained only for source compatibility.
     ///
     /// - Parameter accountId: Override the client's default account ID.
-    @available(*, deprecated, renamed: "inactivate(accountId:)",
-               message: "The API has no DELETE for webhook subscriptions; use inactivate(accountId:).")
+    @available(
+        *, deprecated, renamed: "inactivate(accountId:)",
+        message: "The API has no DELETE for webhook subscriptions; use inactivate(accountId:)."
+    )
     public func delete(accountId: String? = nil) async throws {
         try await inactivate(accountId: accountId)
     }
@@ -122,9 +127,11 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     ) async throws -> PaginatedResult<WebhookDispatch> {
         let id = try self.accountId(accountId)
         let items = params.toQueryItems()
-        return try await callList("Failed to list webhook dispatches",
-                                  request: .get("/accounts/\(id)/webhooks",
-                                                queryItems: items.isEmpty ? nil : items))
+        return try await callList(
+            "Failed to list webhook dispatches",
+            request: .get(
+                "/accounts/\(id)/webhooks",
+                queryItems: items.isEmpty ? nil : items))
     }
 
     /// Retries a failed webhook delivery.
@@ -169,9 +176,11 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     public func deleteEndpoint(url: String, accountId: String? = nil) async throws {
         try validateURL(url)
         let id = try self.accountId(accountId)
-        try await callVoid("Failed to delete webhook endpoint", request: .delete(
-            "/accounts/\(id)/webhooks/endpoints", queryItems: [URLQueryItem(name: "url", value: url)]
-        ))
+        try await callVoid(
+            "Failed to delete webhook endpoint",
+            request: .delete(
+                "/accounts/\(id)/webhooks/endpoints", queryItems: [URLQueryItem(name: "url", value: url)]
+            ))
     }
 
     /// Creates a webhook endpoint.
@@ -232,8 +241,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     /// The API answers `400` when signing is disabled. Not available to OAuth applications.
     public func signingSecret(endpointId: String, accountId: String? = nil) async throws -> String {
         let path = try endpointPath(endpointId, accountId: accountId) + "/secret"
-        let result: WebhookSigningSecret = try await call("Failed to fetch webhook signing secret",
-                                                          request: .get(path))
+        let result: WebhookSigningSecret = try await call(
+            "Failed to fetch webhook signing secret",
+            request: .get(path))
         return result.secret
     }
 
@@ -244,8 +254,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     /// is disabled. OAuth applications require the `webhooks:write` scope.
     public func rotateSigningSecret(endpointId: String, accountId: String? = nil) async throws -> String {
         let path = try endpointPath(endpointId, accountId: accountId) + "/secret/rotate"
-        let result: WebhookSigningSecret = try await call("Failed to rotate webhook signing secret",
-                                                          request: .post(path))
+        let result: WebhookSigningSecret = try await call(
+            "Failed to rotate webhook signing secret",
+            request: .post(path))
         return result.secret
     }
 
@@ -285,10 +296,11 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
 
     private func validateURL(_ url: String) throws {
         guard let components = URLComponents(string: url),
-              ["http", "https"].contains(components.scheme?.lowercased() ?? ""),
-              components.host?.isEmpty == false,
-              components.user == nil,
-              components.password == nil else {
+            ["http", "https"].contains(components.scheme?.lowercased() ?? ""),
+            components.host?.isEmpty == false,
+            components.user == nil,
+            components.password == nil
+        else {
             throw ValidationError("Webhook URL must be an absolute HTTP or HTTPS URL")
         }
     }
@@ -389,7 +401,8 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping ([WebhookDispatch]?, Error?) -> Void
     ) {
-        withListCompletion({ try await self.listDispatches(params: params, accountId: accountId) }, completion: completion)
+        withListCompletion(
+            { try await self.listDispatches(params: params, accountId: accountId) }, completion: completion)
     }
 
     /// Completion form of `retryDispatch`; delivers the result on the main queue.
@@ -399,7 +412,8 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (WebhookDispatch?, Error?) -> Void
     ) {
-        withCompletion({ try await self.retryDispatch(dispatchId: dispatchId, accountId: accountId) }, completion: completion)
+        withCompletion(
+            { try await self.retryDispatch(dispatchId: dispatchId, accountId: accountId) }, completion: completion)
     }
 
     /// Completion form of `listEndpoints`; delivers the result on the main queue.
@@ -439,8 +453,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (WebhookEndpoint?, Error?) -> Void
     ) {
-        withCompletion({ try await self.updateEndpoint(id: endpointId, payload, accountId: accountId) },
-                       completion: completion)
+        withCompletion(
+            { try await self.updateEndpoint(id: endpointId, payload, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `deleteEndpoint`; notifies the main queue.
@@ -450,8 +465,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (Error?) -> Void
     ) {
-        withVoidCompletion({ try await self.deleteEndpoint(id: endpointId, accountId: accountId) },
-                           completion: completion)
+        withVoidCompletion(
+            { try await self.deleteEndpoint(id: endpointId, accountId: accountId) },
+            completion: completion)
     }
 
     /// Completion form of `signingSecret`; delivers the result on the main queue.
@@ -461,8 +477,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (NSString?, Error?) -> Void
     ) {
-        withCompletion({ try await self.signingSecret(endpointId: endpointId, accountId: accountId) as NSString },
-                       completion: completion)
+        withCompletion(
+            { try await self.signingSecret(endpointId: endpointId, accountId: accountId) as NSString },
+            completion: completion)
     }
 
     /// Completion form of `rotateSigningSecret`; delivers the result on the main queue.
@@ -472,8 +489,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (NSString?, Error?) -> Void
     ) {
-        withCompletion({ try await self.rotateSigningSecret(endpointId: endpointId, accountId: accountId) as NSString },
-                       completion: completion)
+        withCompletion(
+            { try await self.rotateSigningSecret(endpointId: endpointId, accountId: accountId) as NSString },
+            completion: completion)
     }
 
     /// Rotates a signing secret with an optional overlap and delivers the result on the main queue.
@@ -484,13 +502,14 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (WebhookSigningSecretRotation?, Error?) -> Void
     ) {
-        withCompletion({
-            try await self.rotateSigningSecret(
-                endpointId: endpointId,
-                keepPrevious: keepPrevious,
-                accountId: accountId
-            )
-        }, completion: completion)
+        withCompletion(
+            {
+                try await self.rotateSigningSecret(
+                    endpointId: endpointId,
+                    keepPrevious: keepPrevious,
+                    accountId: accountId
+                )
+            }, completion: completion)
     }
 
 }

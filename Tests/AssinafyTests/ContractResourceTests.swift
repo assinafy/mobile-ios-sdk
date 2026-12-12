@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class ContractResourceTests: XCTestCase {
@@ -11,15 +12,18 @@ final class ContractResourceTests: XCTestCase {
         contracts = ContractResource(http: mock, defaultAccountId: "account-1")
     }
 
-    private let amendmentJSON = #"{"resource":"document_contract_amendment","document_id":"amendment-1","document_name":"Amendment.pdf","parent_document_id":"doc-1","relation_type":"amendment","number":1,"status":"applied","document_status":"certificated","apply_error":null,"currency":"BRL","terms":{"value":130000,"end_date":"2028-06-30","metadata":{"stage":"won"}},"changes":{"value":{"from":120000.5,"to":130000},"end_date":{"from":null,"to":"2028-06-30"},"term":{"from":1,"to":2}},"applied_at":"2027-05-12T18:20:00Z","created_at":"2027-05-10T15:00:00Z","updated_at":"2027-05-12T18:20:00Z"}"#
+    private let amendmentJSON =
+        #"{"resource":"document_contract_amendment","document_id":"amendment-1","document_name":"Amendment.pdf","parent_document_id":"doc-1","relation_type":"amendment","number":1,"status":"applied","document_status":"certificated","apply_error":null,"currency":"BRL","terms":{"value":130000,"end_date":"2028-06-30","metadata":{"stage":"won"}},"changes":{"value":{"from":120000.5,"to":130000},"end_date":{"from":null,"to":"2028-06-30"},"term":{"from":1,"to":2}},"applied_at":"2027-05-12T18:20:00Z","created_at":"2027-05-10T15:00:00Z","updated_at":"2027-05-12T18:20:00Z"}"#
 
     private var contractJSON: String {
         #"{"resource":"document_contract","document_id":"doc-1","status":"active","counterparty_name":"Example Company","counterparty_taxpayer_id":"11222333000181","value":9999999999999.99,"currency":"BRL","start_date":"2026-11-01","end_date":"2027-10-31","auto_renew":true,"renewal_term_months":12,"notice_period_days":30,"term":2,"owner_id":"member-1","metadata":{"stage":"won"},"external_references":[{"system":"crm","id":"reference-1"}],"created_at":"2026-10-23T12:00:00Z","updated_at":"2027-05-12T18:20:00Z","document":{"id":"doc-1","name":"Contract.pdf","status":"certificated","created_at":"2026-10-23T12:00:00Z","updated_at":"2027-05-12T18:20:00Z","has_contract":true},"amendments":[\#(amendmentJSON)]}"#
     }
 
     private func stub(_ json: String, headers: [AnyHashable: Any] = [:]) {
-        mock.stub(response: APIResponse(data: Data(#"{"status":200,"message":"","data":\#(json)}"#.utf8),
-                                        headers: headers, statusCode: 200))
+        mock.stub(
+            response: APIResponse(
+                data: Data(#"{"status":200,"message":"","data":\#(json)}"#.utf8),
+                headers: headers, statusCode: 200))
     }
 
     private func sentBody() throws -> [String: Any] {
@@ -27,24 +31,36 @@ final class ContractResourceTests: XCTestCase {
     }
 
     func testListSendsAllFiltersAndReturnsPaginationAndExpandedDocument() async throws {
-        stub("[\(contractJSON)]", headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 25, total: 30, pageCount: 2))
+        stub(
+            "[\(contractJSON)]",
+            headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 25, total: 30, pageCount: 2))
         let params = ContractListParams()
-        params.status = "active,expired"; params.counterparty = "Example"; params.search = "Contract"
-        params.endDateFrom = "2026-11-01"; params.endDateTo = "2027-10-31"; params.endingWithinDays = 30
-        params.externalSystem = "crm"; params.externalId = "reference-1"; params.sort = "end_date"
-        params.expand = "document"; params.page = 2; params.perPage = 25
+        params.status = "active,expired"
+        params.counterparty = "Example"
+        params.search = "Contract"
+        params.endDateFrom = "2026-11-01"
+        params.endDateTo = "2027-10-31"
+        params.endingWithinDays = 30
+        params.externalSystem = "crm"
+        params.externalId = "reference-1"
+        params.sort = "end_date"
+        params.expand = "document"
+        params.page = 2
+        params.perPage = 25
 
         let result = try await contracts.list(params: params, accountId: "account-2")
 
         XCTAssertEqual(mock.lastRequest?.method, .get)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/account-2/contracts")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
-        XCTAssertEqual(Dictionary(uniqueKeysWithValues: try XCTUnwrap(mock.lastRequest?.queryItems).map { ($0.name, $0.value!) }), [
-            "status": "active,expired", "counterparty": "Example", "search": "Contract",
-            "end_date_from": "2026-11-01", "end_date_to": "2027-10-31", "ending_within_days": "30",
-            "external_system": "crm", "external_id": "reference-1", "sort": "end_date", "expand": "document",
-            "page": "2", "per-page": "25",
-        ])
+        XCTAssertEqual(
+            Dictionary(uniqueKeysWithValues: try XCTUnwrap(mock.lastRequest?.queryItems).map { ($0.name, $0.value!) }),
+            [
+                "status": "active,expired", "counterparty": "Example", "search": "Contract",
+                "end_date_from": "2026-11-01", "end_date_to": "2027-10-31", "ending_within_days": "30",
+                "external_system": "crm", "external_id": "reference-1", "sort": "end_date", "expand": "document",
+                "page": "2", "per-page": "25",
+            ])
         XCTAssertEqual(result.meta?.currentPage, 2)
         XCTAssertEqual(result.meta?.lastPage, 2)
         XCTAssertEqual(result.meta?.perPage, 25)
@@ -105,13 +121,18 @@ final class ContractResourceTests: XCTestCase {
     }
 
     func testGetRecognizesAmendmentsWithAndWithoutDiscriminator() async throws {
-        for body in [amendmentJSON, #"{"parent_document_id":"doc-1","status":"pending","terms":null,"changes":null,"apply_error":"Earlier instrument pending"}"#] {
+        for body in [
+            amendmentJSON,
+            #"{"parent_document_id":"doc-1","status":"pending","terms":null,"changes":null,"apply_error":"Earlier instrument pending"}"#,
+        ] {
             stub(body)
             let result = try await contracts.get(documentId: "amendment-1")
             XCTAssertNil(result.contract)
             XCTAssertEqual(result.amendment?.parentDocumentId, "doc-1")
         }
-        let pending = try JSONDecoder().decode(DocumentContractAmendment.self, from: Data(#"{"status":"pending","number":null,"terms":null,"changes":null}"#.utf8))
+        let pending = try JSONDecoder().decode(
+            DocumentContractAmendment.self,
+            from: Data(#"{"status":"pending","number":null,"terms":null,"changes":null}"#.utf8))
         XCTAssertNil(pending.number)
         XCTAssertNil(pending.terms)
         XCTAssertNil(pending.changes)
@@ -162,33 +183,46 @@ final class ContractResourceTests: XCTestCase {
         XCTAssertEqual(body["parent_document_id"] as? String, "parent-1")
         XCTAssertEqual(body["relation_type"] as? String, "amendment")
         XCTAssertEqual(body["updated_at"] as? String, "2026-10-23T12:00:00Z")
-        XCTAssertTrue(String(decoding: try XCTUnwrap(mock.lastRequest?.body), as: UTF8.self).contains("\"value\":9999999999999.99"))
+        XCTAssertTrue(
+            String(decoding: try XCTUnwrap(mock.lastRequest?.body), as: UTF8.self).contains(
+                "\"value\":9999999999999.99"))
     }
 
     func testUpdateDistinguishesOmissionNullAndEmptyCollections() async throws {
         stub(contractJSON)
-        _ = try await contracts.update(documentId: "doc-1", payload: UpdateContractPayload(noticePeriodDays: 60, clearFields: ["counterparty_name"]))
+        _ = try await contracts.update(
+            documentId: "doc-1",
+            payload: UpdateContractPayload(noticePeriodDays: 60, clearFields: ["counterparty_name"]))
         var body = try sentBody()
         XCTAssertEqual(body.count, 2)
         XCTAssertTrue(body["counterparty_name"] is NSNull)
         XCTAssertNil(body["value"])
         stub(contractJSON)
-        _ = try await contracts.update(documentId: "doc-1", payload: UpdateContractPayload(metadata: [:], externalReferences: []))
+        _ = try await contracts.update(
+            documentId: "doc-1", payload: UpdateContractPayload(metadata: [:], externalReferences: []))
         body = try sentBody()
         XCTAssertEqual(body["metadata"] as? [String: String], [:])
         XCTAssertEqual((body["external_references"] as? [Any])?.count, 0)
 
-        let fields = UpdateContractPayload.CodingKeys.allCases.filter { $0 != .status && $0 != .relationType }.map(\.rawValue)
-        let nulls = try JSONSerialization.jsonObject(with: JSONEncoder().encode(UpdateContractPayload(clearFields: fields))) as? [String: Any]
+        let fields = UpdateContractPayload.CodingKeys.allCases.filter { $0 != .status && $0 != .relationType }.map(
+            \.rawValue)
+        let nulls =
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(UpdateContractPayload(clearFields: fields)))
+            as? [String: Any]
         XCTAssertEqual(nulls?.count, fields.count)
         for field in fields { XCTAssertTrue(nulls?[field] is NSNull, field) }
     }
 
     func testUpdateReturnsAmendmentAndEncodesUnlink() async throws {
         stub(amendmentJSON)
-        let linked = try await contracts.update(documentId: "amendment-1", payload: UpdateContractPayload(parentDocumentId: "doc-1", relationType: "amendment"))
+        let linked = try await contracts.update(
+            documentId: "amendment-1",
+            payload: UpdateContractPayload(parentDocumentId: "doc-1", relationType: "amendment"))
         XCTAssertEqual(linked.amendment?.documentId, "amendment-1")
-        let unlink = try JSONSerialization.jsonObject(with: JSONEncoder().encode(UpdateContractPayload(clearFields: ["parent_document_id"]))) as? [String: Any]
+        let unlink =
+            try JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(UpdateContractPayload(clearFields: ["parent_document_id"])))
+            as? [String: Any]
         XCTAssertTrue(unlink?["parent_document_id"] is NSNull)
     }
 
@@ -205,7 +239,10 @@ final class ContractResourceTests: XCTestCase {
             [URLQueryItem(name: "expand", value: "document")]
         )
         stub(contractJSON)
-        _ = try await contracts.renew(documentId: "doc-1", payload: RenewContractPayload(term: 2, value: NSDecimalNumber(string: "1200.50"), updatedAt: "2026-10-23T12:00:00Z"))
+        _ = try await contracts.renew(
+            documentId: "doc-1",
+            payload: RenewContractPayload(
+                term: 2, value: NSDecimalNumber(string: "1200.50"), updatedAt: "2026-10-23T12:00:00Z"))
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/account-1/documents/doc-1/contract/renew")
         XCTAssertEqual(mock.lastRequest?.method, .post)
         var body = try sentBody()
@@ -213,13 +250,16 @@ final class ContractResourceTests: XCTestCase {
         XCTAssertEqual(body["updated_at"] as? String, "2026-10-23T12:00:00Z")
         XCTAssertNil(body["end_date"])
         stub(contractJSON)
-        _ = try await contracts.renew(documentId: "doc-1", payload: RenewContractPayload(endDate: "2029-01-01", clearsValue: true))
+        _ = try await contracts.renew(
+            documentId: "doc-1", payload: RenewContractPayload(endDate: "2029-01-01", clearsValue: true))
         body = try sentBody()
         XCTAssertEqual(body["end_date"] as? String, "2029-01-01")
         XCTAssertTrue(body["value"] is NSNull)
         XCTAssertNil(body["term"])
         stub(contractJSON)
-        _ = try await contracts.terminate(documentId: "doc-1", payload: TerminateContractPayload(reason: "Supplier replaced", updatedAt: "2026-10-23T12:00:00Z"))
+        _ = try await contracts.terminate(
+            documentId: "doc-1",
+            payload: TerminateContractPayload(reason: "Supplier replaced", updatedAt: "2026-10-23T12:00:00Z"))
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/account-1/documents/doc-1/contract/terminate")
         XCTAssertEqual(mock.lastRequest?.method, .post)
         body = try sentBody()
@@ -232,17 +272,28 @@ final class ContractResourceTests: XCTestCase {
     }
 
     func testInvalidPayloadsAndPathsNeverSendRequests() async {
-        for payload in [UpdateContractPayload(), UpdateContractPayload(clearFields: ["unknown"]),
-                        UpdateContractPayload(clearFields: ["status"]), UpdateContractPayload(clearFields: ["relation_type"]),
-                        UpdateContractPayload(value: 1, clearFields: ["value"]), UpdateContractPayload(value: .notANumber),
-                        UpdateContractPayload(renewalTermMonths: 1.5), UpdateContractPayload(noticePeriodDays: -1)] {
-            await assertThrowsValidationError { _ = try await self.contracts.update(documentId: "doc-1", payload: payload) }
+        for payload in [
+            UpdateContractPayload(), UpdateContractPayload(clearFields: ["unknown"]),
+            UpdateContractPayload(clearFields: ["status"]), UpdateContractPayload(clearFields: ["relation_type"]),
+            UpdateContractPayload(value: 1, clearFields: ["value"]), UpdateContractPayload(value: .notANumber),
+            UpdateContractPayload(renewalTermMonths: 1.5), UpdateContractPayload(noticePeriodDays: -1),
+        ] {
+            await assertThrowsValidationError {
+                _ = try await self.contracts.update(documentId: "doc-1", payload: payload)
+            }
         }
-        for payload in [RenewContractPayload(), RenewContractPayload(endDate: " "), RenewContractPayload(term: 0),
-                        RenewContractPayload(term: 1.5), RenewContractPayload(term: 1, value: 1, clearsValue: true)] {
-            await assertThrowsValidationError { _ = try await self.contracts.renew(documentId: "doc-1", payload: payload) }
+        for payload in [
+            RenewContractPayload(), RenewContractPayload(endDate: " "), RenewContractPayload(term: 0),
+            RenewContractPayload(term: 1.5), RenewContractPayload(term: 1, value: 1, clearsValue: true),
+        ] {
+            await assertThrowsValidationError {
+                _ = try await self.contracts.renew(documentId: "doc-1", payload: payload)
+            }
         }
-        await assertThrowsValidationError { _ = try await self.contracts.terminate(documentId: "doc-1", payload: TerminateContractPayload(reason: String(repeating: "a", count: 501))) }
+        await assertThrowsValidationError {
+            _ = try await self.contracts.terminate(
+                documentId: "doc-1", payload: TerminateContractPayload(reason: String(repeating: "a", count: 501)))
+        }
         for id in ["", " ", "..", "a/b"] {
             await assertThrowsValidationError { _ = try await self.contracts.get(documentId: id) }
             await assertThrowsValidationError { _ = try await self.contracts.related(documentId: id) }
@@ -251,21 +302,36 @@ final class ContractResourceTests: XCTestCase {
         let params = ContractListParams()
         params.endingWithinDays = 3651
         await assertThrowsValidationError { _ = try await self.contracts.list(params: params) }
-        params.endingWithinDays = nil; params.perPage = 101
+        params.endingWithinDays = nil
+        params.perPage = 101
         await assertThrowsValidationError { _ = try await self.contracts.list(params: params) }
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
 
     func testConcurrentChangePropagatesWithoutRetry() async {
         let calls: [() async throws -> Void] = [
-            { _ = try await self.contracts.update(documentId: "doc-1", payload: UpdateContractPayload(status: "active", updatedAt: "2026-10-23T12:00:00Z")) },
-            { _ = try await self.contracts.renew(documentId: "doc-1", payload: RenewContractPayload(term: 1, updatedAt: "2026-10-23T12:00:00Z")) },
-            { _ = try await self.contracts.terminate(documentId: "doc-1", payload: TerminateContractPayload(updatedAt: "2026-10-23T12:00:00Z")) },
+            {
+                _ = try await self.contracts.update(
+                    documentId: "doc-1",
+                    payload: UpdateContractPayload(status: "active", updatedAt: "2026-10-23T12:00:00Z"))
+            },
+            {
+                _ = try await self.contracts.renew(
+                    documentId: "doc-1", payload: RenewContractPayload(term: 1, updatedAt: "2026-10-23T12:00:00Z"))
+            },
+            {
+                _ = try await self.contracts.terminate(
+                    documentId: "doc-1", payload: TerminateContractPayload(updatedAt: "2026-10-23T12:00:00Z"))
+            },
         ]
         for call in calls {
-            mock.stub(error: APIError(statusCode: 409, message: "Contract changed", responseData: ["code": "ContractChanged"]))
-            do { try await call(); XCTFail("Expected conflict") }
-            catch let error as APIError {
+            mock.stub(
+                error: APIError(statusCode: 409, message: "Contract changed", responseData: ["code": "ContractChanged"])
+            )
+            do {
+                try await call()
+                XCTFail("Expected conflict")
+            } catch let error as APIError {
                 XCTAssertEqual(error.statusCode, 409)
                 XCTAssertEqual((error.responseData as? [String: String])?["code"], "ContractChanged")
             } catch { XCTFail("Expected APIError, got \(error)") }
@@ -275,9 +341,11 @@ final class ContractResourceTests: XCTestCase {
 
     func testDocumentContractFlagPreservesTrueFalseAndAbsence() throws {
         for flag: Bool? in [true, false, nil] {
-            var object: [String: Any] = ["id": "doc-1", "name": "Contract.pdf", "status": "certificated",
-                                       "created_at": "2026-10-23T12:00:00Z", "updated_at": "2026-10-23T12:00:00Z",
-                                       "artifacts": ["original": "https://example.invalid/contract.pdf"]]
+            var object: [String: Any] = [
+                "id": "doc-1", "name": "Contract.pdf", "status": "certificated",
+                "created_at": "2026-10-23T12:00:00Z", "updated_at": "2026-10-23T12:00:00Z",
+                "artifacts": ["original": "https://example.invalid/contract.pdf"],
+            ]
             object["has_contract"] = flag
             let data = try JSONSerialization.data(withJSONObject: object)
             let decoder = JSONDecoder()
@@ -293,27 +361,49 @@ final class ContractResourceTests: XCTestCase {
         done.expectedFulfillmentCount = 6
         func resource(list: Bool = false) -> ContractResource {
             let transport = MockHTTPClient()
-            if list { transport.stubEnvelopeList([["document_id": "doc-1"]]) }
-            else { transport.stubEnvelope(["document_id": "doc-1"]) }
+            if list {
+                transport.stubEnvelopeList([["document_id": "doc-1"]])
+            } else {
+                transport.stubEnvelope(["document_id": "doc-1"])
+            }
             return ContractResource(http: transport, defaultAccountId: "account-1")
         }
         resource(list: true).list(params: ContractListParams(), accountId: nil) { values, error in
-            XCTAssertTrue(Thread.isMainThread); XCTAssertNil(error); XCTAssertEqual(values?.first?.documentId, "doc-1"); done.fulfill()
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(values?.first?.documentId, "doc-1")
+            done.fulfill()
         }
         resource().get(documentId: "doc-1", accountId: nil) { details, error in
-            XCTAssertTrue(Thread.isMainThread); XCTAssertNil(error); XCTAssertEqual(details?.contract?.documentId, "doc-1"); done.fulfill()
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(details?.contract?.documentId, "doc-1")
+            done.fulfill()
         }
-        resource().update(documentId: "doc-1", payload: UpdateContractPayload(status: "active"), accountId: nil) { details, error in
-            XCTAssertTrue(Thread.isMainThread); XCTAssertNil(error); XCTAssertEqual(details?.contract?.documentId, "doc-1"); done.fulfill()
+        resource().update(documentId: "doc-1", payload: UpdateContractPayload(status: "active"), accountId: nil) {
+            details, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(details?.contract?.documentId, "doc-1")
+            done.fulfill()
         }
         resource().related(documentId: "doc-1", accountId: nil) { value, error in
-            XCTAssertTrue(Thread.isMainThread); XCTAssertNil(error); XCTAssertEqual(value?.documentId, "doc-1"); done.fulfill()
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(value?.documentId, "doc-1")
+            done.fulfill()
         }
         resource().renew(documentId: "doc-1", payload: RenewContractPayload(term: 1), accountId: nil) { value, error in
-            XCTAssertTrue(Thread.isMainThread); XCTAssertNil(error); XCTAssertEqual(value?.documentId, "doc-1"); done.fulfill()
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(value?.documentId, "doc-1")
+            done.fulfill()
         }
         resource().terminate(documentId: "doc-1", payload: TerminateContractPayload(), accountId: nil) { value, error in
-            XCTAssertTrue(Thread.isMainThread); XCTAssertNil(error); XCTAssertEqual(value?.documentId, "doc-1"); done.fulfill()
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(value?.documentId, "doc-1")
+            done.fulfill()
         }
         await fulfillment(of: [done], timeout: 2)
     }

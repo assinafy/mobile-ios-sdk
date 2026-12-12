@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class TagResourceTests: XCTestCase {
@@ -37,7 +38,8 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/tags")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -60,7 +62,8 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/tags/tag1")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -104,7 +107,8 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/documents/doc1/tags")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }
@@ -163,11 +167,13 @@ final class TagResourceTests: XCTestCase {
             tagIds: ["tag1"]
         )
 
-        XCTAssertEqual(mock.allRequests.map(\.path), [
-            "/accounts/acc1/tags",
-            "/accounts/acc1/documents/doc1/tags",
-            "/accounts/acc1/documents/doc1/tags",
-        ])
+        XCTAssertEqual(
+            mock.allRequests.map(\.path),
+            [
+                "/accounts/acc1/tags",
+                "/accounts/acc1/documents/doc1/tags",
+                "/accounts/acc1/documents/doc1/tags",
+            ])
         XCTAssertEqual(
             mock.allRequests.first?.queryItems,
             [

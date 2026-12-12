@@ -88,7 +88,8 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
     /// - Returns: The resource identifier, its authorization servers, and the
     ///   scopes it accepts.
     public func protectedResourceMetadata() async throws -> OAuthProtectedResourceMetadata {
-        let request = APIRequest
+        let request =
+            APIRequest
             .get(try hostRootURL("/.well-known/oauth-protected-resource"))
             .withoutWorkspaceCredential()
         return try await call("Failed to fetch protected resource metadata", request: request)
@@ -110,7 +111,8 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
         guard let base = AssinafyClientConfiguration.normalisedBaseURL(issuer) else {
             throw ValidationError("OAuth issuer must be an absolute HTTPS URL")
         }
-        let request = APIRequest
+        let request =
+            APIRequest
             .get(base.absoluteString + "/.well-known/oauth-authorization-server")
             .withoutWorkspaceCredential()
         return try await call("Failed to fetch authorization server metadata", request: request)
@@ -211,7 +213,8 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
         // The sent token is retired now; a response without its replacement
         // leaves the caller nothing it may send next.
         guard let replacement = renewed.refreshToken, !replacement.isBlank,
-              replacement != payload.refreshToken else {
+            replacement != payload.refreshToken
+        else {
             throw AssinafySDKError("Failed to refresh access token: the response carried no new refresh token")
         }
         return renewed

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class IdentityVerificationTests: XCTestCase {
@@ -7,22 +8,27 @@ final class IdentityVerificationTests: XCTestCase {
 
     func testBiometricAssignmentAndTemplateInputsEncodeAPIMethod() throws {
         let assignment = CreateAssignmentPayload(signers: [
-            .descriptor(id: "signer", verificationMethod: "IdDocumentFaceMatchBasic", notificationMethods: ["Email"]),
+            .descriptor(id: "signer", verificationMethod: "IdDocumentFaceMatchBasic", notificationMethods: ["Email"])
         ])
         let body = try JSONEncoder.assinafy.encode(buildAssignmentBody(assignment))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let signer = try XCTUnwrap((json["signers"] as? [[String: Any]])?.first)
         XCTAssertEqual(signer["verification_method"] as? String, "IdDocumentFaceMatchBasic")
         XCTAssertEqual(signer["notification_methods"] as? [String], ["Email"])
-        let templateSigner = TemplateSigner(roleId: "role", id: "signer", verificationMethod: "IdDocumentFaceMatchBasic", notificationMethods: ["Whatsapp"])
-        let template = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(templateSigner)) as? [String: Any])
+        let templateSigner = TemplateSigner(
+            roleId: "role", id: "signer", verificationMethod: "IdDocumentFaceMatchBasic",
+            notificationMethods: ["Whatsapp"])
+        let template = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(templateSigner)) as? [String: Any])
         XCTAssertEqual(template["verification_method"] as? String, "IdDocumentFaceMatchBasic")
         XCTAssertEqual(template["notification_methods"] as? [String], ["Whatsapp"])
     }
 
     func testSignerStatusPreservesCaptureFragmentAndOptionalFields() async throws {
-        mock.stubEnvelope(["can_start": false, "status": "Pending",
-                           "url": "https://verify.example.invalid/c/session#t=synthetic"])
+        mock.stubEnvelope([
+            "can_start": false, "status": "Pending",
+            "url": "https://verify.example.invalid/c/session#t=synthetic",
+        ])
         let state = try await SignerResource(http: mock).identityVerification(signerAccessCode: "code")
         XCTAssertEqual(state.status, "Pending")
         XCTAssertFalse(state.canStart)
@@ -44,7 +50,8 @@ final class IdentityVerificationTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/signers/identity-verification")
         XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "signer-access-code", value: "code")])
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Bool])
+        let body = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Bool])
         XCTAssertEqual(body, ["consent": true])
     }
 
@@ -72,7 +79,8 @@ final class IdentityVerificationTests: XCTestCase {
     func testWorkspaceReviewAndEveryImageRoute() async throws {
         let assignments = AssignmentResource(http: mock)
         mock.stubEnvelope(["id": "review", "status": "InReview", "images": ["face"]])
-        let review = try await assignments.identityReview(documentId: "doc", assignmentId: "assignment", signerId: "signer")
+        let review = try await assignments.identityReview(
+            documentId: "doc", assignmentId: "assignment", signerId: "signer")
         XCTAssertEqual(review.status, "InReview")
         XCTAssertEqual(review.images, ["face"])
         XCTAssertEqual(mock.lastRequest?.method, .get)
@@ -100,12 +108,15 @@ final class IdentityVerificationTests: XCTestCase {
             XCTAssertEqual(mock.lastRequest?.method, .post)
             XCTAssertEqual(mock.lastRequest?.path, reviewPath + "/review")
             XCTAssertEqual(mock.lastRequest?.credential, .workspace)
-            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: String])
+            let body = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: String])
             XCTAssertEqual(body, ["decision": decision, "note": "Reviewed"])
         }
         let count = mock.allRequests.count
-        for payload in [ReviewIdentityVerificationPayload(decision: "approved"),
-                        ReviewIdentityVerificationPayload(decision: "Approved", note: String(repeating: "a", count: 2001))] {
+        for payload in [
+            ReviewIdentityVerificationPayload(decision: "approved"),
+            ReviewIdentityVerificationPayload(decision: "Approved", note: String(repeating: "a", count: 2001)),
+        ] {
             do {
                 _ = try await assignments.reviewIdentityVerification(
                     documentId: "doc", assignmentId: "assignment", signerId: "signer", payload: payload)
@@ -118,7 +129,8 @@ final class IdentityVerificationTests: XCTestCase {
     func testUnsafeReviewPathsAndImageNamesFailBeforeIO() async {
         let assignments = AssignmentResource(http: mock)
         do {
-            _ = try await assignments.identityReview(documentId: "../doc", assignmentId: "assignment", signerId: "signer")
+            _ = try await assignments.identityReview(
+                documentId: "../doc", assignmentId: "assignment", signerId: "signer")
             XCTFail("Expected ValidationError")
         } catch { XCTAssertTrue(error is ValidationError) }
         do {
@@ -130,8 +142,10 @@ final class IdentityVerificationTests: XCTestCase {
     }
 
     func testReviewDefaultsAndNullEvidenceDecode() throws {
-        let review = try JSONDecoder.assinafy.decode(SignerIdentityReview.self, from: Data(
-            #"{"expected":null,"document":null,"matches":null,"reviewed_by":null}"#.utf8))
+        let review = try JSONDecoder.assinafy.decode(
+            SignerIdentityReview.self,
+            from: Data(
+                #"{"expected":null,"document":null,"matches":null,"reviewed_by":null}"#.utf8))
         XCTAssertEqual(review.reasonCodes.count, 0)
         XCTAssertEqual(review.checks.count, 0)
         XCTAssertFalse(review.evidenceAvailable)
@@ -143,24 +157,33 @@ final class IdentityVerificationTests: XCTestCase {
     }
 
     func testPendingIdentityReviewIsReadyAndSignerFieldsDecode() async throws {
-        mock.stubEnvelope(["id": "doc", "name": "contract.pdf", "status": "pending_identity_review", "artifacts": ["original": "https://example.invalid/original.pdf"],
-                           "created_at": "2026-10-16", "updated_at": "2026-10-16"])
+        mock.stubEnvelope([
+            "id": "doc", "name": "contract.pdf", "status": "pending_identity_review",
+            "artifacts": ["original": "https://example.invalid/original.pdf"],
+            "created_at": "2026-10-16", "updated_at": "2026-10-16",
+        ])
         let document = try await DocumentResource(http: mock).waitUntilReady(documentId: "doc")
         XCTAssertEqual(document.status, .unknown)
         XCTAssertEqual(document.statusString, "pending_identity_review")
-        let data = Data(#"{"id":"s","full_name":"Signer","verification_method":"IdDocumentFaceMatchBasic","identity_verification_status":"InReview"}"#.utf8)
+        let data = Data(
+            #"{"id":"s","full_name":"Signer","verification_method":"IdDocumentFaceMatchBasic","identity_verification_status":"InReview"}"#
+                .utf8)
         let signer = try JSONDecoder.assinafy.decode(Signer.self, from: data)
         XCTAssertEqual(signer.verificationMethod, "IdDocumentFaceMatchBasic")
         XCTAssertNil(signer.verification)
         XCTAssertEqual(signer.identityVerificationStatus, "InReview")
-        XCTAssertEqual(try JSONDecoder.assinafy.decode(SignerSelfInfo.self, from: data).verificationMethod, "IdDocumentFaceMatchBasic")
+        XCTAssertEqual(
+            try JSONDecoder.assinafy.decode(SignerSelfInfo.self, from: data).verificationMethod,
+            "IdDocumentFaceMatchBasic")
     }
 
     func testEveryIdentityCompletionUsesMainQueueAndForwardsArguments() async {
         let signers = SignerResource(http: mock)
         mock.stubEnvelope(["id": "session", "url": "https://verify.example.invalid/c/session#t=synthetic"])
         let start = expectation(description: "start")
-        signers.startIdentityVerification(signerAccessCode: "code", payload: StartIdentityVerificationPayload(consent: true)) { session, error in
+        signers.startIdentityVerification(
+            signerAccessCode: "code", payload: StartIdentityVerificationPayload(consent: true)
+        ) { session, error in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertEqual(session?.id, "session")
             XCTAssertNil(error)
@@ -179,7 +202,9 @@ final class IdentityVerificationTests: XCTestCase {
         await fulfillment(of: [get], timeout: 2)
         mock.stub(response: APIResponse(data: Data([1]), statusCode: 200))
         let image = expectation(description: "image")
-        assignments.downloadIdentityReviewImage(documentId: "doc", assignmentId: "assignment", signerId: "signer", name: "face") { data, error in
+        assignments.downloadIdentityReviewImage(
+            documentId: "doc", assignmentId: "assignment", signerId: "signer", name: "face"
+        ) { data, error in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertEqual(data, Data([1]))
             XCTAssertNil(error)
@@ -190,16 +215,19 @@ final class IdentityVerificationTests: XCTestCase {
         let decide = expectation(description: "decision")
         assignments.reviewIdentityVerification(
             documentId: "doc", assignmentId: "assignment", signerId: "signer",
-            payload: ReviewIdentityVerificationPayload(decision: "Approved")) { review, error in
+            payload: ReviewIdentityVerificationPayload(decision: "Approved")
+        ) { review, error in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertEqual(review?.status, "Approved")
             XCTAssertNil(error)
             decide.fulfill()
         }
         await fulfillment(of: [decide], timeout: 2)
-        XCTAssertEqual(mock.allRequests.map(\.path), [
-            "/signers/identity-verification", reviewPath, reviewPath + "/images/face", reviewPath + "/review",
-        ])
+        XCTAssertEqual(
+            mock.allRequests.map(\.path),
+            [
+                "/signers/identity-verification", reviewPath, reviewPath + "/images/face", reviewPath + "/review",
+            ])
     }
 
     func testExplicitCompletionDeliversOnMainQueue() {

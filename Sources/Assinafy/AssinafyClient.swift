@@ -160,12 +160,13 @@ public final class AssinafyClientConfiguration: NSObject {
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while value.hasSuffix("/") { value.removeLast() }
         guard var components = URLComponents(string: value),
-              components.scheme?.caseInsensitiveCompare("https") == .orderedSame,
-              components.host?.isEmpty == false,
-              components.user == nil,
-              components.password == nil,
-              components.query == nil,
-              components.fragment == nil else {
+            components.scheme?.caseInsensitiveCompare("https") == .orderedSame,
+            components.host?.isEmpty == false,
+            components.user == nil,
+            components.password == nil,
+            components.query == nil,
+            components.fragment == nil
+        else {
             return nil
         }
         components.scheme = "https"
@@ -175,8 +176,9 @@ public final class AssinafyClientConfiguration: NSObject {
     private static func validateCredential(_ value: String?, name: String) throws {
         guard let value else { return }
         guard !value.isEmpty,
-              value.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
-              value.rangeOfCharacter(from: .controlCharacters) == nil else {
+            value.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+            value.rangeOfCharacter(from: .controlCharacters) == nil
+        else {
             throw ValidationError("\(name) is invalid")
         }
     }
@@ -184,10 +186,11 @@ public final class AssinafyClientConfiguration: NSObject {
     static func validateIdentifier(_ value: String, name: String) throws -> String {
         let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty,
-              value != ".",
-              value != "..",
-              value.rangeOfCharacter(from: .controlCharacters) == nil,
-              value.rangeOfCharacter(from: CharacterSet(charactersIn: "/\\?#")) == nil else {
+            value != ".",
+            value != "..",
+            value.rangeOfCharacter(from: .controlCharacters) == nil,
+            value.rangeOfCharacter(from: CharacterSet(charactersIn: "/\\?#")) == nil
+        else {
             throw ValidationError("\(name) is invalid")
         }
         return value
@@ -291,7 +294,8 @@ public final class AssinafyClient: NSObject {
         } catch {
             validationError = ValidationError(error.localizedDescription)
         }
-        let baseURL = AssinafyClientConfiguration.normalisedBaseURL(configuration.baseURL)
+        let baseURL =
+            AssinafyClientConfiguration.normalisedBaseURL(configuration.baseURL)
             ?? URL(string: AssinafyClientConfiguration.productionBaseURL)!
         var headers: [String: String] = [
             "Accept": "application/json",
@@ -314,41 +318,41 @@ public final class AssinafyClient: NSObject {
         self.http = http
         self.config = configuration
         let accountId = configuration.defaultAccountId
-        let logger    = configuration.logger
+        let logger = configuration.logger
         let sandboxCompatibility = baseURL.host?.caseInsensitiveCompare("sandbox.assinafy.com.br") == .orderedSame
-        documents   = DocumentResource(
+        documents = DocumentResource(
             http: http,
             defaultAccountId: accountId,
             logger: logger,
             usesSandboxCompatibility: sandboxCompatibility
         )
-        contracts   = ContractResource(http: http, defaultAccountId: accountId, logger: logger)
-        envelopes   = EnvelopeResource(http: http, defaultAccountId: accountId, logger: logger)
-        teams       = TeamResource(http: http, defaultAccountId: accountId, logger: logger)
-        signers     = SignerResource(http: http, defaultAccountId: accountId, logger: logger)
+        contracts = ContractResource(http: http, defaultAccountId: accountId, logger: logger)
+        envelopes = EnvelopeResource(http: http, defaultAccountId: accountId, logger: logger)
+        teams = TeamResource(http: http, defaultAccountId: accountId, logger: logger)
+        signers = SignerResource(http: http, defaultAccountId: accountId, logger: logger)
         assignments = AssignmentResource(
             http: http,
             defaultAccountId: accountId,
             logger: logger,
             usesSandboxCompatibility: sandboxCompatibility
         )
-        webhooks    = WebhookResource(http: http, defaultAccountId: accountId, logger: logger)
-        templates   = TemplateResource(http: http, defaultAccountId: accountId, logger: logger)
-        tags        = TagResource(
+        webhooks = WebhookResource(http: http, defaultAccountId: accountId, logger: logger)
+        templates = TemplateResource(http: http, defaultAccountId: accountId, logger: logger)
+        tags = TagResource(
             http: http,
             defaultAccountId: accountId,
             logger: logger,
             usesSandboxCompatibility: sandboxCompatibility
         )
-        workspaces  = WorkspaceResource(
+        workspaces = WorkspaceResource(
             http: http,
             defaultAccountId: accountId,
             logger: logger,
             usesSandboxCompatibility: sandboxCompatibility
         )
-        fields      = FieldResource(http: http, defaultAccountId: accountId, logger: logger)
-        auth        = AuthResource(http: http, defaultAccountId: accountId, logger: logger)
-        oauth       = OAuthResource(http: http, apiBaseURL: baseURL, logger: logger)
+        fields = FieldResource(http: http, defaultAccountId: accountId, logger: logger)
+        auth = AuthResource(http: http, defaultAccountId: accountId, logger: logger)
+        oauth = OAuthResource(http: http, apiBaseURL: baseURL, logger: logger)
         super.init()
     }
 
@@ -365,11 +369,12 @@ public final class AssinafyClient: NSObject {
         defaultAccountId: String? = nil,
         baseURL: String = AssinafyClientConfiguration.productionBaseURL
     ) {
-        self.init(configuration: AssinafyClientConfiguration(
-            apiKey: apiKey,
-            baseURL: baseURL,
-            defaultAccountId: defaultAccountId
-        ))
+        self.init(
+            configuration: AssinafyClientConfiguration(
+                apiKey: apiKey,
+                baseURL: baseURL,
+                defaultAccountId: defaultAccountId
+            ))
     }
 
     /// Creates a client authenticated with a bearer token.
@@ -381,10 +386,11 @@ public final class AssinafyClient: NSObject {
         token: String,
         defaultAccountId: String? = nil
     ) {
-        self.init(configuration: AssinafyClientConfiguration(
-            token: token,
-            defaultAccountId: defaultAccountId
-        ))
+        self.init(
+            configuration: AssinafyClientConfiguration(
+                token: token,
+                defaultAccountId: defaultAccountId
+            ))
     }
 
     // MARK: Internal test initialiser
@@ -393,19 +399,19 @@ public final class AssinafyClient: NSObject {
     init(http: HTTPClientProtocol, defaultAccountId: String? = nil, logger: Logger = NoopLogger()) {
         self.http = http
         self.config = AssinafyClientConfiguration(apiKey: "test", defaultAccountId: defaultAccountId)
-        documents   = DocumentResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        contracts   = ContractResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        envelopes   = EnvelopeResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        teams       = TeamResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        signers     = SignerResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        documents = DocumentResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        contracts = ContractResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        envelopes = EnvelopeResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        teams = TeamResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        signers = SignerResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         assignments = AssignmentResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        webhooks    = WebhookResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        templates   = TemplateResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        tags        = TagResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        workspaces  = WorkspaceResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        fields      = FieldResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        auth        = AuthResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
-        oauth       = OAuthResource(
+        webhooks = WebhookResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        templates = TemplateResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        tags = TagResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        workspaces = WorkspaceResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        fields = FieldResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        auth = AuthResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        oauth = OAuthResource(
             http: http,
             apiBaseURL: URL(string: AssinafyClientConfiguration.productionBaseURL)!,
             logger: logger
@@ -527,11 +533,14 @@ public final class AssinafyClient: NSObject {
         accountId: String?,
         completion: @escaping (DocumentUploadResponse?, Assignment?, Error?) -> Void
     ) {
-        documents.withCompletion({
-            try await self.uploadAndRequestSignatures(documentData: documentData, options: options, accountId: accountId)
-        }, completion: { result, error in
-            completion(result?.document, result?.assignment, error)
-        })
+        documents.withCompletion(
+            {
+                try await self.uploadAndRequestSignatures(
+                    documentData: documentData, options: options, accountId: accountId)
+            },
+            completion: { result, error in
+                completion(result?.document, result?.assignment, error)
+            })
     }
 
     /// Builds the browser URL that starts the social-login (OAuth) flow.
@@ -544,8 +553,9 @@ public final class AssinafyClient: NSObject {
     /// - Returns: The authorization URL, or `nil` if it cannot be constructed.
     @objc public func socialLoginAuthorizationURL(authClient: String) -> URL? {
         guard (try? config.validate()) != nil,
-              !authClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let baseURL = AssinafyClientConfiguration.normalisedBaseURL(config.baseURL) else {
+            !authClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            let baseURL = AssinafyClientConfiguration.normalisedBaseURL(config.baseURL)
+        else {
             return nil
         }
         let base = baseURL.absoluteString

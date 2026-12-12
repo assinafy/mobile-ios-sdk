@@ -12,7 +12,8 @@ public final class TemplateRole: NSObject {
     public let updatedAt: String?
 
     init(id: String, name: String, assignmentType: String? = nil, createdAt: String? = nil, updatedAt: String? = nil) {
-        self.id = id; self.name = name
+        self.id = id
+        self.name = name
         self.assignmentType = assignmentType
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -32,7 +33,7 @@ extension TemplateRole: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:   try c.decode(String.self, forKey: .id),
+            id: try c.decode(String.self, forKey: .id),
             name: try c.decode(String.self, forKey: .name),
             assignmentType: try c.decodeIfPresent(String.self, forKey: .assignmentType),
             createdAt: try decodeFlexibleOptionalString(from: c, forKey: .createdAt),
@@ -57,9 +58,11 @@ public final class TemplateFieldPlacement: NSObject {
     public let createdAt: String?
     public let updatedAt: String?
 
-    init(id: String, fieldId: String, roleId: String, label: String? = nil,
-         displaySettingsJSON: JSONValue? = nil, displaySettings: String? = nil,
-         createdAt: String? = nil, updatedAt: String? = nil) {
+    init(
+        id: String, fieldId: String, roleId: String, label: String? = nil,
+        displaySettingsJSON: JSONValue? = nil, displaySettings: String? = nil,
+        createdAt: String? = nil, updatedAt: String? = nil
+    ) {
         self.id = id
         self.fieldId = fieldId
         self.roleId = roleId
@@ -111,8 +114,10 @@ public final class TemplatePage: NSObject {
     public let downloadUrl: String
     public let fields: [TemplateFieldPlacement]
 
-    init(id: String, number: Int, height: Int, width: Int,
-         downloadUrl: String, fields: [TemplateFieldPlacement] = []) {
+    init(
+        id: String, number: Int, height: Int, width: Int,
+        downloadUrl: String, fields: [TemplateFieldPlacement] = []
+    ) {
         self.id = id
         self.number = number
         self.height = height
@@ -166,18 +171,26 @@ public final class TemplateListItem: NSObject {
     /// Tags applied to documents instantiated from this template.
     public let defaultDocumentTags: [Tag]
 
-    init(resource: String? = nil, id: String, name: String,
-         documentName: String? = nil, message: String? = nil,
-         status: String, accountId: String? = nil,
-         createdAt: String, updatedAt: String? = nil,
-         pages: [TemplatePage] = [], roles: [TemplateRole] = [], tags: [Tag] = [], defaultDocumentTags: [Tag] = []) {
+    init(
+        resource: String? = nil, id: String, name: String,
+        documentName: String? = nil, message: String? = nil,
+        status: String, accountId: String? = nil,
+        createdAt: String, updatedAt: String? = nil,
+        pages: [TemplatePage] = [], roles: [TemplateRole] = [], tags: [Tag] = [], defaultDocumentTags: [Tag] = []
+    ) {
         self.resource = resource
-        self.id = id; self.name = name
-        self.documentName = documentName; self.message = message
+        self.id = id
+        self.name = name
+        self.documentName = documentName
+        self.message = message
         self.status = status
-        self.accountId = accountId; self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.accountId = accountId
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
         self.defaultDocumentTags = defaultDocumentTags
-        self.pages = pages; self.roles = roles; self.tags = tags
+        self.pages = pages
+        self.roles = roles
+        self.tags = tags
     }
 }
 
@@ -196,18 +209,18 @@ extension TemplateListItem: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:     try c.decodeIfPresent(String.self, forKey: .resource),
-            id:           try c.decode(String.self,          forKey: .id),
-            name:         try c.decode(String.self,          forKey: .name),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
             documentName: try c.decodeIfPresent(String.self, forKey: .documentName),
-            message:      try c.decodeIfPresent(String.self, forKey: .message),
-            status:       try c.decode(String.self,          forKey: .status),
-            accountId:    try c.decodeIfPresent(String.self, forKey: .accountId),
-            createdAt:    try decodeFlexibleString(from: c, forKey: .createdAt),
-            updatedAt:    try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
-            pages:        try c.decodeIfPresent([TemplatePage].self, forKey: .pages) ?? [],
-            roles:        try c.decodeIfPresent([TemplateRole].self, forKey: .roles) ?? [],
-            tags:         try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
+            message: try c.decodeIfPresent(String.self, forKey: .message),
+            status: try c.decode(String.self, forKey: .status),
+            accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
+            updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
+            pages: try c.decodeIfPresent([TemplatePage].self, forKey: .pages) ?? [],
+            roles: try c.decodeIfPresent([TemplateRole].self, forKey: .roles) ?? [],
+            tags: try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
             defaultDocumentTags: try c.decodeIfPresent([Tag].self, forKey: .defaultDocumentTags) ?? []
         )
     }
@@ -235,19 +248,25 @@ public final class TemplateDetails: NSObject {
     public let createdAt: String
     public let updatedAt: String?
 
-    init(resource: String? = nil, id: String, name: String, status: String, accountId: String? = nil,
-         documentName: String? = nil, message: String? = nil,
-         roles: [TemplateRole]? = nil, pages: [TemplatePage] = [], tags: [Tag] = [],
-         defaultDocumentTags: [Tag] = [], createdAt: String, updatedAt: String? = nil) {
+    init(
+        resource: String? = nil, id: String, name: String, status: String, accountId: String? = nil,
+        documentName: String? = nil, message: String? = nil,
+        roles: [TemplateRole]? = nil, pages: [TemplatePage] = [], tags: [Tag] = [],
+        defaultDocumentTags: [Tag] = [], createdAt: String, updatedAt: String? = nil
+    ) {
         self.resource = resource
-        self.id = id; self.name = name; self.status = status
+        self.id = id
+        self.name = name
+        self.status = status
         self.accountId = accountId
-        self.documentName = documentName; self.message = message
+        self.documentName = documentName
+        self.message = message
         self.roles = roles
         self.pages = pages
         self.tags = tags
         self.defaultDocumentTags = defaultDocumentTags
-        self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 
@@ -266,19 +285,19 @@ extension TemplateDetails: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:     try c.decodeIfPresent(String.self,          forKey: .resource),
-            id:           try c.decode(String.self,                  forKey: .id),
-            name:         try c.decode(String.self,                  forKey: .name),
-            status:       try c.decode(String.self,                  forKey: .status),
-            accountId:    try c.decodeIfPresent(String.self,         forKey: .accountId),
-            documentName: try c.decodeIfPresent(String.self,         forKey: .documentName),
-            message:      try c.decodeIfPresent(String.self,         forKey: .message),
-            roles:        try c.decodeIfPresent([TemplateRole].self, forKey: .roles),
-            pages:        try c.decodeIfPresent([TemplatePage].self, forKey: .pages) ?? [],
-            tags:         try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            status: try c.decode(String.self, forKey: .status),
+            accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            documentName: try c.decodeIfPresent(String.self, forKey: .documentName),
+            message: try c.decodeIfPresent(String.self, forKey: .message),
+            roles: try c.decodeIfPresent([TemplateRole].self, forKey: .roles),
+            pages: try c.decodeIfPresent([TemplatePage].self, forKey: .pages) ?? [],
+            tags: try c.decodeIfPresent([Tag].self, forKey: .tags) ?? [],
             defaultDocumentTags: try c.decodeIfPresent([Tag].self, forKey: .defaultDocumentTags) ?? [],
-            createdAt:    try decodeFlexibleString(from: c, forKey: .createdAt),
-            updatedAt:    try decodeFlexibleOptionalString(from: c, forKey: .updatedAt)
+            createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
+            updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt)
         )
     }
 }
@@ -316,8 +335,11 @@ public final class TemplateSigner: NSObject, Encodable {
         notificationMethods: [String]? = nil,
         step: NSNumber? = nil
     ) {
-        self.email = nil; self.name = nil; self.whatsappPhoneNumber = nil
-        self.roleId = roleId; self.id = id
+        self.email = nil
+        self.name = nil
+        self.whatsappPhoneNumber = nil
+        self.roleId = roleId
+        self.id = id
         self.verificationMethod = verificationMethod
         self.notificationMethods = notificationMethods
         self.step = step
@@ -335,8 +357,11 @@ public final class TemplateSigner: NSObject, Encodable {
         notificationMethods: [String]? = nil,
         step: NSNumber? = nil
     ) {
-        self.roleId = roleId; self.id = nil
-        self.email = email; self.name = name; self.whatsappPhoneNumber = whatsappPhoneNumber
+        self.roleId = roleId
+        self.id = nil
+        self.email = email
+        self.name = name
+        self.whatsappPhoneNumber = whatsappPhoneNumber
         self.verificationMethod = verificationMethod
         self.notificationMethods = notificationMethods
         self.step = step
@@ -377,8 +402,8 @@ public final class TemplateSigner: NSObject, Encodable {
     enum CodingKeys: String, CodingKey {
         case id, email, name, embedded
         case whatsappPhoneNumber = "whatsapp_phone_number"
-        case roleId              = "role_id"
-        case verificationMethod  = "verification_method"
+        case roleId = "role_id"
+        case verificationMethod = "verification_method"
         case notificationMethods = "notification_methods"
         case step
     }
@@ -411,9 +436,10 @@ extension TemplateSigner {
             throw ValidationError("Signing steps must be integers")
         }
         if embedded,
-           let verificationMethod,
-           verificationMethod != SignerVerificationMethod.email.rawValue,
-           verificationMethod != SignerVerificationMethod.whatsapp.rawValue {
+            let verificationMethod,
+            verificationMethod != SignerVerificationMethod.email.rawValue,
+            verificationMethod != SignerVerificationMethod.whatsapp.rawValue
+        {
             throw ValidationError("Embedded signers require Email or Whatsapp verification")
         }
         if let id {
@@ -526,7 +552,9 @@ public final class CreateDocumentFromTemplateOptions: NSObject {
         editorFields: [TemplateEditorField] = [],
         tags: [String] = []
     ) {
-        self.name = name; self.message = message; self.expiresAt = expiresAt
+        self.name = name
+        self.message = message
+        self.expiresAt = expiresAt
         self.editorFields = editorFields
         self.tags = tags
     }

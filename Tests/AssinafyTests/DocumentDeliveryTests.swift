@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class DocumentDeliveryTests: XCTestCase {
@@ -15,7 +16,9 @@ final class DocumentDeliveryTests: XCTestCase {
         XCTAssertEqual(body, ["watcher_ids": ["s"]])
         mock.stubEnvelopeList([])
         _ = try await resource.setWatchers(documentId: "d", watcherIds: [])
-        XCTAssertEqual(try JSONDecoder().decode([String: [String]].self, from: XCTUnwrap(mock.lastRequest?.body)), ["watcher_ids": []])
+        XCTAssertEqual(
+            try JSONDecoder().decode([String: [String]].self, from: XCTUnwrap(mock.lastRequest?.body)),
+            ["watcher_ids": []])
         mock.stubEnvelopeList([])
         _ = try await resource.watchers(documentId: "d")
         XCTAssertEqual(mock.lastRequest?.method, .get)
@@ -23,16 +26,24 @@ final class DocumentDeliveryTests: XCTestCase {
         let capacities = try await resource.signerCapacities(documentId: "d")
         XCTAssertEqual(capacities.first?.signAs, "Witness")
         XCTAssertEqual(mock.lastRequest?.path, "/documents/d/signer-capacities")
-        mock.stubEnvelopeList([["signer_id": "s", "notification_history": [[
-            "event": "signature_requested", "status": "sent", "sent_at": "2099-01-01T12:00:00Z",
-            "delivered_at": "2099-01-01T12:00:05Z", "opened_at": NSNull(),
-        ]]]])
+        mock.stubEnvelopeList([
+            [
+                "signer_id": "s",
+                "notification_history": [
+                    [
+                        "event": "signature_requested", "status": "sent", "sent_at": "2099-01-01T12:00:00Z",
+                        "delivered_at": "2099-01-01T12:00:05Z", "opened_at": NSNull(),
+                    ]
+                ],
+            ]
+        ])
         let history = try await resource.notificationHistory(documentId: "d")
         XCTAssertEqual(mock.lastRequest?.path, "/documents/d/notification-history")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
         XCTAssertEqual(history.first?.notificationHistory.first?.deliveredAt, "2099-01-01T12:00:05Z")
         XCTAssertNil(history.first?.notificationHistory.first?.openedAt)
-        let old = try JSONDecoder.assinafy.decode(SignerNotificationHistory.self, from: Data(#"{"event":"sent","status":"sent"}"#.utf8))
+        let old = try JSONDecoder.assinafy.decode(
+            SignerNotificationHistory.self, from: Data(#"{"event":"sent","status":"sent"}"#.utf8))
         XCTAssertNil(old.deliveredAt)
         XCTAssertNil(old.openedAt)
     }
@@ -67,8 +78,10 @@ final class DocumentDeliveryTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/envelopes/env/signers/s/estimate-resend-cost")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
-        mock.stubEnvelope(["id": "delivery", "event": "webhook_test", "kind": "manual", "delivered": false, "duration_ms": 123,
-                           "payload": NSNull(), "origin": NSNull(), "attempt": 1, "will_retry": false])
+        mock.stubEnvelope([
+            "id": "delivery", "event": "webhook_test", "kind": "manual", "delivered": false, "duration_ms": 123,
+            "payload": NSNull(), "origin": NSNull(), "attempt": 1, "will_retry": false,
+        ])
         let delivery = try await client.webhooks.testEndpoint(endpointId: "endpoint")
         XCTAssertEqual(delivery.kind, "manual")
         XCTAssertEqual(delivery.durationMilliseconds?.intValue, 123)

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 /// Contract tests that pin HTTP methods, paths, payloads, and response decoding.
@@ -12,7 +13,8 @@ final class ContractEndpointTests: XCTestCase {
 
     private func body(_ request: APIRequest?) -> [String: Any] {
         guard let data = request?.body,
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return [:] }
         return json
     }
 
@@ -84,10 +86,16 @@ final class ContractEndpointTests: XCTestCase {
     func testCurrentUserUsesUsersSelf() async throws {
         let resource = AuthResource(http: mock, defaultAccountId: nil)
         mock.stubEnvelope([
-            "user": ["id": "u1", "name": "Bill", "email": "bill@example.invalid",
-                     "created_at": "2026-01-01", "is_password_set": true],
-            "accounts": [["id": "a1", "name": "Acme", "roles": ["owner"],
-                          "is_delete_allowed": true, "created_at": "2026-01-01"]],
+            "user": [
+                "id": "u1", "name": "Bill", "email": "bill@example.invalid",
+                "created_at": "2026-01-01", "is_password_set": true,
+            ],
+            "accounts": [
+                [
+                    "id": "a1", "name": "Acme", "roles": ["owner"],
+                    "is_delete_allowed": true, "created_at": "2026-01-01",
+                ]
+            ],
         ])
         let me = try await resource.currentUser()
         XCTAssertEqual(mock.lastRequest?.path, "/users/self")
@@ -136,11 +144,13 @@ final class ContractEndpointTests: XCTestCase {
         XCTAssertEqual(changed.email, "user@example.invalid")
         XCTAssertEqual(requested.email, "user@example.invalid")
         XCTAssertEqual(reset.email, "user@example.invalid")
-        XCTAssertEqual(mock.allRequests.map(\.path), [
-            "/authentication/change-password",
-            "/authentication/request-password-reset",
-            "/authentication/reset-password",
-        ])
+        XCTAssertEqual(
+            mock.allRequests.map(\.path),
+            [
+                "/authentication/change-password",
+                "/authentication/request-password-reset",
+                "/authentication/reset-password",
+            ])
     }
 
     func testLinkSocialLoginPostsProviderAndToken() async throws {
@@ -164,11 +174,13 @@ final class ContractEndpointTests: XCTestCase {
     }
 
     func testSocialLoginAuthorizationURL() {
-        let client = AssinafyClient(apiKey: "k", defaultAccountId: "acc",
-                                    baseURL: "https://sandbox.assinafy.com.br/v1")
+        let client = AssinafyClient(
+            apiKey: "k", defaultAccountId: "acc",
+            baseURL: "https://sandbox.assinafy.com.br/v1")
         let url = client.socialLoginAuthorizationURL(authClient: "google")
-        XCTAssertEqual(url?.absoluteString,
-                       "https://sandbox.assinafy.com.br/v1/auth/authenticate?authclient=google")
+        XCTAssertEqual(
+            url?.absoluteString,
+            "https://sandbox.assinafy.com.br/v1/auth/authenticate?authclient=google")
     }
 
     // MARK: - Workspace logo & stats
@@ -192,22 +204,24 @@ final class ContractEndpointTests: XCTestCase {
 
     func testWorkspaceStatsUsesStatsEndpoint() async throws {
         let resource = WorkspaceResource(http: mock, defaultAccountId: "acc")
-        mock.stubEnvelopeList([[
-            "period": "2026-06",
-            "documents_uploaded": 3,
-            "documents_sent": 2,
-            "signature_requests": 5,
-            "signature_requests_notification_bypass": 1,
-            "signature_requests_notification_email": 4,
-            "signature_requests_notification_whatsapp": 2,
-            "signature_requests_verification_bypass": 1,
-            "signature_requests_verification_email": 2,
-            "signature_requests_verification_whatsapp": 1,
-            "signature_requests_verification_digital_certificate": 1,
-            "signature_requests_viewed": 4,
-            "signature_requests_completed": 3,
-            "documents_certified": 2,
-        ]])
+        mock.stubEnvelopeList([
+            [
+                "period": "2026-06",
+                "documents_uploaded": 3,
+                "documents_sent": 2,
+                "signature_requests": 5,
+                "signature_requests_notification_bypass": 1,
+                "signature_requests_notification_email": 4,
+                "signature_requests_notification_whatsapp": 2,
+                "signature_requests_verification_bypass": 1,
+                "signature_requests_verification_email": 2,
+                "signature_requests_verification_whatsapp": 1,
+                "signature_requests_verification_digital_certificate": 1,
+                "signature_requests_viewed": 4,
+                "signature_requests_completed": 3,
+                "documents_certified": 2,
+            ]
+        ])
         let rows = try await resource.stats(params: AccountStatsParams(granularity: "monthly"))
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/stats")
         XCTAssertEqual(rows.first?.period, "2026-06")
@@ -240,13 +254,15 @@ final class ContractEndpointTests: XCTestCase {
             "needs_extra_document": true,
             "extra_document_cost": 1.0,
             "total_credits": 1.9,
-            "breakdown": [[
-                "code": "NotificationWhatsapp",
-                "name": "Whatsapp Notification",
-                "cost": 0.9,
-                "quantity": 2,
-                "unit_cost": 0.45,
-            ]],
+            "breakdown": [
+                [
+                    "code": "NotificationWhatsapp",
+                    "name": "Whatsapp Notification",
+                    "cost": 0.9,
+                    "quantity": 2,
+                    "unit_cost": 0.45,
+                ]
+            ],
             "document_balance": 0,
             "credit_balance": 10,
             "has_sufficient_resources": true,
@@ -314,13 +330,15 @@ final class ContractEndpointTests: XCTestCase {
     }
 
     func testDynamicResponseFieldsPreserveJSONAndCompatibilityStrings() throws {
-        let activityJSON = #"{"id":1,"event":"updated","message":"ok","origin":{"type":"user"},"payload":[true,2],"created_at":"2026-01-01"}"#
+        let activityJSON =
+            #"{"id":1,"event":"updated","message":"ok","origin":{"type":"user"},"payload":[true,2],"created_at":"2026-01-01"}"#
         let activity = try JSONDecoder.assinafy.decode(
             DocumentActivity.self,
             from: Data(activityJSON.utf8)
         )
         guard case .object(let origin)? = activity.originJSON?.storage,
-              case .array(let payload)? = activity.payloadJSON?.storage else {
+            case .array(let payload)? = activity.payloadJSON?.storage
+        else {
             return XCTFail("Expected activity JSON values")
         }
         XCTAssertEqual(origin["type"], JSONValue(.string("user")))
@@ -359,10 +377,13 @@ final class ContractEndpointTests: XCTestCase {
     func testUploadSignatureReuseAddsQueryFlag() async throws {
         let resource = SignerResource(http: mock, defaultAccountId: "acc")
         mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 200))
-        try await resource.uploadSignature(signerAccessCode: "code", type: .signature,
-                                           imageData: Data([0x89, 0x50, 0x4E, 0x47,
-                                                            0x0D, 0x0A, 0x1A, 0x0A]),
-                                           reuse: true)
+        try await resource.uploadSignature(
+            signerAccessCode: "code", type: .signature,
+            imageData: Data([
+                0x89, 0x50, 0x4E, 0x47,
+                0x0D, 0x0A, 0x1A, 0x0A,
+            ]),
+            reuse: true)
         let items = mock.lastRequest?.queryItems ?? []
         XCTAssertTrue(items.contains(URLQueryItem(name: "reuse", value: "true")))
     }
@@ -376,17 +397,20 @@ final class ContractEndpointTests: XCTestCase {
                 .signer(id: "s1", verification: .email, notifications: [.email], step: 1),
                 .signer(id: "s2", verification: .whatsapp, notifications: [.whatsapp], step: 2),
                 .signer(id: "s3", verification: .digitalCertificate, notifications: [.whatsapp], step: 3),
-                .descriptor(id: "s4", verificationMethod: "IdDocumentFaceMatchBasic", notificationMethods: ["Email"], step: 4),
+                .descriptor(
+                    id: "s4", verificationMethod: "IdDocumentFaceMatchBasic", notificationMethods: ["Email"], step: 4),
             ]
         )
         let body = try buildAssignmentBody(payload)
-        let json = try JSONSerialization.jsonObject(
-            with: try JSONEncoder.assinafy.encode(body)
-        ) as? [String: Any]
+        let json =
+            try JSONSerialization.jsonObject(
+                with: try JSONEncoder.assinafy.encode(body)
+            ) as? [String: Any]
         let signers = try XCTUnwrap(json?["signers"] as? [[String: Any]])
 
-        XCTAssertEqual(signers.map { $0["verification_method"] as? String },
-                       ["Email", "Whatsapp", "DigitalCertificate", "IdDocumentFaceMatchBasic"])
+        XCTAssertEqual(
+            signers.map { $0["verification_method"] as? String },
+            ["Email", "Whatsapp", "DigitalCertificate", "IdDocumentFaceMatchBasic"])
         XCTAssertEqual(signers[2]["notification_methods"] as? [String], ["Whatsapp"])
         XCTAssertEqual(signers.map { $0["step"] as? Int }, [1, 2, 3, 4])
     }
@@ -399,9 +423,10 @@ final class ContractEndpointTests: XCTestCase {
             notifications: [.whatsapp],
             step: 1
         )
-        let json = try JSONSerialization.jsonObject(
-            with: try JSONEncoder.assinafy.encode(signer)
-        ) as? [String: Any]
+        let json =
+            try JSONSerialization.jsonObject(
+                with: try JSONEncoder.assinafy.encode(signer)
+            ) as? [String: Any]
         XCTAssertEqual(json?["role_id"] as? String, "role1")
         XCTAssertEqual(json?["verification_method"] as? String, "DigitalCertificate")
         XCTAssertEqual(json?["notification_methods"] as? [String], ["Whatsapp"])
@@ -420,17 +445,23 @@ final class ContractEndpointTests: XCTestCase {
     }
 
     func testSignerDecodesTypedVerificationAndIgnoresUnknownValues() throws {
-        let known = try JSONDecoder.assinafy.decode(Signer.self, from: Data("""
-        {"id":"s1","full_name":"Ana","email":"ana@example.invalid",
-         "verification_method":"DigitalCertificate","notification_methods":["Email","Whatsapp"]}
-        """.utf8))
+        let known = try JSONDecoder.assinafy.decode(
+            Signer.self,
+            from: Data(
+                """
+                {"id":"s1","full_name":"Ana","email":"ana@example.invalid",
+                 "verification_method":"DigitalCertificate","notification_methods":["Email","Whatsapp"]}
+                """.utf8))
         XCTAssertEqual(known.verification, .digitalCertificate)
         XCTAssertEqual(known.notifications, [.email, .whatsapp])
 
-        let unknown = try JSONDecoder.assinafy.decode(Signer.self, from: Data("""
-        {"id":"s2","full_name":"Ana","email":"ana@example.invalid",
-         "verification_method":"Telepathy","notification_methods":["Email","Telegram"]}
-        """.utf8))
+        let unknown = try JSONDecoder.assinafy.decode(
+            Signer.self,
+            from: Data(
+                """
+                {"id":"s2","full_name":"Ana","email":"ana@example.invalid",
+                 "verification_method":"Telepathy","notification_methods":["Email","Telegram"]}
+                """.utf8))
         XCTAssertNil(unknown.verification, "an unknown method decodes to nil, not a crash")
         XCTAssertEqual(unknown.notifications, [.email])
         XCTAssertEqual(unknown.verificationMethod, "Telepathy", "the raw value is still readable")

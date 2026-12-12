@@ -27,10 +27,10 @@ public protocol AssinafyErrorProtocol: Error {
 /// `rateLimitRemaining`, `rateLimitReset` and `retryAfter` (integers) when the
 /// response carried the matching rate-limit headers.
 @objc public final class ASFErrorDomain: NSObject {
-    @objc public static let api        = "com.assinafy.sdk.APIError"
+    @objc public static let api = "com.assinafy.sdk.APIError"
     @objc public static let validation = "com.assinafy.sdk.ValidationError"
-    @objc public static let network    = "com.assinafy.sdk.NetworkError"
-    @objc public static let sdk        = "com.assinafy.sdk.SDKError"
+    @objc public static let network = "com.assinafy.sdk.NetworkError"
+    @objc public static let sdk = "com.assinafy.sdk.SDKError"
     @objc public static let mfaRequired = "com.assinafy.sdk.MFARequired"
 }
 
@@ -101,12 +101,14 @@ public struct APIError: AssinafyErrorProtocol, LocalizedError {
     /// include a valid `restrictions` payload.
     public var workspaceDeletionRestrictions: [WorkspaceDeletionRestriction] {
         guard let object = responseData as? [String: Any],
-              let values = object["restrictions"] as? [[String: Any]] else {
+            let values = object["restrictions"] as? [[String: Any]]
+        else {
             return []
         }
         return values.compactMap { value in
             guard let code = value["code"] as? String,
-                  let message = value["message"] as? String else { return nil }
+                let message = value["message"] as? String
+            else { return nil }
             return WorkspaceDeletionRestriction(
                 code: code,
                 message: message,
@@ -126,8 +128,9 @@ public struct APIError: AssinafyErrorProtocol, LocalizedError {
     static func from(statusCode: Int, responseData: Any?) -> APIError {
         let msg: String
         if let data = responseData as? [String: Any],
-           let value = (data["message"] as? String) ?? (data["error"] as? String),
-           !value.isEmpty {
+            let value = (data["message"] as? String) ?? (data["error"] as? String),
+            !value.isEmpty
+        {
             msg = value
         } else if let value = responseData as? String, !value.isEmpty {
             msg = value

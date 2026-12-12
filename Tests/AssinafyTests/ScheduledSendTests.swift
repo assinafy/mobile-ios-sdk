@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class ScheduledSendTests: XCTestCase {
@@ -36,7 +37,8 @@ final class ScheduledSendTests: XCTestCase {
         XCTAssertEqual(body.signers?[0].signAs, "Witness")
         let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(wire["send_at"] as? String, "2099-01-02T00:00:00Z")
-        var envelope = CreateEnvelopePayload(name: "Later", signers: [.id("signer")], documents: [.init(id: "doc", signerIds: ["signer"])])
+        var envelope = CreateEnvelopePayload(
+            name: "Later", signers: [.id("signer")], documents: [.init(id: "doc", signerIds: ["signer"])])
         envelope.reminder = .daily
         envelope.maxTotalCredits = payload.maxTotalCredits
         mock.stubEnvelope(scheduled)
@@ -52,8 +54,10 @@ final class ScheduledSendTests: XCTestCase {
     func testListCancelAndSendRoutesAndFailureRemainVisible() async throws {
         let mock = MockHTTPClient()
         let resource = AssignmentResource(http: mock, defaultAccountId: "acc")
-        mock.stubEnvelopeList([scheduled], headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 3, total: 4, pageCount: 2))
-        let page = try await resource.listScheduledSends(params: ListParams(page: 2, perPage: 3, extra: ["document_id": "doc"]))
+        mock.stubEnvelopeList(
+            [scheduled], headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 3, total: 4, pageCount: 2))
+        let page = try await resource.listScheduledSends(
+            params: ListParams(page: 2, perPage: 3, extra: ["document_id": "doc"]))
         XCTAssertEqual(page.meta?.currentPage, 2)
         XCTAssertEqual(page.data.first?.documentIds, ["doc"])
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/scheduled-sends")
@@ -66,7 +70,9 @@ final class ScheduledSendTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/scheduled-sends/scheduled/cancel")
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
-        mock.stub(error: APIError(statusCode: 409, message: "Ceiling exceeded", responseData: ["code": "CreditCeilingExceeded"]))
+        mock.stub(
+            error: APIError(
+                statusCode: 409, message: "Ceiling exceeded", responseData: ["code": "CreditCeilingExceeded"]))
         do {
             _ = try await resource.sendScheduledSend(scheduledSendId: "scheduled")
             XCTFail("Expected the server refusal")
@@ -77,7 +83,8 @@ final class ScheduledSendTests: XCTestCase {
         response["status"] = "failed"
         response["failure_reason"] = "The author left the workspace"
         response["next_attempt_at"] = "2099-01-03T00:00:00Z"
-        let failed = try JSONDecoder.assinafy.decode(ScheduledSend.self, from: JSONSerialization.data(withJSONObject: response))
+        let failed = try JSONDecoder.assinafy.decode(
+            ScheduledSend.self, from: JSONSerialization.data(withJSONObject: response))
         XCTAssertEqual(failed.failureReason, "The author left the workspace")
         XCTAssertEqual(failed.nextAttemptAt, "2099-01-03T00:00:00Z")
     }
@@ -87,13 +94,17 @@ final class ScheduledSendTests: XCTestCase {
         let client = AssinafyClient(http: mock, defaultAccountId: "acc")
         let payload = CreateAssignmentPayload.withSignerIds(["s"])
         do {
-            _ = try await client.assignments.schedule(documentId: "doc", payload: payload, sendAt: Date(timeIntervalSince1970: .infinity))
+            _ = try await client.assignments.schedule(
+                documentId: "doc", payload: payload, sendAt: Date(timeIntervalSince1970: .infinity))
             XCTFail("Expected date validation")
         } catch is ValidationError {}
         XCTAssertTrue(mock.allRequests.isEmpty)
         mock.stubEnvelope(scheduled)
         let done = expectation(description: "assignment schedule main queue")
-        client.assignments.schedule(documentId: "doc", payloadJSON: Data(#"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"}]}"#.utf8), sendAt: sendAt) { value, error in
+        client.assignments.schedule(
+            documentId: "doc",
+            payloadJSON: Data(#"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"}]}"#.utf8), sendAt: sendAt
+        ) { value, error in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertEqual(value?.id, "scheduled")
             XCTAssertNil(error)
@@ -102,7 +113,11 @@ final class ScheduledSendTests: XCTestCase {
         await fulfillment(of: [done], timeout: 5)
         mock.stubEnvelope(scheduled)
         let envelopeDone = expectation(description: "envelope schedule main queue")
-        client.envelopes.schedule(payloadJSON: Data(#"{"name":"Later","signers":[{"id":"s"}],"documents":[{"id":"doc","signer_ids":["s"]}]}"#.utf8), sendAt: sendAt, accountId: nil) { value, error in
+        client.envelopes.schedule(
+            payloadJSON: Data(
+                #"{"name":"Later","signers":[{"id":"s"}],"documents":[{"id":"doc","signer_ids":["s"]}]}"#.utf8),
+            sendAt: sendAt, accountId: nil
+        ) { value, error in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertNotNil(value)
             XCTAssertNil(error)
@@ -112,7 +127,8 @@ final class ScheduledSendTests: XCTestCase {
     }
 
     func testCapacityRoundTripAndEstimation() throws {
-        let json = Data(#"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"},{"id":"t","sign_as":null}]}"#.utf8)
+        let json = Data(
+            #"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"},{"id":"t","sign_as":null}]}"#.utf8)
         var payload = try CreateAssignmentPayload(jsonData: json)
         XCTAssertEqual(payload.signerCapacities, ["s": "Witness"])
         let wire = try JSONEncoder.assinafy.encode(buildAssignmentBody(payload))
@@ -121,6 +137,10 @@ final class ScheduledSendTests: XCTestCase {
         payload.signerCapacities["unknown"] = "Sign"
         XCTAssertThrowsError(try buildAssignmentBody(payload))
         XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
-        XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: Data(#"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"},{"id":"s","sign_as":"Party"}]}"#.utf8)))
+        XCTAssertThrowsError(
+            try CreateAssignmentPayload(
+                jsonData: Data(
+                    #"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"},{"id":"s","sign_as":"Party"}]}"#
+                        .utf8)))
     }
 }

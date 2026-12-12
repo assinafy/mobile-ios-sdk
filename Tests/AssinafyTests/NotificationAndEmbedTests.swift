@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class NotificationAndEmbedTests: XCTestCase {
@@ -16,7 +17,8 @@ final class NotificationAndEmbedTests: XCTestCase {
         check(.get, "notification-policy")
         XCTAssertEqual(result.events["SignerSigned"], false)
         mock.stubEnvelope(policy)
-        _ = try await workspace.updateNotificationPolicy(payload: .init(events: ["SignerSigned": false], ownersReceiveAll: false))
+        _ = try await workspace.updateNotificationPolicy(
+            payload: .init(events: ["SignerSigned": false], ownersReceiveAll: false))
         check(.put, "notification-policy")
         let body = try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Any]
         XCTAssertEqual(body?["owners_receive_all"] as? Bool, false)
@@ -35,12 +37,15 @@ final class NotificationAndEmbedTests: XCTestCase {
         mock.stubEnvelopeList([])
         try await workspace.deleteEmbedOrigin(originId: "o")
         check(.delete, "embed-origins/o")
-        mock.stubEnvelope(["id": "a", "name": "Workspace", "created_at": "2026-11-11", "signing_features": ["Embed": true]])
+        mock.stubEnvelope([
+            "id": "a", "name": "Workspace", "created_at": "2026-11-11", "signing_features": ["Embed": true],
+        ])
         let account = try await workspace.get(workspaceId: "a", expand: ["signing_features"])
         XCTAssertEqual(account.signingFeatures?["Embed"], true)
         XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "expand", value: "signing_features")])
         mock.stubEnvelope(["url": "https://app.example.invalid/embed/secret", "expires_at": "2026-11-11T12:05:00Z"])
-        let session = try await AssignmentResource(http: mock).createEmbedSession(documentId: "d", assignmentId: "as", signerId: "s")
+        let session = try await AssignmentResource(http: mock).createEmbedSession(
+            documentId: "d", assignmentId: "as", signerId: "s")
         XCTAssertEqual(session.expiresAt, "2026-11-11T12:05:00Z")
         XCTAssertEqual(mock.lastRequest?.path, "/documents/d/assignments/as/signers/s/embed-sessions")
         XCTAssertEqual(mock.lastRequest?.method, .post)
@@ -49,7 +54,11 @@ final class NotificationAndEmbedTests: XCTestCase {
 
     func testUsageRetainsExactAndUnlimitedBalances() async throws {
         let mock = MockHTTPClient()
-        mock.stub(response: APIResponse(data: Data(#"{"status":200,"data":{"plan":null,"documents_renewal_date":null,"balances":{"credits":{"balance":12.34,"limit":null,"spent":0.01}}}}"#.utf8), statusCode: 200))
+        mock.stub(
+            response: APIResponse(
+                data: Data(
+                    #"{"status":200,"data":{"plan":null,"documents_renewal_date":null,"balances":{"credits":{"balance":12.34,"limit":null,"spent":0.01}}}}"#
+                        .utf8), statusCode: 200))
         let usage = try await WorkspaceResource(http: mock, defaultAccountId: "a").usage()
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/a/usage")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
@@ -68,7 +77,7 @@ final class NotificationAndEmbedTests: XCTestCase {
             "https://user@example.invalid",
             "https://*.example.invalid",
             "https://example.invalid?query=1",
-            "https://example.invalid#fragment"
+            "https://example.invalid#fragment",
         ]
 
         for origin in invalid {
@@ -102,8 +111,10 @@ final class NotificationAndEmbedTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
         let count = mock.allRequests.count
-        do { _ = try await auth.updatePushPreferences(preferences: [:]); XCTFail() }
-        catch { XCTAssertTrue(error is ValidationError) }
+        do {
+            _ = try await auth.updatePushPreferences(preferences: [:])
+            XCTFail()
+        } catch { XCTAssertTrue(error is ValidationError) }
         XCTAssertEqual(mock.allRequests.count, count)
     }
 }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 private final class SequenceHTTPClient: HTTPClientProtocol, @unchecked Sendable {
@@ -178,17 +179,22 @@ final class DocumentResourceTests: XCTestCase {
     }
 
     func testActivitiesRetainPaginationAndForwardSort() async throws {
-        mock.stubEnvelopeList([
-            ["id": 21, "event": "document_uploaded", "message": "Uploaded", "created_at": "2026-10-28T12:00:00Z"],
-        ], headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 20, total: 21, pageCount: 2))
-        let result = try await resource.activities(documentId: "doc1", params: ListParams(page: 2, perPage: 20, sort: "id"))
+        mock.stubEnvelopeList(
+            [
+                ["id": 21, "event": "document_uploaded", "message": "Uploaded", "created_at": "2026-10-28T12:00:00Z"]
+            ], headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 20, total: 21, pageCount: 2))
+        let result = try await resource.activities(
+            documentId: "doc1", params: ListParams(page: 2, perPage: 20, sort: "id"))
         XCTAssertEqual(result.data.first?.id, 21)
         XCTAssertEqual(result.meta?.currentPage, 2)
         XCTAssertEqual(result.meta?.total, 21)
         XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1/activities")
-        XCTAssertEqual(mock.lastRequest?.queryItems, [
-            URLQueryItem(name: "page", value: "2"), URLQueryItem(name: "per-page", value: "20"), URLQueryItem(name: "sort", value: "id"),
-        ])
+        XCTAssertEqual(
+            mock.lastRequest?.queryItems,
+            [
+                URLQueryItem(name: "page", value: "2"), URLQueryItem(name: "per-page", value: "20"),
+                URLQueryItem(name: "sort", value: "id"),
+            ])
         mock.stubEnvelopeList([])
         _ = try await resource.activities(documentId: "doc1")
         XCTAssertNil(mock.lastRequest?.queryItems)
@@ -411,8 +417,9 @@ final class DocumentResourceTests: XCTestCase {
         mock.stubEnvelope(dict)
         let pdf = Data([0x25, 0x50, 0x44, 0x46, 0x2D])
         let resp = try await resource.upload(pdf)
-        XCTAssertEqual(resp.artifacts.thumbnail,
-                       "https://api.assinafy.com.br/v1/documents/doc1/thumbnail")
+        XCTAssertEqual(
+            resp.artifacts.thumbnail,
+            "https://api.assinafy.com.br/v1/documents/doc1/thumbnail")
         XCTAssertNil(resp.artifacts.certificated)
     }
 
@@ -440,8 +447,8 @@ final class DocumentResourceTests: XCTestCase {
     func testUploadResponseDecodesNumericTimestampsAndMissingAccountID() async throws {
         var dict = uploadResponseDict()
         dict.removeValue(forKey: "account_id")
-        dict["created_at"] = 1633026554
-        dict["updated_at"] = 1633026555
+        dict["created_at"] = 1_633_026_554
+        dict["updated_at"] = 1_633_026_555
         dict["tags"] = [["id": "tag1", "name": "Contracts", "color": "#FF0000"]]
         mock.stubEnvelope(dict)
         let pdf = Data([0x25, 0x50, 0x44, 0x46, 0x2D])
@@ -505,8 +512,8 @@ final class DocumentResourceTests: XCTestCase {
             ],
             "pages": [],
             "tags": [["id": "tag1", "name": "Contracts"]],
-            "created_at": 1633026554,
-            "updated_at": 1633026555,
+            "created_at": 1_633_026_554,
+            "updated_at": 1_633_026_555,
         ])
         let details = try await resource.get(documentId: "doc1")
         XCTAssertEqual(details.tags.first?.id, "tag1")
@@ -593,8 +600,9 @@ final class DocumentResourceTests: XCTestCase {
         dict["status"] = "metadata_ready"
         mock.stubEnvelope(dict)
         _ = try await resource.waitUntilReady(documentId: "doc1")
-        XCTAssertEqual(mock.allRequests.count, 1,
-                       "waitUntilReady should not make a second GET when already ready")
+        XCTAssertEqual(
+            mock.allRequests.count, 1,
+            "waitUntilReady should not make a second GET when already ready")
         XCTAssertEqual(mock.lastRequest?.path, "/documents/doc1")
     }
 
@@ -614,8 +622,9 @@ final class DocumentResourceTests: XCTestCase {
             _ = try await resource.waitUntilReady(documentId: "doc1")
             XCTFail("Expected SDK error")
         } catch let error as AssinafySDKError {
-            XCTAssertTrue(error.message.contains("failed"),
-                          "Error message should mention failure, got: \(error.message)")
+            XCTAssertTrue(
+                error.message.contains("failed"),
+                "Error message should mention failure, got: \(error.message)")
         } catch {
             XCTFail("Expected AssinafySDKError, got \(type(of: error))")
         }
@@ -712,13 +721,15 @@ final class DocumentResourceTests: XCTestCase {
             "decline_reason": NSNull(),
             "tags": [["id": "tag1", "name": "Contracts"]],
             "assignment": ["id": "assignment1", "method": "virtual", "signers": []],
-            "pages": [[
-                "id": "page1",
-                "number": 1,
-                "height": 2100,
-                "width": 1275,
-                "download_url": "https://api.assinafy.com.br/v1/documents/doc1/pages/page1/download",
-            ]],
+            "pages": [
+                [
+                    "id": "page1",
+                    "number": 1,
+                    "height": 2100,
+                    "width": 1275,
+                    "download_url": "https://api.assinafy.com.br/v1/documents/doc1/pages/page1/download",
+                ]
+            ],
             "created_at": "2026-08-20T12:00:00Z",
             "updated_at": "2026-08-21T12:00:00Z",
         ])
@@ -728,8 +739,9 @@ final class DocumentResourceTests: XCTestCase {
         XCTAssertEqual(document.templateId, "template1")
         XCTAssertEqual(document.status, .pendingSignature)
         XCTAssertEqual(document.statusString, "pending_signature")
-        XCTAssertEqual(document.artifacts?.pades,
-                       "https://api.assinafy.com.br/v1/documents/doc1/download/pades")
+        XCTAssertEqual(
+            document.artifacts?.pades,
+            "https://api.assinafy.com.br/v1/documents/doc1/download/pades")
         XCTAssertEqual(document.tags.first?.id, "tag1")
         XCTAssertEqual(document.assignment?.id, "assignment1")
         XCTAssertEqual(document.pages.first?.id, "page1")
@@ -829,9 +841,11 @@ final class DocumentResourceTests: XCTestCase {
     func testTemplateCreationRejectsFractionalAndMissingSteps() async {
         for step in [NSNumber(value: 1.5), NSNumber(value: 2)] {
             await assertThrowsValidationError {
-                _ = try await self.resource.createFromTemplate(templateId: "tpl", signers: [
-                    TemplateSigner(roleId: "role", id: "s", step: step)
-                ])
+                _ = try await self.resource.createFromTemplate(
+                    templateId: "tpl",
+                    signers: [
+                        TemplateSigner(roleId: "role", id: "s", step: step)
+                    ])
             }
         }
         XCTAssertTrue(mock.allRequests.isEmpty)
@@ -860,9 +874,10 @@ final class DocumentResourceTests: XCTestCase {
         )
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/test-account/templates/tpl1/documents")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-              let signers = json["signers"] as? [[String: Any]],
-              let editorFields = json["editor_fields"] as? [[String: Any]] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let signers = json["signers"] as? [[String: Any]],
+            let editorFields = json["editor_fields"] as? [[String: Any]]
+        else {
             XCTFail("No request body")
             return
         }
@@ -872,11 +887,13 @@ final class DocumentResourceTests: XCTestCase {
     }
 
     func testCreateFromTemplateSupportsSignerEmailAndOmitsIdentityFromEstimate() async throws {
-        let signer = TemplateSigner(roleId: "role1", email: "signer@example.invalid", name: "Signer",
-                                    whatsappPhoneNumber: "+5500000000000", verificationMethod: "Whatsapp", notificationMethods: ["Whatsapp"])
+        let signer = TemplateSigner(
+            roleId: "role1", email: "signer@example.invalid", name: "Signer",
+            whatsappPhoneNumber: "+5500000000000", verificationMethod: "Whatsapp", notificationMethods: ["Whatsapp"])
         mock.stubEnvelope(uploadResponseDict())
         _ = try await resource.createFromTemplate(templateId: "template1", signers: [signer])
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Any])
+        let body = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Any])
         let sent = try XCTUnwrap((body["signers"] as? [[String: Any]])?.first)
         XCTAssertEqual(sent["email"] as? String, "signer@example.invalid")
         XCTAssertEqual(sent["name"] as? String, "Signer")
@@ -884,12 +901,14 @@ final class DocumentResourceTests: XCTestCase {
         XCTAssertNil(sent["id"])
         mock.stubEnvelope(["total_credits": 0.45])
         _ = try await resource.estimateCostFromTemplate(templateId: "template1", signers: [signer])
-        let estimate = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Any])
+        let estimate = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Any])
         let estimateSigner = try XCTUnwrap((estimate["signers"] as? [[String: Any]])?.first)
         XCTAssertEqual(Set(estimateSigner.keys), ["role_id", "verification_method", "notification_methods"])
         let count = mock.allRequests.count
         await assertThrowsValidationError {
-            _ = try await self.resource.createFromTemplate(templateId: "template1", signers: [TemplateSigner(roleId: "role1", email: "invalid")])
+            _ = try await self.resource.createFromTemplate(
+                templateId: "template1", signers: [TemplateSigner(roleId: "role1", email: "invalid")])
         }
         XCTAssertEqual(mock.allRequests.count, count)
     }

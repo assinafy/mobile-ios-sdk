@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class MockHTTPClient: HTTPClientProtocol, @unchecked Sendable {
@@ -37,7 +38,8 @@ final class MockHTTPClient: HTTPClientProtocol, @unchecked Sendable {
         allRequests.append(request)
 
         guard !stubs.isEmpty else {
-            throw AssinafySDKError("MockHTTPClient received an unstubbed request: \(request.method.httpValue) \(request.path)")
+            throw AssinafySDKError(
+                "MockHTTPClient received an unstubbed request: \(request.method.httpValue) \(request.path)")
         }
         switch stubs.removeFirst() {
         case .response(let response):
@@ -52,7 +54,7 @@ final class MockHTTPClient: HTTPClientProtocol, @unchecked Sendable {
             "X-Pagination-Current-Page": "\(currentPage)",
             "X-Pagination-Per-Page": "\(perPage)",
             "X-Pagination-Total-Count": "\(total)",
-            "X-Pagination-Page-Count": "\(pageCount)"
+            "X-Pagination-Page-Count": "\(pageCount)",
         ]
     }
 }

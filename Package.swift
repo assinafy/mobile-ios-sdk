@@ -11,7 +11,7 @@ let package = Package(
         .library(
             name: "Assinafy",
             targets: ["Assinafy"]
-        ),
+        )
     ],
     targets: [
         .target(

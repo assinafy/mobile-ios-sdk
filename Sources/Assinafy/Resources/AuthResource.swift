@@ -21,11 +21,14 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
     /// Mirrors `PUT /users/self/push-preferences`. Merges supplied keys; email preferences remain independent.
     public func updatePushPreferences(preferences: [String: Bool]) async throws -> [String: Bool] {
         guard !preferences.isEmpty else { throw ValidationError("At least one push preference is required") }
-        return try await call("Failed to update push preferences", request: .put("/users/self/push-preferences", body: preferences))
+        return try await call(
+            "Failed to update push preferences", request: .put("/users/self/push-preferences", body: preferences))
     }
 
     /// Delivers the result on the main queue.
-    public func updatePushPreferences(preferences: [String: Bool], completion: @escaping ([String: Bool]?, Error?) -> Void) {
+    public func updatePushPreferences(
+        preferences: [String: Bool], completion: @escaping ([String: Bool]?, Error?) -> Void
+    ) {
         withCompletion({ try await self.updatePushPreferences(preferences: preferences) }, completion: completion)
     }
 
@@ -178,20 +181,27 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
     }
 
     /// Retained for source compatibility; API-key management is not a mobile API operation.
-    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
+    @available(
+        *, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations."
+    )
     public func getAPIKey() async throws -> String? {
         throw ValidationError("API-key management is unavailable in the mobile SDK")
     }
 
     /// Retained for source compatibility; API-key creation is not a mobile API operation.
-    @available(*, deprecated, message: "API keys are created outside mobile applications; use OAuth for marketplace integrations.")
+    @available(
+        *, deprecated,
+        message: "API keys are created outside mobile applications; use OAuth for marketplace integrations."
+    )
     public func createAPIKey(_ payload: CreateAPIKeyPayload) async throws -> String {
         _ = payload
         throw ValidationError("API-key creation is unavailable in the mobile SDK")
     }
 
     /// Retained for source compatibility; API-key management is not a mobile API operation.
-    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
+    @available(
+        *, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations."
+    )
     public func deleteAPIKey() async throws {
         throw ValidationError("API-key management is unavailable in the mobile SDK")
     }
@@ -286,14 +296,18 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
 
     /// Retrieves the masked API key and delivers the result on the **main queue**.
     @objc(getAPIKeyWithCompletion:)
-    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
+    @available(
+        *, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations."
+    )
     public func getAPIKey(completion: @escaping (NSString?, Error?) -> Void) {
         withOptionalCompletion({ (try await self.getAPIKey()) as NSString? }, completion: completion)
     }
 
     /// Creates an API key and delivers the result on the **main queue**.
     @objc(createAPIKeyWithPayload:completion:)
-    @available(*, deprecated, message: "Create API keys outside mobile applications; use OAuth for marketplace integrations.")
+    @available(
+        *, deprecated, message: "Create API keys outside mobile applications; use OAuth for marketplace integrations."
+    )
     public func createAPIKey(
         _ payload: CreateAPIKeyPayload,
         completion: @escaping (NSString?, Error?) -> Void
@@ -415,7 +429,9 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
 
     /// Completion form of `deleteAPIKey`; delivers the result on the main queue.
     @objc(deleteAPIKeyWithCompletion:)
-    @available(*, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations.")
+    @available(
+        *, deprecated, message: "Manage API keys outside mobile applications; use OAuth for marketplace integrations."
+    )
     public func deleteAPIKey(
         completion: @escaping (Error?) -> Void
     ) {

@@ -6,9 +6,10 @@ private let emailPattern = "^[A-Z0-9a-z._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}
 func validateEmail(_ email: String) throws -> String {
     let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
     guard email == trimmed,
-          !email.isEmpty,
-          email.range(of: emailPattern, options: .regularExpression)
-            == email.startIndex..<email.endIndex else {
+        !email.isEmpty,
+        email.range(of: emailPattern, options: .regularExpression)
+            == email.startIndex..<email.endIndex
+    else {
         throw ValidationError("Invalid email address", errors: ["email": email])
     }
     return email
@@ -77,15 +78,15 @@ public protocol Logger: Sendable {
     func error(_ message: String, context: [String: Any])
 }
 
-public extension Logger {
+extension Logger {
     /// Records a debug-level message without additional context.
-    func debug(_ message: String) { debug(message, context: [:]) }
+    public func debug(_ message: String) { debug(message, context: [:]) }
     /// Records an informational message without additional context.
-    func info(_ message: String)  { info(message, context: [:])  }
+    public func info(_ message: String) { info(message, context: [:]) }
     /// Records a warning message without additional context.
-    func warn(_ message: String)  { warn(message, context: [:])  }
+    public func warn(_ message: String) { warn(message, context: [:]) }
     /// Records an error message without additional context.
-    func error(_ message: String) { error(message, context: [:]) }
+    public func error(_ message: String) { error(message, context: [:]) }
 }
 
 /// A logger that discards all messages. Used when no logger is configured.
@@ -95,9 +96,9 @@ public struct NoopLogger: Logger {
     /// Discards a debug-level message and its context.
     public func debug(_ message: String, context: [String: Any]) {}
     /// Discards an informational message and its context.
-    public func info(_ message: String, context: [String: Any])  {}
+    public func info(_ message: String, context: [String: Any]) {}
     /// Discards a warning message and its context.
-    public func warn(_ message: String, context: [String: Any])  {}
+    public func warn(_ message: String, context: [String: Any]) {}
     /// Discards an error message and its context.
     public func error(_ message: String, context: [String: Any]) {}
 }
@@ -270,9 +271,11 @@ extension String {
 
 func parsePaginationMeta(from headers: [AnyHashable: Any]) -> PaginationMeta? {
     func int(_ key: String) -> Int? {
-        guard let value = headers.first(where: {
-            String(describing: $0.key).caseInsensitiveCompare(key) == .orderedSame
-        })?.value else { return nil }
+        guard
+            let value = headers.first(where: {
+                String(describing: $0.key).caseInsensitiveCompare(key) == .orderedSame
+            })?.value
+        else { return nil }
         if let number = value as? NSNumber { return number.intValue }
         return Int(String(describing: value))
     }
@@ -322,10 +325,10 @@ public struct ListParams: Sendable {
 
     func toQueryItems() -> [URLQueryItem] {
         var items: [URLQueryItem] = []
-        if let p = page, p > 0     { items.append(.init(name: "page",     value: "\(p)")) }
-        if let p = perPage, p > 0  { items.append(.init(name: "per-page", value: "\(p)")) }
+        if let p = page, p > 0 { items.append(.init(name: "page", value: "\(p)")) }
+        if let p = perPage, p > 0 { items.append(.init(name: "per-page", value: "\(p)")) }
         if let s = search, !s.isEmpty { items.append(.init(name: "search", value: s)) }
-        if let s = sort, !s.isEmpty   { items.append(.init(name: "sort", value: s)) }
+        if let s = sort, !s.isEmpty { items.append(.init(name: "sort", value: s)) }
         for (k, v) in extra.sorted(by: { $0.key < $1.key }) {
             items.append(.init(name: k, value: v))
         }

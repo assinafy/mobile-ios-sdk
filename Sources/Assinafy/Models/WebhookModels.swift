@@ -5,28 +5,28 @@ import Foundation
 /// Known webhook event type strings emitted by the Assinafy platform.
 @objcMembers
 public final class WebhookEventType: NSObject {
-    @objc public static let documentUploaded        = "document_uploaded"
-    @objc public static let documentMetadataReady   = "document_metadata_ready"
-    @objc public static let documentPrepared        = "document_prepared"
-    @objc public static let assignmentCreated       = "assignment_created"
-    @objc public static let documentReady           = "document_ready"
-    @objc public static let signatureRequested      = "signature_requested"
-    @objc public static let signerCreated           = "signer_created"
-    @objc public static let signerEmailVerified     = "signer_email_verified"
-    @objc public static let signerWhatsappVerified  = "signer_whatsapp_verified"
+    @objc public static let documentUploaded = "document_uploaded"
+    @objc public static let documentMetadataReady = "document_metadata_ready"
+    @objc public static let documentPrepared = "document_prepared"
+    @objc public static let assignmentCreated = "assignment_created"
+    @objc public static let documentReady = "document_ready"
+    @objc public static let signatureRequested = "signature_requested"
+    @objc public static let signerCreated = "signer_created"
+    @objc public static let signerEmailVerified = "signer_email_verified"
+    @objc public static let signerWhatsappVerified = "signer_whatsapp_verified"
     @objc public static let signerIdentityVerified = "signer_identity_verified"
     @objc public static let signerIdentityVerificationFailed = "signer_identity_verification_failed"
     @objc public static let signerIdentityReviewRequired = "signer_identity_review_required"
     @objc public static let signerIdentityReviewApproved = "signer_identity_review_approved"
     @objc public static let signerIdentityReviewRejected = "signer_identity_review_rejected"
-    @objc public static let signerDataConfirmed     = "signer_data_confirmed"
-    @objc public static let signerViewedDocument    = "signer_viewed_document"
-    @objc public static let signerSignedDocument    = "signer_signed_document"
-    @objc public static let signerRejectedDocument  = "signer_rejected_document"
-    @objc public static let userRejectedDocument    = "user_rejected_document"
+    @objc public static let signerDataConfirmed = "signer_data_confirmed"
+    @objc public static let signerViewedDocument = "signer_viewed_document"
+    @objc public static let signerSignedDocument = "signer_signed_document"
+    @objc public static let signerRejectedDocument = "signer_rejected_document"
+    @objc public static let userRejectedDocument = "user_rejected_document"
     @objc public static let documentProcessingFailed = "document_processing_failed"
-    @objc public static let templateCreated         = "template_created"
-    @objc public static let templateProcessed       = "template_processed"
+    @objc public static let templateCreated = "template_created"
+    @objc public static let templateProcessed = "template_processed"
     @objc public static let templateProcessingFailed = "template_processing_failed"
     @objc public static let documentContractUpdated = "document_contract_updated"
     @objc public static let documentContractRenewalNotice = "document_contract_renewal_notice"
@@ -67,7 +67,8 @@ public final class WebhookRegisterPayload: NSObject, Encodable {
     ///   - events: Specific event types to subscribe to. Defaults to ``WebhookEventType/defaultEvents``.
     ///   - isActive: Whether the subscription is active. Defaults to `true`.
     @objc public init(url: String, email: String, events: [String]? = nil, isActive: Bool = true) {
-        self.url = url; self.email = email
+        self.url = url
+        self.email = email
         self.events = events ?? WebhookEventType.defaultEvents
         self.isActive = isActive
     }
@@ -97,13 +98,20 @@ public final class WebhookSubscription: NSObject {
     public let createdAt: String?
     public let updatedAt: String?
 
-    init(id: String? = nil, url: String?, email: String?, events: [String],
-         isActive: Bool, createdAt: String? = nil, updatedAt: String? = nil,
-         isHeld: Bool = false, heldSince: NSNumber? = nil) {
-        self.id = id; self.url = url; self.email = email
-        self.events = events; self.isActive = isActive
-        self.isHeld = isHeld; self.heldSince = heldSince
-        self.createdAt = createdAt; self.updatedAt = updatedAt
+    init(
+        id: String? = nil, url: String?, email: String?, events: [String],
+        isActive: Bool, createdAt: String? = nil, updatedAt: String? = nil,
+        isHeld: Bool = false, heldSince: NSNumber? = nil
+    ) {
+        self.id = id
+        self.url = url
+        self.email = email
+        self.events = events
+        self.isActive = isActive
+        self.isHeld = isHeld
+        self.heldSince = heldSince
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 
@@ -112,7 +120,7 @@ extension WebhookSubscription: @unchecked Sendable {}
 extension WebhookSubscription: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, url, email, events
-        case isActive  = "is_active"
+        case isActive = "is_active"
         case isHeld = "is_held"
         case heldSince = "held_since"
         case createdAt = "created_at"
@@ -122,14 +130,14 @@ extension WebhookSubscription: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:        try c.decodeIfPresent(String.self,   forKey: .id),
-            url:       try c.decodeIfPresent(String.self,   forKey: .url),
-            email:     try c.decodeIfPresent(String.self,   forKey: .email),
-            events:    try c.decodeIfPresent([String].self, forKey: .events) ?? [],
-            isActive:  try c.decodeIfPresent(Bool.self,     forKey: .isActive) ?? false,
-            createdAt: try c.decodeIfPresent(String.self,   forKey: .createdAt),
-            updatedAt: try c.decodeIfPresent(String.self,   forKey: .updatedAt),
-            isHeld:    try c.decodeIfPresent(Bool.self, forKey: .isHeld) ?? false,
+            id: try c.decodeIfPresent(String.self, forKey: .id),
+            url: try c.decodeIfPresent(String.self, forKey: .url),
+            email: try c.decodeIfPresent(String.self, forKey: .email),
+            events: try c.decodeIfPresent([String].self, forKey: .events) ?? [],
+            isActive: try c.decodeIfPresent(Bool.self, forKey: .isActive) ?? false,
+            createdAt: try c.decodeIfPresent(String.self, forKey: .createdAt),
+            updatedAt: try c.decodeIfPresent(String.self, forKey: .updatedAt),
+            isHeld: try c.decodeIfPresent(Bool.self, forKey: .isHeld) ?? false,
             heldSince: try c.decodeIfPresent(Int.self, forKey: .heldSince).map(NSNumber.init(value:))
         )
     }
@@ -144,7 +152,8 @@ public final class WebhookEventTypeInfo: NSObject {
     public let eventDescription: String
 
     init(id: String, eventDescription: String) {
-        self.id = id; self.eventDescription = eventDescription
+        self.id = id
+        self.eventDescription = eventDescription
     }
 }
 
@@ -159,7 +168,7 @@ extension WebhookEventTypeInfo: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:               try c.decode(String.self, forKey: .id),
+            id: try c.decode(String.self, forKey: .id),
             eventDescription: try c.decodeIfPresent(String.self, forKey: .eventDescription) ?? ""
         )
     }
@@ -205,22 +214,34 @@ public final class WebhookDispatch: NSObject {
     /// ISO-8601 timestamp of the most recent delivery attempt.
     public let updatedAt: String?
 
-    init(resource: String? = nil, id: String, event: String, activityId: Int,
-         endpoint: String? = nil, endpointId: String? = nil,
-         payloadJSON: JSONValue? = nil, payload: [String: Any]? = nil,
-         delivered: Bool, httpStatusCode: NSNumber? = nil, responseBody: String? = nil,
-         deliveryError: String? = nil, createdAt: String? = nil, updatedAt: String? = nil,
-         webhookId: String? = nil, attempt: NSNumber? = nil, kind: String? = nil,
-         willRetry: Bool = false, durationMilliseconds: NSNumber? = nil) {
+    init(
+        resource: String? = nil, id: String, event: String, activityId: Int,
+        endpoint: String? = nil, endpointId: String? = nil,
+        payloadJSON: JSONValue? = nil, payload: [String: Any]? = nil,
+        delivered: Bool, httpStatusCode: NSNumber? = nil, responseBody: String? = nil,
+        deliveryError: String? = nil, createdAt: String? = nil, updatedAt: String? = nil,
+        webhookId: String? = nil, attempt: NSNumber? = nil, kind: String? = nil,
+        willRetry: Bool = false, durationMilliseconds: NSNumber? = nil
+    ) {
         self.durationMilliseconds = durationMilliseconds
         self.resource = resource
-        self.id = id; self.event = event; self.activityId = activityId
-        self.endpoint = endpoint; self.endpointId = endpointId; self.payloadJSON = payloadJSON
-        self.payload = payload; self.delivered = delivered
-        self.webhookId = webhookId; self.attempt = attempt; self.kind = kind; self.willRetry = willRetry
+        self.id = id
+        self.event = event
+        self.activityId = activityId
+        self.endpoint = endpoint
+        self.endpointId = endpointId
+        self.payloadJSON = payloadJSON
+        self.payload = payload
+        self.delivered = delivered
+        self.webhookId = webhookId
+        self.attempt = attempt
+        self.kind = kind
+        self.willRetry = willRetry
         self.httpStatusCode = httpStatusCode
-        self.responseBody = responseBody; self.deliveryError = deliveryError
-        self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.responseBody = responseBody
+        self.deliveryError = deliveryError
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 
@@ -232,13 +253,13 @@ extension WebhookDispatch: Decodable {
         case webhookId = "webhook_id"
         case willRetry = "will_retry"
         case durationMilliseconds = "duration_ms"
-        case activityId  = "activity_id"
-        case endpointId  = "endpoint_id"
-        case httpStatus  = "http_status"
+        case activityId = "activity_id"
+        case endpointId = "endpoint_id"
+        case httpStatus = "http_status"
         case responseBody = "response_body"
         case deliveryError = "error"
-        case createdAt   = "created_at"
-        case updatedAt   = "updated_at"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
     }
 
     public convenience init(from decoder: Decoder) throws {
@@ -246,27 +267,28 @@ extension WebhookDispatch: Decodable {
         let payloadJSON = try decodeJSONValue(from: c, forKey: .payload)
         let payload = try Self.decodePayload(payloadJSON)
         self.init(
-            resource:     try c.decodeIfPresent(String.self,   forKey: .resource),
-            id:           try c.decode(String.self,           forKey: .id),
-            event:        try c.decode(String.self,           forKey: .event),
-            activityId:   try c.decodeIfPresent(Int.self,     forKey: .activityId) ?? 0,
-            endpoint:     try c.decodeIfPresent(String.self,  forKey: .endpoint),
-            endpointId:   try c.decodeIfPresent(String.self,  forKey: .endpointId),
-            payloadJSON:  payloadJSON,
-            payload:      payload,
-            delivered:    try c.decode(Bool.self,             forKey: .delivered),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            event: try c.decode(String.self, forKey: .event),
+            activityId: try c.decodeIfPresent(Int.self, forKey: .activityId) ?? 0,
+            endpoint: try c.decodeIfPresent(String.self, forKey: .endpoint),
+            endpointId: try c.decodeIfPresent(String.self, forKey: .endpointId),
+            payloadJSON: payloadJSON,
+            payload: payload,
+            delivered: try c.decode(Bool.self, forKey: .delivered),
             httpStatusCode: try c.decodeIfPresent(Int.self, forKey: .httpStatus).map {
                 NSNumber(value: $0)
             },
-            responseBody: try c.decodeIfPresent(String.self,  forKey: .responseBody),
-            deliveryError:try c.decodeIfPresent(String.self,  forKey: .deliveryError),
-            createdAt:    try decodeFlexibleOptionalString(from: c, forKey: .createdAt),
-            updatedAt:    try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
-            webhookId:    try c.decodeIfPresent(String.self, forKey: .webhookId),
-            attempt:      try c.decodeIfPresent(Int.self, forKey: .attempt).map(NSNumber.init(value:)),
-            kind:         try c.decodeIfPresent(String.self, forKey: .kind),
-            willRetry:    try c.decodeIfPresent(Bool.self, forKey: .willRetry) ?? false,
-            durationMilliseconds: try c.decodeIfPresent(Int.self, forKey: .durationMilliseconds).map(NSNumber.init(value:))
+            responseBody: try c.decodeIfPresent(String.self, forKey: .responseBody),
+            deliveryError: try c.decodeIfPresent(String.self, forKey: .deliveryError),
+            createdAt: try decodeFlexibleOptionalString(from: c, forKey: .createdAt),
+            updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
+            webhookId: try c.decodeIfPresent(String.self, forKey: .webhookId),
+            attempt: try c.decodeIfPresent(Int.self, forKey: .attempt).map(NSNumber.init(value:)),
+            kind: try c.decodeIfPresent(String.self, forKey: .kind),
+            willRetry: try c.decodeIfPresent(Bool.self, forKey: .willRetry) ?? false,
+            durationMilliseconds: try c.decodeIfPresent(Int.self, forKey: .durationMilliseconds).map(
+                NSNumber.init(value:))
         )
     }
 
@@ -314,23 +336,28 @@ public final class WebhookDispatchListParams: NSObject {
         to: Int = 0,
         hasTimeFilter: Bool = false
     ) {
-        self.page = page; self.perPage = perPage; self.event = event
-        self.delivered = delivered; self.hasDeliveredFilter = hasDeliveredFilter
-        self.from = from; self.to = to; self.hasTimeFilter = hasTimeFilter
+        self.page = page
+        self.perPage = perPage
+        self.event = event
+        self.delivered = delivered
+        self.hasDeliveredFilter = hasDeliveredFilter
+        self.from = from
+        self.to = to
+        self.hasTimeFilter = hasTimeFilter
     }
 
     func toQueryItems() -> [URLQueryItem] {
         var items: [URLQueryItem] = []
-        if page > 0     { items.append(.init(name: "page",     value: "\(page)")) }
-        if perPage > 0  { items.append(.init(name: "per-page", value: "\(perPage)")) }
-        if let e = event { items.append(.init(name: "event",   value: e)) }
+        if page > 0 { items.append(.init(name: "page", value: "\(page)")) }
+        if perPage > 0 { items.append(.init(name: "per-page", value: "\(perPage)")) }
+        if let e = event { items.append(.init(name: "event", value: e)) }
         if let endpointId { items.append(.init(name: "endpoint_id", value: endpointId)) }
         if hasDeliveredFilter {
             items.append(.init(name: "delivered", value: delivered ? "true" : "false"))
         }
         if hasTimeFilter {
             if from > 0 { items.append(.init(name: "from", value: "\(from)")) }
-            if to   > 0 { items.append(.init(name: "to",   value: "\(to)")) }
+            if to > 0 { items.append(.init(name: "to", value: "\(to)")) }
         }
         return items
     }
@@ -365,14 +392,23 @@ public final class WebhookEndpoint: NSObject {
     public let createdAt: String?
     public let updatedAt: String?
 
-    init(id: String, name: String?, url: String, email: String, events: [String],
-         isActive: Bool, signingEnabled: Bool, createdAt: String?, updatedAt: String?, secret: String? = nil,
-         isHeld: Bool = false, heldSince: NSNumber? = nil) {
+    init(
+        id: String, name: String?, url: String, email: String, events: [String],
+        isActive: Bool, signingEnabled: Bool, createdAt: String?, updatedAt: String?, secret: String? = nil,
+        isHeld: Bool = false, heldSince: NSNumber? = nil
+    ) {
         self.secret = secret
-        self.id = id; self.name = name; self.url = url; self.email = email
-        self.events = events; self.isActive = isActive; self.signingEnabled = signingEnabled
-        self.isHeld = isHeld; self.heldSince = heldSince
-        self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.id = id
+        self.name = name
+        self.url = url
+        self.email = email
+        self.events = events
+        self.isActive = isActive
+        self.signingEnabled = signingEnabled
+        self.isHeld = isHeld
+        self.heldSince = heldSince
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 
@@ -381,29 +417,29 @@ extension WebhookEndpoint: @unchecked Sendable {}
 extension WebhookEndpoint: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, name, url, email, events, secret
-        case isActive       = "is_active"
+        case isActive = "is_active"
         case signingEnabled = "signing_enabled"
         case isHeld = "is_held"
         case heldSince = "held_since"
-        case createdAt      = "created_at"
-        case updatedAt      = "updated_at"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            id:             try c.decode(String.self, forKey: .id),
-            name:           try c.decodeIfPresent(String.self, forKey: .name),
-            url:            try c.decodeIfPresent(String.self, forKey: .url) ?? "",
-            email:          try c.decodeIfPresent(String.self, forKey: .email) ?? "",
-            events:         try c.decodeIfPresent([String].self, forKey: .events) ?? [],
-            isActive:       try c.decodeIfPresent(Bool.self, forKey: .isActive) ?? false,
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decodeIfPresent(String.self, forKey: .name),
+            url: try c.decodeIfPresent(String.self, forKey: .url) ?? "",
+            email: try c.decodeIfPresent(String.self, forKey: .email) ?? "",
+            events: try c.decodeIfPresent([String].self, forKey: .events) ?? [],
+            isActive: try c.decodeIfPresent(Bool.self, forKey: .isActive) ?? false,
             signingEnabled: try c.decodeIfPresent(Bool.self, forKey: .signingEnabled) ?? false,
-            createdAt:      try decodeFlexibleOptionalString(from: c, forKey: .createdAt),
-            updatedAt:      try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
-            secret:         try c.decodeIfPresent(String.self, forKey: .secret),
-            isHeld:         try c.decodeIfPresent(Bool.self, forKey: .isHeld) ?? false,
-            heldSince:      try c.decodeIfPresent(Int.self, forKey: .heldSince).map(NSNumber.init(value:))
+            createdAt: try decodeFlexibleOptionalString(from: c, forKey: .createdAt),
+            updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
+            secret: try c.decodeIfPresent(String.self, forKey: .secret),
+            isHeld: try c.decodeIfPresent(Bool.self, forKey: .isHeld) ?? false,
+            heldSince: try c.decodeIfPresent(Int.self, forKey: .heldSince).map(NSNumber.init(value:))
         )
     }
 }
@@ -429,16 +465,21 @@ public final class CreateWebhookEndpointPayload: NSObject, Encodable {
     ///   - name: Optional label that tells endpoints apart.
     ///   - isActive: Whether events are delivered. Defaults to `true`.
     ///   - signingEnabled: Sign deliveries with a Standard Webhooks signature. Defaults to `false`.
-    @objc public init(url: String, email: String, events: [String]? = nil, name: String? = nil,
-                      isActive: Bool = true, signingEnabled: Bool = false) {
-        self.url = url; self.email = email
+    @objc public init(
+        url: String, email: String, events: [String]? = nil, name: String? = nil,
+        isActive: Bool = true, signingEnabled: Bool = false
+    ) {
+        self.url = url
+        self.email = email
         self.events = events ?? WebhookEventType.defaultEvents
-        self.name = name; self.isActive = isActive; self.signingEnabled = signingEnabled
+        self.name = name
+        self.isActive = isActive
+        self.signingEnabled = signingEnabled
     }
 
     enum CodingKeys: String, CodingKey {
         case url, email, events, name
-        case isActive       = "is_active"
+        case isActive = "is_active"
         case signingEnabled = "signing_enabled"
     }
 }
@@ -462,10 +503,16 @@ public final class UpdateWebhookEndpointPayload: NSObject, Encodable {
     public let signingEnabled: NSNumber?
 
     /// Creates a partial endpoint update; `nil` values are omitted.
-    @objc public init(url: String? = nil, email: String? = nil, events: [String]? = nil,
-                      name: String? = nil, isActive: NSNumber? = nil, signingEnabled: NSNumber? = nil) {
-        self.url = url; self.email = email; self.events = events
-        self.name = name; self.isActive = isActive; self.signingEnabled = signingEnabled
+    @objc public init(
+        url: String? = nil, email: String? = nil, events: [String]? = nil,
+        name: String? = nil, isActive: NSNumber? = nil, signingEnabled: NSNumber? = nil
+    ) {
+        self.url = url
+        self.email = email
+        self.events = events
+        self.name = name
+        self.isActive = isActive
+        self.signingEnabled = signingEnabled
     }
 
     var isEmpty: Bool {
@@ -474,7 +521,7 @@ public final class UpdateWebhookEndpointPayload: NSObject, Encodable {
 
     enum CodingKeys: String, CodingKey {
         case url, email, events, name
-        case isActive       = "is_active"
+        case isActive = "is_active"
         case signingEnabled = "signing_enabled"
     }
 

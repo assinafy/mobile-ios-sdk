@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import Assinafy
 
 final class TemplateResourceTests: XCTestCase {
@@ -26,8 +27,11 @@ final class TemplateResourceTests: XCTestCase {
     }
 
     func testListItemRetainsDefaultDocumentTags() throws {
-        let item = try JSONDecoder.assinafy.decode(TemplateListItem.self, from: Data(
-            #"{"id":"t","name":"Template","status":"ready","created_at":"2026-10-16","default_document_tags":[{"id":"tag","name":"Contracts"}]}"#.utf8))
+        let item = try JSONDecoder.assinafy.decode(
+            TemplateListItem.self,
+            from: Data(
+                #"{"id":"t","name":"Template","status":"ready","created_at":"2026-10-16","default_document_tags":[{"id":"tag","name":"Contracts"}]}"#
+                    .utf8))
         XCTAssertEqual(item.defaultDocumentTags.first?.id, "tag")
     }
 
@@ -79,9 +83,9 @@ final class TemplateResourceTests: XCTestCase {
                         "display_settings": ["left": 10],
                         "created_at": "2024-07-19T15:23:03Z",
                         "updated_at": "2024-07-19T15:23:03Z",
-                    ],
+                    ]
                 ],
-            ],
+            ]
         ]
         dict["roles"] = [
             [
@@ -90,7 +94,7 @@ final class TemplateResourceTests: XCTestCase {
                 "assignment_type": "Signer",
                 "created_at": "2024-07-19T15:23:03Z",
                 "updated_at": "2024-07-19T15:23:03Z",
-            ],
+            ]
         ]
         dict["tags"] = [["id": "tag1", "name": "HR"]]
         dict["default_document_tags"] = [["id": "tag2", "name": "Contracts"]]
@@ -141,7 +145,8 @@ final class TemplateResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/templates/t1")
         guard let body = mock.lastRequest?.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             XCTFail("No body")
             return
         }

@@ -32,7 +32,7 @@ extension WorkspaceDeletionRestriction: @unchecked Sendable {}
 @objcMembers
 public final class NotificationSenderType: NSObject {
     /// Notifications are sent on behalf of the individual user.
-    @objc public static let user    = "User"
+    @objc public static let user = "User"
     /// Notifications are sent on behalf of the account (workspace).
     @objc public static let account = "Account"
 }
@@ -128,14 +128,18 @@ public final class WorkspaceResponse: NSObject {
     public let limits: WorkspaceLimits?
     public let createdAt: String
 
-    init(resource: String? = nil, id: String, name: String, primaryColor: String? = nil,
-         secondaryColor: String? = nil, notificationSenderType: String? = nil,
-         roles: [String] = [], isDeleteAllowed: Bool = false, createdAt: String,
-         limits: WorkspaceLimits? = nil, signingFeatures: [String: Bool]? = nil) {
+    init(
+        resource: String? = nil, id: String, name: String, primaryColor: String? = nil,
+        secondaryColor: String? = nil, notificationSenderType: String? = nil,
+        roles: [String] = [], isDeleteAllowed: Bool = false, createdAt: String,
+        limits: WorkspaceLimits? = nil, signingFeatures: [String: Bool]? = nil
+    ) {
         self.signingFeatures = signingFeatures
         self.resource = resource
-        self.id = id; self.name = name
-        self.primaryColor = primaryColor; self.secondaryColor = secondaryColor
+        self.id = id
+        self.name = name
+        self.primaryColor = primaryColor
+        self.secondaryColor = secondaryColor
         self.notificationSenderType = notificationSenderType
         self.roles = roles
         self.isDeleteAllowed = isDeleteAllowed
@@ -150,26 +154,26 @@ extension WorkspaceResponse: Decodable {
     enum CodingKeys: String, CodingKey {
         case signingFeatures = "signing_features"
         case resource, id, name, roles, limits
-        case primaryColor   = "primary_color"
+        case primaryColor = "primary_color"
         case secondaryColor = "secondary_color"
         case notificationSenderType = "notification_sender_type"
         case isDeleteAllowed = "is_delete_allowed"
-        case createdAt      = "created_at"
+        case createdAt = "created_at"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:        try c.decodeIfPresent(String.self, forKey: .resource),
-            id:             try c.decode(String.self,          forKey: .id),
-            name:           try c.decode(String.self,          forKey: .name),
-            primaryColor:   try c.decodeIfPresent(String.self, forKey: .primaryColor),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            primaryColor: try c.decodeIfPresent(String.self, forKey: .primaryColor),
             secondaryColor: try c.decodeIfPresent(String.self, forKey: .secondaryColor),
             notificationSenderType: try c.decodeIfPresent(String.self, forKey: .notificationSenderType),
-            roles:           try c.decodeIfPresent([String].self, forKey: .roles) ?? [],
+            roles: try c.decodeIfPresent([String].self, forKey: .roles) ?? [],
             isDeleteAllowed: try c.decodeIfPresent(Bool.self, forKey: .isDeleteAllowed) ?? false,
-            createdAt:       try decodeFlexibleString(from: c, forKey: .createdAt),
-            limits:          try c.decodeIfPresent(WorkspaceLimits.self, forKey: .limits),
+            createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
+            limits: try c.decodeIfPresent(WorkspaceLimits.self, forKey: .limits),
             signingFeatures: try c.decodeIfPresent([String: Bool].self, forKey: .signingFeatures)
         )
     }
@@ -192,16 +196,20 @@ public final class WorkspaceListItem: NSObject {
     public let roles: [String]
     public let createdAt: String
 
-    init(resource: String? = nil, id: String, name: String,
-         primaryColor: String? = nil, secondaryColor: String? = nil,
-         notificationSenderType: String? = nil, isDeleteAllowed: Bool,
-         roles: [String], createdAt: String, limits: WorkspaceLimits? = nil) {
+    init(
+        resource: String? = nil, id: String, name: String,
+        primaryColor: String? = nil, secondaryColor: String? = nil,
+        notificationSenderType: String? = nil, isDeleteAllowed: Bool,
+        roles: [String], createdAt: String, limits: WorkspaceLimits? = nil
+    ) {
         self.resource = resource
-        self.id = id; self.name = name
+        self.id = id
+        self.name = name
         self.primaryColor = primaryColor
         self.secondaryColor = secondaryColor
         self.notificationSenderType = notificationSenderType
-        self.isDeleteAllowed = isDeleteAllowed; self.roles = roles
+        self.isDeleteAllowed = isDeleteAllowed
+        self.roles = roles
         self.limits = limits
         self.createdAt = createdAt
     }
@@ -216,22 +224,22 @@ extension WorkspaceListItem: Decodable {
         case secondaryColor = "secondary_color"
         case notificationSenderType = "notification_sender_type"
         case isDeleteAllowed = "is_delete_allowed"
-        case createdAt       = "created_at"
+        case createdAt = "created_at"
     }
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            resource:         try c.decodeIfPresent(String.self, forKey: .resource),
-            id:              try c.decode(String.self,   forKey: .id),
-            name:            try c.decode(String.self,   forKey: .name),
-            primaryColor:    try c.decodeIfPresent(String.self, forKey: .primaryColor),
-            secondaryColor:  try c.decodeIfPresent(String.self, forKey: .secondaryColor),
+            resource: try c.decodeIfPresent(String.self, forKey: .resource),
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            primaryColor: try c.decodeIfPresent(String.self, forKey: .primaryColor),
+            secondaryColor: try c.decodeIfPresent(String.self, forKey: .secondaryColor),
             notificationSenderType: try c.decodeIfPresent(String.self, forKey: .notificationSenderType),
             isDeleteAllowed: try c.decodeIfPresent(Bool.self, forKey: .isDeleteAllowed) ?? false,
-            roles:           try c.decodeIfPresent([String].self, forKey: .roles) ?? [],
-            createdAt:       try decodeFlexibleString(from: c, forKey: .createdAt),
-            limits:          try c.decodeIfPresent(WorkspaceLimits.self, forKey: .limits)
+            roles: try c.decodeIfPresent([String].self, forKey: .roles) ?? [],
+            createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
+            limits: try c.decodeIfPresent(WorkspaceLimits.self, forKey: .limits)
         )
     }
 }
@@ -264,8 +272,8 @@ extension AccountTheme: @unchecked Sendable {}
 
 extension AccountTheme: Decodable {
     enum CodingKeys: String, CodingKey {
-        case accountName    = "account_name"
-        case primaryColor   = "primary_color"
+        case accountName = "account_name"
+        case primaryColor = "primary_color"
         case secondaryColor = "secondary_color"
         case logo
     }
@@ -273,10 +281,10 @@ extension AccountTheme: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            accountName:    try c.decodeIfPresent(String.self, forKey: .accountName),
-            primaryColor:   try c.decodeIfPresent(String.self, forKey: .primaryColor),
+            accountName: try c.decodeIfPresent(String.self, forKey: .accountName),
+            primaryColor: try c.decodeIfPresent(String.self, forKey: .primaryColor),
             secondaryColor: try c.decodeIfPresent(String.self, forKey: .secondaryColor),
-            logo:           try c.decodeIfPresent(String.self, forKey: .logo)
+            logo: try c.decodeIfPresent(String.self, forKey: .logo)
         )
     }
 }
@@ -318,14 +326,16 @@ public final class DocumentStatsRow: NSObject {
     @available(*, deprecated, renamed: "signatureRequestsCompleted")
     public var documentsSigned: Int { signatureRequestsCompleted }
 
-    init(period: String, documentsUploaded: Int, documentsSent: Int,
-         signatureRequests: Int, signatureRequestsNotificationBypass: Int,
-         signatureRequestsNotificationEmail: Int, signatureRequestsNotificationWhatsapp: Int,
-         signatureRequestsVerificationBypass: Int, signatureRequestsVerificationEmail: Int,
-         signatureRequestsVerificationWhatsapp: Int,
-         signatureRequestsVerificationDigitalCertificate: Int,
-         signatureRequestsViewed: Int, signatureRequestsCompleted: Int,
-         documentsCertified: Int) {
+    init(
+        period: String, documentsUploaded: Int, documentsSent: Int,
+        signatureRequests: Int, signatureRequestsNotificationBypass: Int,
+        signatureRequestsNotificationEmail: Int, signatureRequestsNotificationWhatsapp: Int,
+        signatureRequestsVerificationBypass: Int, signatureRequestsVerificationEmail: Int,
+        signatureRequestsVerificationWhatsapp: Int,
+        signatureRequestsVerificationDigitalCertificate: Int,
+        signatureRequestsViewed: Int, signatureRequestsCompleted: Int,
+        documentsCertified: Int
+    ) {
         self.period = period
         self.documentsUploaded = documentsUploaded
         self.documentsSent = documentsSent
@@ -348,9 +358,9 @@ extension DocumentStatsRow: @unchecked Sendable {}
 extension DocumentStatsRow: Decodable {
     enum CodingKeys: String, CodingKey {
         case period
-        case documentsUploaded         = "documents_uploaded"
-        case documentsSent             = "documents_sent"
-        case signatureRequests         = "signature_requests"
+        case documentsUploaded = "documents_uploaded"
+        case documentsSent = "documents_sent"
+        case signatureRequests = "signature_requests"
         case signatureRequestsNotificationBypass = "signature_requests_notification_bypass"
         case signatureRequestsNotificationEmail = "signature_requests_notification_email"
         case signatureRequestsNotificationWhatsapp = "signature_requests_notification_whatsapp"
@@ -360,7 +370,7 @@ extension DocumentStatsRow: Decodable {
         case signatureRequestsVerificationDigitalCertificate = "signature_requests_verification_digital_certificate"
         case signatureRequestsViewed = "signature_requests_viewed"
         case signatureRequestsCompleted = "signature_requests_completed"
-        case documentsCertified        = "documents_certified"
+        case documentsCertified = "documents_certified"
         case legacySignatureRequestsEmail = "signature_requests_email"
         case legacySignatureRequestsWhatsapp = "signature_requests_whatsapp"
         case legacyDocumentsOpened = "documents_opened"
@@ -377,25 +387,29 @@ extension DocumentStatsRow: Decodable {
             return 0
         }
         self.init(
-            period:                    try c.decodeIfPresent(String.self, forKey: .period) ?? "",
-            documentsUploaded:         try int(.documentsUploaded),
-            documentsSent:             try int(.documentsSent),
-            signatureRequests:         try int(.signatureRequests),
+            period: try c.decodeIfPresent(String.self, forKey: .period) ?? "",
+            documentsUploaded: try int(.documentsUploaded),
+            documentsSent: try int(.documentsSent),
+            signatureRequests: try int(.signatureRequests),
             signatureRequestsNotificationBypass: try int(.signatureRequestsNotificationBypass),
-            signatureRequestsNotificationEmail: try int(.signatureRequestsNotificationEmail,
-                                                         legacyKey: .legacySignatureRequestsEmail),
-            signatureRequestsNotificationWhatsapp: try int(.signatureRequestsNotificationWhatsapp,
-                                                            legacyKey: .legacySignatureRequestsWhatsapp),
+            signatureRequestsNotificationEmail: try int(
+                .signatureRequestsNotificationEmail,
+                legacyKey: .legacySignatureRequestsEmail),
+            signatureRequestsNotificationWhatsapp: try int(
+                .signatureRequestsNotificationWhatsapp,
+                legacyKey: .legacySignatureRequestsWhatsapp),
             signatureRequestsVerificationBypass: try int(.signatureRequestsVerificationBypass),
             signatureRequestsVerificationEmail: try int(.signatureRequestsVerificationEmail),
             signatureRequestsVerificationWhatsapp: try int(.signatureRequestsVerificationWhatsapp),
             signatureRequestsVerificationDigitalCertificate:
                 try int(.signatureRequestsVerificationDigitalCertificate),
-            signatureRequestsViewed: try int(.signatureRequestsViewed,
-                                             legacyKey: .legacyDocumentsOpened),
-            signatureRequestsCompleted: try int(.signatureRequestsCompleted,
-                                                legacyKey: .legacyDocumentsSigned),
-            documentsCertified:        try int(.documentsCertified)
+            signatureRequestsViewed: try int(
+                .signatureRequestsViewed,
+                legacyKey: .legacyDocumentsOpened),
+            signatureRequestsCompleted: try int(
+                .signatureRequestsCompleted,
+                legacyKey: .legacyDocumentsSigned),
+            documentsCertified: try int(.documentsCertified)
         )
     }
 }
@@ -419,7 +433,7 @@ public final class AccountStatsParams: NSObject {
     func toQueryItems() -> [URLQueryItem] {
         var items: [URLQueryItem] = []
         if let g = granularity { items.append(.init(name: "granularity", value: g)) }
-        if let m = month       { items.append(.init(name: "month", value: m)) }
+        if let m = month { items.append(.init(name: "month", value: m)) }
         return items
     }
 }
@@ -465,7 +479,10 @@ public final class WorkspaceUsage: NSObject, Decodable {
     public let documentsRenewalDate: String?
     public let balances: [String: WorkspaceBalance]
 
-    enum CodingKeys: String, CodingKey { case plan, type, features, balances, documentsRenewalDate = "documents_renewal_date" }
+    enum CodingKeys: String, CodingKey {
+        case plan, type, features, balances
+        case documentsRenewalDate = "documents_renewal_date"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -494,7 +511,8 @@ public final class AccountIdentityAddress: NSObject, Codable {
 
     enum CodingKeys: String, CodingKey {
         case line1, line2, neighborhood, city, state
-        case houseNumber = "house_number", postalCode = "postal_code"
+        case houseNumber = "house_number"
+        case postalCode = "postal_code"
     }
 }
 
@@ -517,9 +535,12 @@ public final class AccountIdentity: NSObject, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, company, address
-        case taxpayerId = "taxpayer_id", phoneNumber = "phone_number"
-        case municipalInscription = "municipal_inscription", stateInscription = "state_inscription"
-        case createdAt = "created_at", updatedAt = "updated_at"
+        case taxpayerId = "taxpayer_id"
+        case phoneNumber = "phone_number"
+        case municipalInscription = "municipal_inscription"
+        case stateInscription = "state_inscription"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
     }
 }
 
@@ -542,8 +563,10 @@ public final class UpdateAccountIdentityPayload: NSObject, Encodable {
 
     enum CodingKeys: String, CodingKey {
         case name, email, company, address
-        case taxpayerId = "taxpayer_id", phoneNumber = "phone_number"
-        case municipalInscription = "municipal_inscription", stateInscription = "state_inscription"
+        case taxpayerId = "taxpayer_id"
+        case phoneNumber = "phone_number"
+        case municipalInscription = "municipal_inscription"
+        case stateInscription = "state_inscription"
     }
 }
 

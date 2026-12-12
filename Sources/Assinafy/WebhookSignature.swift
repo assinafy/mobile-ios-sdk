@@ -44,16 +44,18 @@ public final class WebhookSignature: NSObject {
         now: Date = Date()
     ) -> Bool {
         guard secret.hasPrefix("whsec_"),
-              let key = Data(base64Encoded: String(secret.dropFirst("whsec_".count))),
-              !key.isEmpty,
-              let seconds = TimeInterval(timestamp),
-              abs(now.timeIntervalSince1970 - seconds) <= tolerance else { return false }
+            let key = Data(base64Encoded: String(secret.dropFirst("whsec_".count))),
+            !key.isEmpty,
+            let seconds = TimeInterval(timestamp),
+            abs(now.timeIntervalSince1970 - seconds) <= tolerance
+        else { return false }
 
         let signedContent = Data("\(id).\(timestamp).".utf8) + body
         let symmetricKey = SymmetricKey(data: key)
         return signatureHeader.split(separator: " ").contains { entry in
             guard entry.hasPrefix("v1,"),
-                  let mac = Data(base64Encoded: String(entry.dropFirst(3))) else { return false }
+                let mac = Data(base64Encoded: String(entry.dropFirst(3)))
+            else { return false }
             return HMAC<SHA256>.isValidAuthenticationCode(mac, authenticating: signedContent, using: symmetricKey)
         }
     }
@@ -61,10 +63,13 @@ public final class WebhookSignature: NSObject {
     /// Objective-C form of ``verify(body:id:timestamp:signatureHeader:secret:tolerance:now:)``
     /// using ``defaultTolerance`` and the current date.
     @objc(verifyBody:webhookId:timestamp:signatureHeader:secret:)
-    public static func verify(body: Data, id: String, timestamp: String,
-                              signatureHeader: String, secret: String) -> Bool {
-        verify(body: body, id: id, timestamp: timestamp, signatureHeader: signatureHeader,
-               secret: secret, tolerance: defaultTolerance, now: Date())
+    public static func verify(
+        body: Data, id: String, timestamp: String,
+        signatureHeader: String, secret: String
+    ) -> Bool {
+        verify(
+            body: body, id: id, timestamp: timestamp, signatureHeader: signatureHeader,
+            secret: secret, tolerance: defaultTolerance, now: Date())
     }
 }
 

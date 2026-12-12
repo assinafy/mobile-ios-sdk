@@ -244,9 +244,10 @@ public final class OAuthAuthorizationRequest: NSObject {
     ///   redirect URI contains credentials or a fragment.
     @objc public func authorizationURL(endpoint: String) -> URL? {
         guard !clientId.isBlank, Self.isValidRedirectURI(redirectURI), !state.isBlank, !nonce.isBlank,
-              OAuthPKCE.isValidVerifier(pkce.codeVerifier),
-              let base = AssinafyClientConfiguration.normalisedBaseURL(endpoint),
-              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            OAuthPKCE.isValidVerifier(pkce.codeVerifier),
+            let base = AssinafyClientConfiguration.normalisedBaseURL(endpoint),
+            var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        else {
             return nil
         }
         var items = [
@@ -273,10 +274,11 @@ public final class OAuthAuthorizationRequest: NSObject {
     /// Assinafy registers exact HTTPS callbacks, including any query string.
     static func isValidRedirectURI(_ value: String) -> Bool {
         guard let components = URLComponents(string: value),
-              components.scheme?.lowercased() == "https",
-              components.host?.isEmpty == false,
-              components.user == nil, components.password == nil,
-              components.fragment == nil, components.url != nil else { return false }
+            components.scheme?.lowercased() == "https",
+            components.host?.isEmpty == false,
+            components.user == nil, components.password == nil,
+            components.fragment == nil, components.url != nil
+        else { return false }
         return value == value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
@@ -389,7 +391,8 @@ extension OAuthCallback: @unchecked Sendable {}
 
 /// Compares two secrets without leaking their common prefix length through timing.
 func constantTimeEquals(_ lhs: String, _ rhs: String) -> Bool {
-    let a = Array(lhs.utf8), b = Array(rhs.utf8)
+    let a = Array(lhs.utf8)
+    let b = Array(rhs.utf8)
     guard a.count == b.count else { return false }
     var difference: UInt8 = 0
     for index in a.indices { difference |= a[index] ^ b[index] }
@@ -526,7 +529,8 @@ public final class OAuthTokenPayload: NSObject, Encodable {
                 throw ValidationError("OAuth authorization code is required")
             }
             guard let redirectURI, OAuthAuthorizationRequest.isValidRedirectURI(redirectURI) else {
-                throw ValidationError("OAuth redirect URI must be an absolute HTTPS URL without credentials or fragment")
+                throw ValidationError(
+                    "OAuth redirect URI must be an absolute HTTPS URL without credentials or fragment")
             }
             guard let verifier = codeVerifier, OAuthPKCE.isValidVerifier(verifier) else {
                 throw ValidationError(
@@ -934,12 +938,13 @@ public struct OAuthErrorDetail: Sendable, Equatable {
     }
 }
 
-public extension APIError {
+extension APIError {
     /// The OAuth error carried by a failed `/oauth/*` call, or `nil` for any
     /// other API error.
-    var oauthError: OAuthErrorDetail? {
+    public var oauthError: OAuthErrorDetail? {
         guard let object = responseData as? [String: Any],
-              let code = object["error"] as? String, !code.isEmpty else { return nil }
+            let code = object["error"] as? String, !code.isEmpty
+        else { return nil }
         return OAuthErrorDetail(
             code: code,
             description: object["error_description"] as? String
@@ -953,11 +958,12 @@ public extension APIError {
     /// the call cannot succeed. `nil` for every other failure: a `403` without
     /// this challenge means another workspace, the user's own role, or an area
     /// OAuth tokens never reach.
-    var insufficientScope: String? {
+    public var insufficientScope: String? {
         guard statusCode == 403, let challenge = wwwAuthenticate,
-              challenge.range(of: #"error="?insufficient_scope"#, options: .regularExpression) != nil,
-              let start = challenge.range(of: #"(^|[\s,])scope=""#, options: .regularExpression)?.upperBound,
-              let end = challenge[start...].firstIndex(of: "\"") else { return nil }
+            challenge.range(of: #"error="?insufficient_scope"#, options: .regularExpression) != nil,
+            let start = challenge.range(of: #"(^|[\s,])scope=""#, options: .regularExpression)?.upperBound,
+            let end = challenge[start...].firstIndex(of: "\"")
+        else { return nil }
         return String(challenge[start..<end])
     }
 }

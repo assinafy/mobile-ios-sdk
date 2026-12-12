@@ -189,6 +189,8 @@ public final class DocumentListItem: NSObject {
     public let verificationURL: String?
     /// Whether this document has tracked terms; nil means the API did not resolve the flag.
     public let hasContract: NSNumber?
+    /// Owning team when the response includes one.
+    public let teamId: String?
     public let name: String
     public let status: DocumentStatus
     public let statusString: String
@@ -213,9 +215,10 @@ public final class DocumentListItem: NSObject {
          pages: [DocumentPage] = [], tags: [Tag] = [],
          createdAt: String, updatedAt: String? = nil, isClosed: Bool = false,
          declineReason: String? = nil, declinedBy: Signer? = nil,
-         signingUrl: String? = nil, verificationCode: String? = nil, verificationURL: String? = nil, hasContract: NSNumber? = nil) {
+         signingUrl: String? = nil, verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil) {
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
+        self.teamId = teamId
         self.hasContract = hasContract
         self.resource = resource
         self.id = id
@@ -243,6 +246,7 @@ extension DocumentListItem: Decodable {
     enum CodingKeys: String, CodingKey {
         case verificationCode = "verification_code"
         case verificationURL = "verification_url"
+        case teamId = "team_id"
         case hasContract = "has_contract"
         case resource, id, name, status, assignment, artifacts, pages, tags
         case accountId = "account_id"
@@ -278,6 +282,7 @@ extension DocumentListItem: Decodable {
             signingUrl:    try c.decodeIfPresent(String.self, forKey: .signingUrl),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
+            teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             hasContract: try c.decodeIfPresent(Bool.self, forKey: .hasContract).map { NSNumber(value: $0) }
         )
     }
@@ -327,6 +332,8 @@ public final class DocumentUploadResponse: NSObject {
     public let verificationURL: String?
     /// Whether this document has tracked terms; nil means the API did not resolve the flag.
     public let hasContract: NSNumber?
+    /// Owning team when the response includes one.
+    public let teamId: String?
     public let accountId: String?
     public let templateId: String?
     public let name: String
@@ -353,9 +360,10 @@ public final class DocumentUploadResponse: NSObject {
          signingUrl: String? = nil, declineReason: String? = nil,
          declinedBySigner: Signer? = nil, declinedBy: DeclinedBySigner? = nil,
          tags: [Tag] = [], assignment: Assignment? = nil,
-         verificationCode: String? = nil, verificationURL: String? = nil, hasContract: NSNumber? = nil) {
+         verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil) {
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
+        self.teamId = teamId
         self.hasContract = hasContract
         self.resource = resource
         self.id = id; self.accountId = accountId; self.templateId = templateId
@@ -377,6 +385,7 @@ extension DocumentUploadResponse: Decodable {
     enum CodingKeys: String, CodingKey {
         case verificationCode = "verification_code"
         case verificationURL = "verification_url"
+        case teamId = "team_id"
         case hasContract = "has_contract"
         case resource, id, name, status, artifacts, pages, tags, assignment
         case accountId    = "account_id"
@@ -416,6 +425,7 @@ extension DocumentUploadResponse: Decodable {
             assignment:    try c.decodeIfPresent(Assignment.self, forKey: .assignment),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
+            teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             hasContract: try c.decodeIfPresent(Bool.self, forKey: .hasContract).map { NSNumber(value: $0) }
         )
     }
@@ -503,6 +513,8 @@ public final class DocumentDetails: NSObject {
     public let verificationURL: String?
     /// Whether this document has tracked terms; nil means the API did not resolve the flag.
     public let hasContract: NSNumber?
+    /// Owning team when the response includes one.
+    public let teamId: String?
     public let accountId: String?
     public let templateId: String?
     public let name: String
@@ -536,13 +548,14 @@ public final class DocumentDetails: NSObject {
          declineReason: String? = nil, declinedBySigner: Signer? = nil,
          declinedBy: DeclinedBySigner? = nil,
          activities: [DocumentActivity]? = nil, currentSigner: Signer? = nil,
-         verificationCode: String? = nil, verificationURL: String? = nil, hasContract: NSNumber? = nil,
+         verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil,
          isSignerAccessClosed: Bool = false, certifiedCopy: CertifiedCopy? = nil,
          envelopeId: String? = nil, envelope: EnvelopeSummary? = nil) {
         self.isSignerAccessClosed = isSignerAccessClosed; self.certifiedCopy = certifiedCopy
         self.envelopeId = envelopeId; self.envelope = envelope
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
+        self.teamId = teamId
         self.hasContract = hasContract
         self.currentSigner = currentSigner
         self.resource = resource
@@ -565,6 +578,7 @@ extension DocumentDetails: Decodable {
     enum CodingKeys: String, CodingKey {
         case verificationCode = "verification_code"
         case verificationURL = "verification_url"
+        case teamId = "team_id"
         case hasContract = "has_contract"
         case isSignerAccessClosed = "is_signer_access_closed", certifiedCopy = "certified_copy"
         case envelopeId = "envelope_id", envelope
@@ -614,6 +628,7 @@ extension DocumentDetails: Decodable {
             currentSigner:    try c.decodeIfPresent(Signer.self, forKey: .currentSigner),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
+            teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             hasContract: try c.decodeIfPresent(Bool.self, forKey: .hasContract).map { NSNumber(value: $0) },
             isSignerAccessClosed: try c.decodeIfPresent(Bool.self, forKey: .isSignerAccessClosed) ?? false,
             certifiedCopy: try c.decodeIfPresent(CertifiedCopy.self, forKey: .certifiedCopy),
@@ -651,6 +666,8 @@ extension SigningProgress: @unchecked Sendable {}
 /// Options for ``DocumentResource/upload(_:options:)``.
 @objcMembers
 public final class DocumentUploadOptions: NSObject {
+    /// File the document under this team at creation. Nil shares it with the workspace.
+    public var teamId: String?
     /// Override the client's default account ID.
     public var accountId: String?
 
@@ -957,6 +974,8 @@ public final class PublicDocumentInfo: NSObject {
     public let verificationURL: String?
     /// Whether this document has tracked terms; nil means the API did not resolve the flag.
     public let hasContract: NSNumber?
+    /// Owning team when the response includes one.
+    public let teamId: String?
     public let accountId: String?
     public let templateId: String?
     public let name: String
@@ -998,10 +1017,11 @@ public final class PublicDocumentInfo: NSObject {
         updatedAt: String? = nil,
         pageCount: Int? = nil,
         createdBy: String? = nil,
-        verificationCode: String? = nil, verificationURL: String? = nil, hasContract: NSNumber? = nil
+        verificationCode: String? = nil, verificationURL: String? = nil, teamId: String? = nil, hasContract: NSNumber? = nil
     ) {
         self.verificationCode = verificationCode
         self.verificationURL = verificationURL
+        self.teamId = teamId
         self.hasContract = hasContract
         self.resource = resource
         self.id = id
@@ -1031,6 +1051,7 @@ extension PublicDocumentInfo: Decodable {
     enum CodingKeys: String, CodingKey {
         case verificationCode = "verification_code"
         case verificationURL = "verification_url"
+        case teamId = "team_id"
         case hasContract = "has_contract"
         case resource, id, name, status, artifacts, tags, assignment, pages
         case accountId = "account_id"
@@ -1073,6 +1094,7 @@ extension PublicDocumentInfo: Decodable {
             createdBy: try c.decodeIfPresent(String.self, forKey: .createdBy),
             verificationCode: try c.decodeIfPresent(String.self, forKey: .verificationCode),
             verificationURL: try c.decodeIfPresent(String.self, forKey: .verificationURL),
+            teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             hasContract: try c.decodeIfPresent(Bool.self, forKey: .hasContract).map { NSNumber(value: $0) }
         )
     }

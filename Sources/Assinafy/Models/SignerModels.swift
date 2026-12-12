@@ -11,6 +11,8 @@ public final class Signer: NSObject {
     public let fullName: String
     public let email: String?
     public let whatsappPhoneNumber: String?
+    /// Signing page and email language. Nil until the signer chooses one.
+    public let language: String?
     public let hasAcceptedTerms: Bool
     public let verificationMethod: String?
     public let notificationMethods: [String]
@@ -31,6 +33,7 @@ public final class Signer: NSObject {
         self.id = id; self.fullName = fullName; self.email = email
         self.whatsappPhoneNumber = whatsappPhoneNumber
         self.hasAcceptedTerms = hasAcceptedTerms
+        self.language = nil
         self.verificationMethod = nil; self.notificationMethods = []
         self.step = 0
         self.notified = nil
@@ -45,6 +48,7 @@ public final class Signer: NSObject {
         fullName: String,
         email: String?,
         whatsappPhoneNumber: String? = nil,
+        language: String? = nil,
         hasAcceptedTerms: Bool = false,
         verificationMethod: String? = nil,
         notificationMethods: [String] = [],
@@ -61,6 +65,7 @@ public final class Signer: NSObject {
         self.id = id; self.fullName = fullName; self.email = email
         self.whatsappPhoneNumber = whatsappPhoneNumber
         self.hasAcceptedTerms = hasAcceptedTerms
+        self.language = language
         self.verificationMethod = verificationMethod
         self.notificationMethods = notificationMethods
         self.step = step
@@ -78,7 +83,7 @@ extension Signer: @unchecked Sendable {}
 
 extension Signer: Decodable {
     enum CodingKeys: String, CodingKey {
-        case resource, id, email, step, notified, completed
+        case resource, id, language, email, step, notified, completed
         case fullName            = "full_name"
         case whatsappPhoneNumber = "whatsapp_phone_number"
         case hasAcceptedTerms    = "has_accepted_terms"
@@ -97,6 +102,7 @@ extension Signer: Decodable {
             fullName:             try c.decode(String.self,           forKey: .fullName),
             email:                try c.decodeIfPresent(String.self,  forKey: .email),
             whatsappPhoneNumber:  try c.decodeIfPresent(String.self,  forKey: .whatsappPhoneNumber),
+            language:             try c.decodeIfPresent(String.self, forKey: .language),
             hasAcceptedTerms:     try c.decodeIfPresent(Bool.self,    forKey: .hasAcceptedTerms) ?? false,
             verificationMethod:   try c.decodeIfPresent(String.self,  forKey: .verificationMethod),
             notificationMethods:  try c.decodeIfPresent([String].self, forKey: .notificationMethods) ?? [],
@@ -332,6 +338,8 @@ public final class SignerSelfInfo: NSObject {
     public let fullName: String
     public let email: String?
     public let whatsappPhoneNumber: String?
+    /// Signing page and email language. Nil until the signer chooses one.
+    public let language: String?
     public let hasAcceptedTerms: Bool
     public let hasSignature: Bool
     public let hasInitial: Bool
@@ -342,8 +350,9 @@ public final class SignerSelfInfo: NSObject {
     public let verificationMethod: String?
 
     init(resource: String? = nil, id: String, fullName: String, email: String?, whatsappPhoneNumber: String? = nil,
-         hasAcceptedTerms: Bool, hasSignature: Bool, hasInitial: Bool,
+         language: String? = nil, hasAcceptedTerms: Bool, hasSignature: Bool, hasInitial: Bool,
          isSignatureReusable: Bool = false, governmentId: String? = nil, verificationMethod: String? = nil) {
+        self.language = language
         self.verificationMethod = verificationMethod
         self.governmentId = governmentId
         self.resource = resource
@@ -359,7 +368,7 @@ extension SignerSelfInfo: @unchecked Sendable {}
 
 extension SignerSelfInfo: Decodable {
     enum CodingKeys: String, CodingKey {
-        case resource, id, email
+        case resource, id, language, email
         case fullName            = "full_name"
         case whatsappPhoneNumber = "whatsapp_phone_number"
         case hasAcceptedTerms   = "has_accepted_terms"
@@ -378,6 +387,7 @@ extension SignerSelfInfo: Decodable {
             fullName:             try c.decode(String.self, forKey: .fullName),
             email:                try c.decodeIfPresent(String.self, forKey: .email),
             whatsappPhoneNumber:  try c.decodeIfPresent(String.self, forKey: .whatsappPhoneNumber),
+            language:             try c.decodeIfPresent(String.self, forKey: .language),
             hasAcceptedTerms:    try c.decodeIfPresent(Bool.self, forKey: .hasAcceptedTerms) ?? false,
             hasSignature:        try c.decodeIfPresent(Bool.self, forKey: .hasSignature) ?? false,
             hasInitial:          try c.decodeIfPresent(Bool.self, forKey: .hasInitial) ?? false,
@@ -623,8 +633,8 @@ extension DeclineMultipleDocumentsPayload: @unchecked Sendable {}
 /// | Method | How it works | Cost per signer |
 /// | --- | --- | --- |
 /// | ``email`` | One-time code sent to the signer's email | Free |
-/// | ``whatsapp`` | One-time code sent over WhatsApp | Verification free; the required WhatsApp channel costs 0.45 credits |
-/// | ``digitalCertificate`` | The signer signs with their own ICP-Brasil certificate | 0.5 credits plus notification |
+/// | ``whatsapp`` | One-time code sent over WhatsApp | Verification free; notification cost depends on the plan |
+/// | ``digitalCertificate`` | The signer signs with their own ICP-Brasil certificate | 0.45 credits plus notification |
 public enum SignerVerificationMethod: String, Sendable, CaseIterable {
     /// A one-time code sent to the signer's email address. The default.
     case email = "Email"
@@ -632,7 +642,7 @@ public enum SignerVerificationMethod: String, Sendable, CaseIterable {
     /// A one-time code sent over WhatsApp.
     ///
     /// The verification itself is not billed, but it requires the WhatsApp
-    /// notification channel, so the signer costs 0.45 credits. Available only
+    /// notification channel. Check the plan price with estimateCost. Available only
     /// on paid subscriptions.
     case whatsapp = "Whatsapp"
 
@@ -644,7 +654,7 @@ public enum SignerVerificationMethod: String, Sendable, CaseIterable {
     /// through the Web PKI browser extension, so the choice between them is the
     /// signer's and needs nothing from the integration.
     ///
-    /// Requires the Digital Certificate feature on the account, charges 0.5
+    /// Requires the Digital Certificate feature on the account, charges 0.45
     /// credits, and the signer must have a CPF or CNPJ in `government_id` and
     /// be **alone in their signing step**. The assignment method must be
     /// ``AssignmentMethod/virtual``. A CPF requires that person's
@@ -667,7 +677,7 @@ public enum SignerNotificationMethod: String, Sendable, CaseIterable {
 
     /// Notify over WhatsApp.
     ///
-    /// Costs 0.45 credits per signer and is available only on paid
+    /// The price depends on the plan. Available only on paid
     /// subscriptions.
     case whatsapp = "Whatsapp"
 }

@@ -407,6 +407,9 @@ extension TemplateSigner {
             verificationMethod: verificationMethod,
             notificationMethods: notificationMethods
         )
+        if let step, step != NSNumber(value: step.intValue) {
+            throw ValidationError("Signing steps must be integers")
+        }
         if embedded,
            let verificationMethod,
            verificationMethod != SignerVerificationMethod.email.rawValue,
@@ -503,6 +506,8 @@ extension UpdateTemplatePayload: @unchecked Sendable {}
 /// Options when creating a document from a template.
 @objcMembers
 public final class CreateDocumentFromTemplateOptions: NSObject {
+    /// File the document under this team at creation. Nil shares it with the workspace.
+    public var teamId: String?
     /// Reuse this key after an uncertain creation result; never reuse it for another document.
     public var idempotencyKey: String?
     /// Optional non-negative credit ceiling.

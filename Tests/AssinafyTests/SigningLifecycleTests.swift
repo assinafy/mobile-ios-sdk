@@ -52,7 +52,7 @@ final class SigningLifecycleTests: XCTestCase {
         let data = Data(#"{"method":"virtual","signers":[{"id":"s","embedded":true}],"max_total_credits":0.45}"#.utf8)
         let payload = try CreateAssignmentPayload(jsonData: data)
         let body = try buildAssignmentBody(payload)
-        XCTAssertEqual(body.signers.first?.embedded, true)
+        XCTAssertEqual(body.signers?.first?.embedded, true)
         XCTAssertEqual(body.maxTotalCredits, Decimal(string: "0.45"))
         let decoded = try CreateAssignmentPayload(jsonData: JSONEncoder.assinafy.encode(body))
         XCTAssertEqual(decoded.embeddedSignerIds, ["s"])

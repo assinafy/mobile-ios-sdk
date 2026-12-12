@@ -81,6 +81,8 @@ extension EnvelopeDocument: @unchecked Sendable {}
 public final class DocumentEnvelope: NSObject, Decodable {
     /// Envelope ID.
     public let id: String
+    /// Team shared by the envelope and its documents.
+    public let teamId: String?
     /// Invitation title.
     public let name: String
     /// Invitation message.
@@ -99,6 +101,7 @@ public final class DocumentEnvelope: NSObject, Decodable {
         case name
         case message
         case documents
+        case teamId = "team_id"
         case counts
         case signingUrls = "signing_urls"
         case createdAt = "created_at"
@@ -110,6 +113,7 @@ public final class DocumentEnvelope: NSObject, Decodable {
         name = try c.decode(String.self, forKey: .name)
         message = try c.decodeIfPresent(String.self, forKey: .message)
         documents = try c.decode([EnvelopeDocument].self, forKey: .documents)
+        teamId = try c.decodeIfPresent(String.self, forKey: .teamId)
         counts = try c.decodeIfPresent([String: Int].self, forKey: .counts)
         signingUrls = try c.decode([AssignmentSigningURL].self, forKey: .signingUrls)
         createdAt = try c.decode(String.self, forKey: .createdAt)
@@ -192,31 +196,32 @@ public struct EnvelopeDocumentPayload: Sendable, Encodable {
         }
         self.init(id: body.id, signerIds: body.signerIds)
         method = AssignmentMethod(string: body.method ?? "virtual")
-        entries = body.entries?.map { entry in
-            AssignmentEntry(pageId: entry.pageId, fields: entry.fields.map { field in
-                if let settings = field.displaySettings {
-                    return AssignmentField(signerId: field.signerId, fieldId: field.fieldId, displaySettings: settings)
-                }
-                return AssignmentField(signerId: field.signerId, fieldId: field.fieldId)
-            })
-        }
+        entries = body.entries?.map(\.entry)
         expiresAt = body.expiresAt
         copyReceiverIds = body.copyReceiverIds
         maxTotalCredits = body.maxTotalCredits
     }
 
     public func encode(to encoder: Encoder) throws {
+        try body().encode(to: encoder)
+    }
+
+    fileprivate func body() throws -> EnvelopeDocumentBody {
         _ = try AssinafyClientConfiguration.validateIdentifier(id, name: "Document ID")
         guard !signerIds.isEmpty, Set(signerIds).count == signerIds.count else {
             throw ValidationError("Each envelope document needs distinct signer IDs")
         }
         try validateCreditCeiling(maxTotalCredits)
         let body = try buildAssignmentBody(CreateAssignmentPayload(
-            method: method, signers: signerIds.map { .id($0) }, entries: entries
+            method: method, signers: signerIds.map { .id($0) }, entries: entries, copyReceivers: copyReceiverIds
         ))
-        try EnvelopeDocumentBody(id: id, signerIds: signerIds, method: method.stringValue,
+        if method == .collect, let entries = body.entries,
+           Set(entries.flatMap { $0.fields.map(\.signerId) }) != Set(signerIds) {
+            throw ValidationError("Envelope fields must match the document's signer IDs")
+        }
+        return EnvelopeDocumentBody(id: id, signerIds: signerIds, method: method.stringValue,
                                  entries: body.entries, expiresAt: expiresAt,
-                                 copyReceiverIds: copyReceiverIds, maxTotalCredits: maxTotalCredits).encode(to: encoder)
+                                 copyReceiverIds: copyReceiverIds, maxTotalCredits: maxTotalCredits)
     }
 }
 
@@ -242,6 +247,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
     public var message: String?
     public var signers: [SignerReference]
     public var embeddedSignerIds: [String] = []
+    /// One email reminder per signer across all outstanding documents.
+    public var reminder: AutomaticReminder?
     public var documents: [EnvelopeDocumentPayload]
     public var maxTotalCredits: Decimal?
 
@@ -251,22 +258,28 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         self.documents = documents
     }
 
-    public init(jsonData: Data) throws {
-        struct Body: Decodable {
-            let name: String
-            let message: String?
-            let signers: [AssignmentSignerBody]
-            let documents: [EnvelopeDocumentBody]
-            let max_total_credits: Decimal?
+    private struct Body: Codable {
+        let name: String
+        let message: String?
+        let reminder: AutomaticReminder?
+        let signers: [AssignmentSignerBody]
+        let documents: [EnvelopeDocumentBody]
+        let maxTotalCredits: Decimal?
+
+        enum CodingKeys: String, CodingKey {
+            case name, message, reminder, signers, documents
+            case maxTotalCredits = "max_total_credits"
         }
+    }
+
+    public init(jsonData: Data) throws {
         let body = try JSONDecoder.assinafy.decode(Body.self, from: jsonData)
-        self.init(name: body.name, signers: body.signers.map {
-            .descriptor(id: $0.id, verificationMethod: $0.verificationMethod,
-                        notificationMethods: $0.notificationMethods, step: $0.step)
-        }, documents: try body.documents.map { try EnvelopeDocumentPayload(body: $0) })
+        self.init(name: body.name, signers: body.signers.map(\.reference),
+                  documents: try body.documents.map { try EnvelopeDocumentPayload(body: $0) })
         message = body.message
+        reminder = body.reminder
         embeddedSignerIds = body.signers.filter { $0.embedded == true }.compactMap(\.id)
-        maxTotalCredits = body.max_total_credits
+        maxTotalCredits = body.maxTotalCredits
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -274,10 +287,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
               (1...20).contains(signers.count), (1...20).contains(documents.count) else {
             throw ValidationError("Envelope needs a name of 1–255 characters without <, and 1–20 signers and documents")
         }
-        var assignment = CreateAssignmentPayload(signers: signers)
-        assignment.embeddedSignerIds = embeddedSignerIds
-        assignment.maxTotalCredits = maxTotalCredits
-        let signerBodies = try buildAssignmentBody(assignment).signers
+        try validateCreditCeiling(maxTotalCredits)
+        let signerBodies = try buildSignerBodies(signers, embeddedSignerIds: embeddedSignerIds)
         let ids = signerBodies.compactMap(\.id)
         guard Set(ids).count == ids.count, signerBodies.allSatisfy({ $0.step == nil }),
               Set(documents.map(\.id)).count == documents.count,
@@ -289,15 +300,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
                 $0.method == .virtual && $0.signerIds.count == 1
             }) else { throw ValidationError("Certificate signers need virtual documents with no other signer") }
         }
-        struct Body: Encodable {
-            let name: String
-            let message: String?
-            let signers: [AssignmentSignerBody]
-            let documents: [EnvelopeDocumentPayload]
-            let max_total_credits: Decimal?
-        }
-        try Body(name: name, message: message, signers: signerBodies, documents: documents,
-                 max_total_credits: maxTotalCredits).encode(to: encoder)
+        try Body(name: name, message: message, reminder: reminder, signers: signerBodies,
+                 documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits).encode(to: encoder)
     }
 }
 

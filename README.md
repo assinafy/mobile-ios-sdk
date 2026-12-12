@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.18.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.19.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -72,12 +72,18 @@ Se usar `id_token`, valide assinatura, `iss`, `aud`, `exp` e o `nonce` de `reque
 Depois da troca:
 
 1. Salve tokens no Keychain.
-2. Liste `userClient.workspaces.list()` e escolha um workspace; configure seu ID como `defaultAccountId`.
+2. Consulte `userClient.workspaces.list()` e use o ID do workspace autorizado como `defaultAccountId`.
 3. Renove uma vez por conexão, sem concorrência. Cada renovação gira o refresh token: persista o novo antes de usar o access token.
 4. Se o resultado da renovação for incerto, não reutilize o token enviado; reconecte o usuário.
 5. Ao desconectar, revogue o refresh token mais recente uma única vez e apague o armazenamento local.
 
 Tokens OAuth respeitam escopos e não acessam cobrança, ciclo de vida da conta, administração ou API keys.
+
+## Equipes e identidade do workspace
+
+Use `teams.list()` com `OAuthScope.teamsRead` em `scopeStrings`. Proprietários gerenciam equipes e membros com `OAuthScope.teamsWrite`. O alcance das credenciais e a identidade fiscal (`workspaces.identity` e `updateIdentity`) exigem credencial direta do proprietário.
+
+Para restringir o acesso desde o início, defina `teamId` nas opções de upload ou de criação por template. Sem equipe, todo o workspace vê o documento. Mova documentos ou envelopes com `moveToTeam`. Para descartar um upload sem cancelar uma assinatura, use `documents.delete(documentId:unassignedOnly:)` com `true`. Uma atribuição existente impede a exclusão com HTTP 409. Um envio agendado ainda pendente não impede a exclusão.
 
 ## Fluxo completo de assinatura
 
@@ -109,6 +115,10 @@ Faça `assignments.estimateCost` antes de criar a atribuição. Whatsapp, biomet
 No fluxo biométrico, o signatário consulta `signers.identityVerification` e só chama `startIdentityVerification` após consentimento e `canStart`. Preserve o fragmento da URL e trate-a como segredo. `pending_identity_review` permite assinar, mas retém a certificação. O workspace consulta `assignments.identityReview`; imagem e decisão exigem credencial direta do workspace.
 
 O signatário confirma dados e termos, pode interromper lembretes automáticos com `signers.stopReminders`, verifica o OTP quando aplicável, assina e baixa os artefatos pelas rotas com `signer-access-code`. Essas chamadas nunca recebem a credencial do workspace. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
+
+Para assinar em ordem, numere as etapas de todos a partir de 1, sem lacunas. A mesma etapa permite assinaturas em paralelo. Em `collect`, cada signatário listado precisa ter um campo. Use `copyReceivers` para enviar a cópia final a outros contatos.
+
+Em planos elegíveis, defina `reminder` como `.daily` ou `.weekly` na atribuição ou no envelope para até cinco lembretes por email. Antes da verificação, o signatário pode escolher `pt-BR` ou `en` com `signers.setLanguage`. A escolha vale também para convites futuros no workspace.
 
 ## Envelopes e assinatura incorporada
 

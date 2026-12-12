@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.19.0] - 2026-12-12
+
+### Added
+
+- Team membership, visibility, credential access flags and OAuth scopes.
+- Team filing for uploads, template documents and envelopes.
+- Owner access to workspace identity and partial address updates.
+- Subscription type, included features and user notification language.
+- Signer language preferences, automatic email reminders and guarded document deletion.
+
+### Changed
+
+- Assignment requests send completed-copy recipient IDs in `copy_receiver_ids`.
+- Collect creation can infer signers from field placements.
+- Assignment and template creation validate signing order and certificate step isolation.
+
 ## [1.18.0] - 2026-12-08
 
 ### Added

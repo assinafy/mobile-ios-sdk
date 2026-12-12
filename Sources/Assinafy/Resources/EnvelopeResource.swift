@@ -4,6 +4,19 @@ import Foundation
 /// Creation requires the Envelopes feature; OAuth uses documents:read or documents:write.
 @objcMembers
 public final class EnvelopeResource: BaseResource, @unchecked Sendable {
+
+    /// Mirrors `PUT /accounts/{accountId}/envelopes/{envelopeId}/team`. Nil shares the group workspace-wide.
+    public func moveToTeam(envelopeId: String, teamId: String?, accountId: String? = nil) async throws -> DocumentEnvelope {
+        try await call("Failed to move envelope", request: .put(path(accountId, envelopeId) + "/team",
+                                                               body: teamDestination(teamId)))
+    }
+
+    /// Delivers the result on the main queue.
+    public func moveToTeam(envelopeId: String, teamId: String?, accountId: String?,
+                     completion: @escaping (DocumentEnvelope?, Error?) -> Void) {
+        withCompletion({ try await self.moveToTeam(envelopeId: envelopeId, teamId: teamId, accountId: accountId) }, completion: completion)
+    }
+
     /// Mirrors `POST /accounts/{accountId}/scheduled-sends`. Saves an envelope for 1 hour–90 days ahead.
     /// No idempotency key is supported here. Manage the schedule through client.assignments.
     public func schedule(payload: CreateEnvelopePayload, sendAt: Date, accountId: String? = nil) async throws -> ScheduledSend {

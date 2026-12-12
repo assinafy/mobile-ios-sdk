@@ -21,6 +21,35 @@ final class AssignmentPayloadTests: XCTestCase {
         XCTAssertEqual(payload.method, .virtual)
     }
 
+    func testAssignmentStepsAndCertificateIsolation() throws {
+        for signers: [SignerReference] in [
+            [.descriptor(id: "a", step: 0)],
+            [.descriptor(id: "a", step: 2)],
+            [.descriptor(id: "a", step: 1), .id("b")],
+            [.descriptor(id: "a", step: 1), .descriptor(id: "b", step: 3)],
+            [.signer(id: "a", verification: .digitalCertificate), .id("b")],
+            [.signer(id: "a", verification: .digitalCertificate, step: 1), .descriptor(id: "b", step: 1)]
+        ] {
+            XCTAssertThrowsError(try buildAssignmentBody(CreateAssignmentPayload(signers: signers)))
+        }
+        let parallel = CreateAssignmentPayload(signers: [.descriptor(id: "a", step: 1), .descriptor(id: "b", step: 1)])
+        XCTAssertNoThrow(try buildAssignmentBody(parallel))
+    }
+
+    func testReminderAndLegacyCopyInput() throws {
+        let json = #"{"method":"virtual","signers":[{"id":"s"}],"copy_receivers":["c"],"reminder":"daily"}"#
+        let payload = try CreateAssignmentPayload(jsonData: Data(json.utf8))
+        let wire = try JSONEncoder.assinafy.encode(buildAssignmentBody(payload))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: wire) as? [String: Any])
+        XCTAssertEqual(body["copy_receiver_ids"] as? [String], ["c"])
+        XCTAssertNil(body["copy_receivers"])
+        XCTAssertEqual(body["reminder"] as? String, "daily")
+        XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: Data(json.replacingOccurrences(of: "daily", with: "monthly").utf8)))
+        XCTAssertThrowsError(try buildAssignmentBody(.withSignerIds(["s"], copyReceivers: [" "])))
+        let conflict = #"{"method":"virtual","signers":[{"id":"s"}],"copy_receivers":["c"],"copy_receiver_ids":["d"]}"#
+        XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: Data(conflict.utf8)))
+    }
+
     func testThrowsOnEmptySignersArray() {
         do {
             _ = try buildAssignmentBody(CreateAssignmentPayload(signers: []))
@@ -45,8 +74,8 @@ final class AssignmentPayloadTests: XCTestCase {
     func testNormalisesStringSignerIDsIntoObjects() {
         let payload = CreateAssignmentPayload.withSignerIds(["s1", "s2"])
         let body = try! buildAssignmentBody(payload)
-        XCTAssertEqual(body.signers[0].id, "s1")
-        XCTAssertEqual(body.signers[1].id, "s2")
+        XCTAssertEqual(body.signers?[0].id, "s1")
+        XCTAssertEqual(body.signers?[1].id, "s2")
     }
 
     func testCollectAssignmentsRequireEntries() {
@@ -58,6 +87,16 @@ final class AssignmentPayloadTests: XCTestCase {
         } catch {
             XCTFail("Expected ValidationError, got \(type(of: error)): \(error)")
         }
+    }
+
+    func testCollectCanInferSignersFromFields() throws {
+        let field = AssignmentField(signerId: "s1", fieldId: "f1", displaySettings: settings)
+        var payload = CreateAssignmentPayload(method: .collect, signers: [], entries: [.init(pageId: "p1", fields: [field])])
+        let data = try JSONEncoder.assinafy.encode(buildAssignmentBody(payload))
+        XCTAssertNil(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])["signers"])
+        XCTAssertTrue(try CreateAssignmentPayload(jsonData: data).signers.isEmpty)
+        payload.signers = [.id("other")]
+        XCTAssertThrowsError(try buildAssignmentBody(payload))
     }
 
     func testCollectAssignmentsEncodeEntries() {
@@ -102,8 +141,8 @@ final class AssignmentPayloadTests: XCTestCase {
             signers: [.descriptor(id: "s1", verificationMethod: "Email", notificationMethods: ["Email"])]
         )
         let body = try! buildAssignmentBody(payload)
-        XCTAssertEqual(body.signers[0].id, "s1")
-        XCTAssertEqual(body.signers[0].verificationMethod, "Email")
+        XCTAssertEqual(body.signers?[0].id, "s1")
+        XCTAssertEqual(body.signers?[0].verificationMethod, "Email")
     }
 
     func testAllowsEstimationPayloadsWithoutSignerIDs() {
@@ -148,8 +187,8 @@ final class AssignmentPayloadTests: XCTestCase {
         ])
 
         let body = try buildAssignmentBody(payload)
-        XCTAssertEqual(body.signers.first?.verificationMethod, "IdDocumentFaceMatchBasic")
-        XCTAssertEqual(body.signers.first?.notificationMethods, ["Email"])
+        XCTAssertEqual(body.signers?.first?.verificationMethod, "IdDocumentFaceMatchBasic")
+        XCTAssertEqual(body.signers?.first?.notificationMethods, ["Email"])
     }
 
     func testCreateRejectsDescriptorWithoutSignerID() {
@@ -683,6 +722,7 @@ final class AssignmentResourceTests: XCTestCase {
             XCTFail("No request body")
             return
         }
-        XCTAssertEqual(json["copy_receivers"] as? [String], ["s2", "s3"])
+        XCTAssertEqual(json["copy_receiver_ids"] as? [String], ["s2", "s3"])
+        XCTAssertNil(json["copy_receivers"])
     }
 }

@@ -253,6 +253,18 @@ final class DocumentResourceTests: XCTestCase {
 
     // MARK: - Delete
 
+    func testGuardedDeletePreservesConflictWithoutRetry() async throws {
+        mock.stub(error: APIError(statusCode: 409, message: "Assigned", responseData: ["code": "DocumentAssigned"]))
+        do {
+            try await resource.delete(documentId: "d", unassignedOnly: true)
+            XCTFail("Expected conflict")
+        } catch let error as APIError { XCTAssertEqual(error.statusCode, 409) }
+        XCTAssertEqual(mock.allRequests.count, 1)
+        XCTAssertEqual(mock.lastRequest?.method, .delete)
+        XCTAssertEqual(mock.lastRequest?.path, "/documents/d")
+        XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "unassigned_only", value: "true")])
+    }
+
     func testDeleteUsesCorrectPath() async throws {
         mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 204))
         try await resource.delete(documentId: "doc1")
@@ -812,6 +824,17 @@ final class DocumentResourceTests: XCTestCase {
         )
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(json["has_accepted_terms"] as? Bool, true)
+    }
+
+    func testTemplateCreationRejectsFractionalAndMissingSteps() async {
+        for step in [NSNumber(value: 1.5), NSNumber(value: 2)] {
+            await assertThrowsValidationError {
+                _ = try await self.resource.createFromTemplate(templateId: "tpl", signers: [
+                    TemplateSigner(roleId: "role", id: "s", step: step)
+                ])
+            }
+        }
+        XCTAssertTrue(mock.allRequests.isEmpty)
     }
 
     func testCreateFromTemplateSendsEditorFieldsTagsAndSignerStep() async throws {

@@ -49,6 +49,8 @@ public final class User: NSObject {
     public let id: String
     public let name: String
     public let email: String
+    /// Preferred email and push language. Nil until the user chooses one.
+    public let language: String?
     public let telephone: String?
     public let governmentId: String?
     public let isEmailVerified: Bool
@@ -62,6 +64,7 @@ public final class User: NSObject {
         id: String,
         name: String,
         email: String,
+        language: String? = nil,
         telephone: String? = nil,
         governmentId: String? = nil,
         isEmailVerified: Bool = false,
@@ -73,6 +76,7 @@ public final class User: NSObject {
         self.id = id
         self.name = name
         self.email = email
+        self.language = language
         self.telephone = telephone
         self.governmentId = governmentId
         self.isEmailVerified = isEmailVerified
@@ -87,7 +91,7 @@ extension User: @unchecked Sendable {}
 
 extension User: Decodable {
     enum CodingKeys: String, CodingKey {
-        case id, name, email, telephone
+        case id, name, email, language, telephone
         case governmentId = "government_id"
         case isEmailVerified = "is_email_verified"
         case hasAcceptedTerms = "has_accepted_terms"
@@ -102,6 +106,7 @@ extension User: Decodable {
             id: try c.decode(String.self, forKey: .id),
             name: try c.decode(String.self, forKey: .name),
             email: try c.decode(String.self, forKey: .email),
+            language: try c.decodeIfPresent(String.self, forKey: .language),
             telephone: try c.decodeIfPresent(String.self, forKey: .telephone),
             governmentId: try c.decodeIfPresent(String.self, forKey: .governmentId),
             isEmailVerified: try c.decodeIfPresent(Bool.self, forKey: .isEmailVerified) ?? false,

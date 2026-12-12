@@ -9,7 +9,7 @@ A dependency-free Swift 6.3+ SDK (language mode 6) for the Assinafy v1 API. It s
 Add this repository as a Swift Package in Xcode, or declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.18.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.19.0")
 ```
 
 The product is `Assinafy`. Import it with `import Assinafy`.
@@ -72,12 +72,18 @@ If you use the `id_token`, validate its signature, `iss`, `aud`, `exp`, and the 
 After the exchange:
 
 1. Save tokens in Keychain.
-2. List `userClient.workspaces.list()`, let the user choose a workspace, and set its ID as `defaultAccountId`.
+2. Call `userClient.workspaces.list()` and set the authorized workspace ID as `defaultAccountId`.
 3. Refresh once at a time per connection. Every refresh rotates the refresh token; persist the new value before using the access token.
 4. If the refresh outcome is uncertain, never reuse the token that was sent; reconnect the user.
 5. On disconnect, revoke the latest refresh token once and delete local token storage.
 
 OAuth tokens obey scopes and cannot access billing, account lifecycle, administration, or API keys.
+
+## Teams and workspace identity
+
+Use `teams.list()` with `OAuthScope.teamsRead` in `scopeStrings`. Owners manage teams and members with `OAuthScope.teamsWrite`. Credential visibility and workspace identity (`workspaces.identity` and `updateIdentity`) require a direct owner credential.
+
+To restrict access from the start, set `teamId` on upload or template creation options. Everyone in the workspace can see unfiled documents. Move documents or envelopes with `moveToTeam`. To discard an upload without cancelling a signing request, call `documents.delete(documentId:unassignedOnly:)` with `true`. An existing assignment blocks deletion with HTTP 409. Pending schedules do not prevent deletion.
 
 ## Complete signing flow
 
@@ -109,6 +115,10 @@ Call `assignments.estimateCost` before creating the assignment. Whatsapp, biomet
 In the biometric flow, the signer reads `signers.identityVerification` and calls `startIdentityVerification` only after consent and `canStart`. Preserve the URL fragment and treat the URL as a secret. `pending_identity_review` permits signing but holds certification. The workspace reads `assignments.identityReview`; evidence images and review decisions require a direct workspace credential.
 
 The signer confirms data and terms, may stop automatic reminders with `signers.stopReminders`, verifies the OTP when required, signs, and downloads artifacts through `signer-access-code` routes. Those calls never carry the workspace credential. Exact calls are in the [reference](docs/API_REFERENCE.md#signers) and [payload catalog](docs/PAYLOADS.md).
+
+For ordered signing, assign every signer a step starting at 1 without gaps. Signers on the same step work in parallel. In `collect`, each listed signer needs a field. Use `copyReceivers` for contacts who should receive a completed copy.
+
+On eligible plans, set `reminder` to `.daily` or `.weekly` on an assignment or envelope for up to five email reminders. Before verification, the signer can choose `pt-BR` or `en` with `signers.setLanguage`. The choice carries over to future invitations in this workspace.
 
 ## Envelopes and embedded signing
 

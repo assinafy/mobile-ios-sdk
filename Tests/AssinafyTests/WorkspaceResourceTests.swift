@@ -11,6 +11,28 @@ final class WorkspaceResourceTests: XCTestCase {
         resource = WorkspaceResource(http: mock, defaultAccountId: "test-account")
     }
 
+    func testIdentityBeforeSetupAndPartialUpdates() async throws {
+        mock.stubEnvelope(["name": NSNull(), "address": ["house_number": NSNull()]])
+        let initial = try await resource.identity()
+        XCTAssertNil(initial.name)
+        XCTAssertNil(initial.address?.houseNumber)
+        XCTAssertEqual(mock.lastRequest?.method, .get)
+        XCTAssertEqual(mock.lastRequest?.path, "/accounts/test-account/customer")
+        let payload = UpdateAccountIdentityPayload()
+        payload.taxpayerId = "AB000000000000"
+        payload.address = AccountIdentityAddress()
+        payload.address?.postalCode = "00000000"
+        let fields: [String: Any] = ["taxpayer_id": "AB000000000000", "address": ["postal_code": "00000000"]]
+        mock.stubEnvelope(fields)
+        let saved = try await resource.updateIdentity(payload: payload, accountId: "other")
+        XCTAssertEqual(saved.taxpayerId, payload.taxpayerId)
+        XCTAssertEqual(saved.address?.postalCode, "00000000")
+        XCTAssertEqual(mock.lastRequest?.method, .put)
+        XCTAssertEqual(mock.lastRequest?.path, "/accounts/other/customer")
+        XCTAssertEqual(mock.lastRequest?.credential, .workspace)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? NSDictionary, fields as NSDictionary)
+    }
+
     private func workspaceDict(id: String = "ws1", name: String = "Test Workspace") -> [String: Any] {
         [
             "resource": "account",

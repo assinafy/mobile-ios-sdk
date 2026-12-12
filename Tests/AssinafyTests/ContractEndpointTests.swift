@@ -69,13 +69,13 @@ final class ContractEndpointTests: XCTestCase {
 
     func testAssignmentCreateEncodesSignerStep() throws {
         let payload = CreateAssignmentPayload(
-            signers: [.descriptor(id: "s1", verificationMethod: "Email", notificationMethods: ["Email"], step: 2)]
+            signers: [.descriptor(id: "s1", verificationMethod: "Email", notificationMethods: ["Email"], step: 1)]
         )
         let built = try buildAssignmentBody(payload)
         let data = try JSONEncoder.assinafy.encode(built)
         let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let signers = try XCTUnwrap(json["signers"] as? [[String: Any]])
-        XCTAssertEqual(signers.first?["step"] as? Int, 2)
+        XCTAssertEqual(signers.first?["step"] as? Int, 1)
         XCTAssertEqual(signers.first?["verification_method"] as? String, "Email")
     }
 

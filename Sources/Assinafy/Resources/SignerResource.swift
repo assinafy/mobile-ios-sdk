@@ -282,6 +282,24 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         )
     }
 
+    /// Mirrors `PUT /signers/language`. Returns the saved language for this and future requests in this workspace.
+    public func setLanguage(_ language: String, signerAccessCode: String) async throws -> String {
+        let code = try requireId(signerAccessCode, name: "Signer access code")
+        guard !language.isBlank else { throw ValidationError("Language is required") }
+        let request = try APIRequest.put("/signers/language", body: ["language": language],
+                                         queryItems: [URLQueryItem(name: "signer-access-code", value: code)])
+            .withoutWorkspaceCredential()
+        struct SavedLanguage: Decodable { let language: String }
+        let result: SavedLanguage = try await call("Failed to save signer language", request: request)
+        return result.language
+    }
+
+    /// Delivers the saved language on the main queue.
+    @objc(setLanguage:signerAccessCode:completion:)
+    public func setLanguage(_ language: String, signerAccessCode: String, completion: @escaping (String?, Error?) -> Void) {
+        withCompletion({ try await self.setLanguage(language, signerAccessCode: signerAccessCode) }, completion: completion)
+    }
+
     /// Mirrors `PUT /signers/stop-reminders`. Stops automatic reminders for the current signing request.
     public func stopReminders(signerAccessCode: String) async throws {
         let code = try requireId(signerAccessCode, name: "Signer access code")

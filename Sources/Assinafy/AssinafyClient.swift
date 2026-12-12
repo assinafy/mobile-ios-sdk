@@ -238,7 +238,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 public final class AssinafyClient: NSObject {
 
     /// The SDK version string included in the `User-Agent` header.
-    public static let sdkVersion = "1.18.0"
+    public static let sdkVersion = "1.19.0"
 
     // MARK: Resources
 
@@ -248,6 +248,8 @@ public final class AssinafyClient: NSObject {
     public let contracts: ContractResource
     /// Sends and manages envelopes of documents.
     public let envelopes: EnvelopeResource
+    /// Team visibility, membership and workspace access.
+    public let teams: TeamResource
     /// Manages signer creation, lookup, and updates.
     public let signers: SignerResource
     /// Manages signing assignments linking documents to signers.
@@ -322,6 +324,7 @@ public final class AssinafyClient: NSObject {
         )
         contracts   = ContractResource(http: http, defaultAccountId: accountId, logger: logger)
         envelopes   = EnvelopeResource(http: http, defaultAccountId: accountId, logger: logger)
+        teams       = TeamResource(http: http, defaultAccountId: accountId, logger: logger)
         signers     = SignerResource(http: http, defaultAccountId: accountId, logger: logger)
         assignments = AssignmentResource(
             http: http,
@@ -393,6 +396,7 @@ public final class AssinafyClient: NSObject {
         documents   = DocumentResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         contracts   = ContractResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         envelopes   = EnvelopeResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
+        teams       = TeamResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         signers     = SignerResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         assignments = AssignmentResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         webhooks    = WebhookResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
@@ -422,6 +426,8 @@ public final class AssinafyClient: NSObject {
         public var expiresAt: String?
         /// Override the client's default account ID.
         public var accountId: String?
+        /// File the document under this team at upload.
+        public var teamId: String?
 
         /// Creates workflow options for the signers that should receive the document.
         /// - Parameter signers: Signers to create or reuse before requesting signatures.
@@ -490,6 +496,7 @@ public final class AssinafyClient: NSObject {
         }
 
         let uploadOpts = DocumentUploadOptions(accountId: acct)
+        uploadOpts.teamId = options.teamId
         let document = try await documents.upload(documentData, options: uploadOpts)
         _ = try await documents.waitUntilReady(documentId: document.id)
 

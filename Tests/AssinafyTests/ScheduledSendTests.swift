@@ -14,6 +14,7 @@ final class ScheduledSendTests: XCTestCase {
         let mock = MockHTTPClient()
         let client = AssinafyClient(http: mock, defaultAccountId: "acc")
         var payload = CreateAssignmentPayload.withSignerIds(["signer"], message: "Later")
+        payload.reminder = .weekly
         payload.embeddedSignerIds = ["signer"]
         payload.signerCapacities = ["signer": "Witness"]
         payload.maxTotalCredits = Decimal(string: "0.1234567890123456789")
@@ -30,18 +31,22 @@ final class ScheduledSendTests: XCTestCase {
         let body = try JSONDecoder.assinafy.decode(AssignmentPayloadBody.self, from: data)
         XCTAssertEqual(body.maxTotalCredits, payload.maxTotalCredits)
         XCTAssertEqual(body.message, "Later")
-        XCTAssertEqual(body.signers[0].embedded, true)
-        XCTAssertEqual(body.signers[0].signAs, "Witness")
+        XCTAssertEqual(body.reminder, .weekly)
+        XCTAssertEqual(body.signers?[0].embedded, true)
+        XCTAssertEqual(body.signers?[0].signAs, "Witness")
         let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(wire["send_at"] as? String, "2099-01-02T00:00:00Z")
         var envelope = CreateEnvelopePayload(name: "Later", signers: [.id("signer")], documents: [.init(id: "doc", signerIds: ["signer"])])
+        envelope.reminder = .daily
         envelope.maxTotalCredits = payload.maxTotalCredits
         mock.stubEnvelope(scheduled)
         _ = try await client.envelopes.schedule(payload: envelope, sendAt: sendAt)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/scheduled-sends")
         XCTAssertEqual(mock.lastRequest?.credential, .workspace)
         XCTAssertNil(mock.lastRequest?.idempotencyKey)
-        XCTAssertEqual(try CreateEnvelopePayload(jsonData: XCTUnwrap(mock.lastRequest?.body)).maxTotalCredits, payload.maxTotalCredits)
+        let saved = try CreateEnvelopePayload(jsonData: XCTUnwrap(mock.lastRequest?.body))
+        XCTAssertEqual(saved.maxTotalCredits, payload.maxTotalCredits)
+        XCTAssertEqual(saved.reminder, .daily)
     }
 
     func testListCancelAndSendRoutesAndFailureRemainVisible() async throws {

@@ -79,6 +79,26 @@ final class EnvelopeResourceTests: XCTestCase {
         check(.delete, "/env")
     }
 
+    func testCertificateIsolationIsPerDocumentAndReminderAppliesToGroup() throws {
+        var group = CreateEnvelopePayload(name: "Group", signers: [
+            .signer(id: "a", verification: .digitalCertificate), .id("b")
+        ], documents: [.init(id: "d1", signerIds: ["a"]), .init(id: "d2", signerIds: ["b"])])
+        group.reminder = .weekly
+        let wire = try JSONEncoder.assinafy.encode(group)
+        XCTAssertEqual(try CreateEnvelopePayload(jsonData: wire).reminder, .weekly)
+        group.documents[0].signerIds.append("b")
+        XCTAssertThrowsError(try JSONEncoder.assinafy.encode(group))
+    }
+
+    func testCollectFieldsCannotAddAnUnlistedEnvelopeSigner() {
+        var document = EnvelopeDocumentPayload(id: "d", signerIds: ["a"])
+        document.method = .collect
+        document.entries = [.init(pageId: "p", fields: [
+            .init(signerId: "a", fieldId: "f"), .init(signerId: "b", fieldId: "g")
+        ])]
+        XCTAssertThrowsError(try JSONEncoder.assinafy.encode(document))
+    }
+
     func testEnvelopeValidationAndJSONRoundTrip() throws {
         let json = Data(#"{"name":"Agreement","signers":[{"id":"s","embedded":true}],"documents":[{"id":"d","signer_ids":["s"]}],"max_total_credits":0.45}"#.utf8)
         let payload = try CreateEnvelopePayload(jsonData: json)

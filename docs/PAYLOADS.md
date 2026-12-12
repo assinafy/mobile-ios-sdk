@@ -42,12 +42,12 @@ methods validate status and discard any returned data.
 | `PUT /v1/authentication/reset-password` | [JSON](#request-9) | [JSON](#response-4) |
 | `PUT /v1/authentication/change-password` | [JSON](#request-10) | [JSON](#response-5) |
 | `GET /v1/accounts/{accountId}/documents` | No body | Array of [Document](#document) |
-| `POST /v1/accounts/{accountId}/documents` | Multipart: `file` | [Document](#document) |
+| `POST /v1/accounts/{accountId}/documents` | Multipart `file` and optional `team_id` | [Document](#document) |
 | `GET /v1/accounts/{accountId}/documents/search` | No body | Array of [Document](#document) |
 | `GET /v1/documents/statuses` | No body | Array of [DocumentStatus](#documentstatus) |
 | `GET /v1/documents/{documentId}` | No body | [Document](#document) |
 | `PUT /v1/documents/{documentId}/cancel` | No body | [Document](#document) |
-| `DELETE /v1/documents/{documentId}` | No body | [JSON](#response-6) |
+| `DELETE /v1/documents/{documentId}` | No body, optional `unassigned_only=true` | [JSON](#response-6) |
 | `PATCH /v1/documents/{documentId}` | [JSON](#request-11) | [Document](#document) |
 | `GET /v1/documents/{documentId}/download/{artifactName}` | No body | application/pdf bytes |
 | `GET /v1/documents/{documentSignatureHash}/verify` | No body | [DocumentVerification](#documentverification) |
@@ -132,6 +132,59 @@ methods validate status and discard any returned data.
 | `GET /v1/documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/identity-verification/images/{name}` | No body | JPEG, PNG or PDF bytes |
 | `POST /v1/documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/identity-verification/review` | [Decision JSON](#reviewidentityverificationpayload) | [SignerIdentityReview](#signeridentityreview) |
 | `DELETE /v1/accounts/{accountId}/webhooks/endpoints` | No body; exact `url` query | Envelope with `data: []` |
+| `GET /v1/accounts/{accountId}/usage` | No body | [WorkspaceUsage](#workspaceusage) |
+| `GET /v1/accounts/{accountId}/customer` | No body | [AccountIdentity](#accountidentity) |
+| `PUT /v1/accounts/{accountId}/customer` | [UpdateAccountIdentityPayload](#updateaccountidentitypayload) | [AccountIdentity](#accountidentity) |
+| `GET /v1/accounts/{accountId}/teams` | No body | Array of [Team](#team) |
+| `POST /v1/accounts/{accountId}/teams` | [TeamRequest](#teamrequest) | [Team](#team) |
+| `PUT /v1/accounts/{accountId}/teams/{teamId}` | [TeamRequest](#teamrequest) | [Team](#team) |
+| `DELETE /v1/accounts/{accountId}/teams/{teamId}` | Optional `team_id` query, no body | `{"deleted":true}` |
+| `PUT /v1/accounts/{accountId}/teams/{teamId}/move` | [TeamDestination](#teamdestination) | [TeamMoveResult](#teammoveresult) |
+| `POST /v1/accounts/{accountId}/teams/{teamId}/members` | [TeamMembersRequest](#teammembersrequest) | [TeamMembership](#teammembership) |
+| `DELETE /v1/accounts/{accountId}/teams/{teamId}/members/{userId}` | No body | [Team](#team) |
+| `GET /v1/accounts/{accountId}/members/{userId}/credentials` | No body | [TeamCredentialReach](#teamcredentialreach) |
+| `PUT /v1/accounts/{accountId}/members/{userId}/credentials` | [TeamAccessRequest](#teamaccessrequest) | [TeamCredentialReach](#teamcredentialreach) |
+| `PUT /v1/documents/{documentId}/team` | [TeamDestination](#teamdestination) | [Document](#document) |
+| `PUT /v1/accounts/{accountId}/envelopes/{envelopeId}/team` | [TeamDestination](#teamdestination) | [DocumentEnvelope](#documentenvelope) |
+| `GET /v1/documents/{documentId}/watchers` | No body | Array of [Signer](#signer) |
+| `PUT /v1/documents/{documentId}/watchers` | [DocumentWatchersRequest](#documentwatchersrequest) | Array of [Signer](#signer) |
+| `GET /v1/documents/{documentId}/signer-capacities` | No body | Array of [SignerCapacity](#signercapacity) |
+| `GET /v1/documents/{documentId}/notification-history` | No body | Array of [DocumentNotificationHistory](#documentnotificationhistory) |
+| `GET /v1/accounts/{accountId}/embed-origins` | No body | Array of [EmbedOrigin](#embedorigin) |
+| `POST /v1/accounts/{accountId}/embed-origins` | [EmbedOriginRequest](#embedoriginrequest) | [EmbedOrigin](#embedorigin) |
+| `PUT /v1/accounts/{accountId}/embed-origins/{originId}` | [EmbedOriginRequest](#embedoriginrequest) | [EmbedOrigin](#embedorigin) |
+| `DELETE /v1/accounts/{accountId}/embed-origins/{originId}` | No body | `[]` |
+| `POST /v1/documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions` | No body | [EmbedSession](#embedsession) |
+| `POST /v1/embed/sessions/{token}/exchange` | Hosted iframe only. `{"parent_origin":"https://app.example.invalid"}` | `{"document_id":"doc_example","signer_id":"signer_example","signer_access_code":"example","embed_origins":["https://app.example.invalid"],"verification_method":"Email"}` |
+| `GET /v1/accounts/{accountId}/envelopes` | No body | Array of [DocumentEnvelope](#documentenvelope) |
+| `POST /v1/accounts/{accountId}/envelopes` | [CreateEnvelopePayload](#createenvelopepayload) | [DocumentEnvelope](#documentenvelope) |
+| `POST /v1/accounts/{accountId}/envelopes/estimate-cost` | [CreateEnvelopePayload](#createenvelopepayload) | [CostEstimate](#costestimate) |
+| `GET /v1/accounts/{accountId}/envelopes/{envelopeId}` | No body | [DocumentEnvelope](#documentenvelope) |
+| `PATCH /v1/accounts/{accountId}/envelopes/{envelopeId}` | [UpdateEnvelopePayload](#updateenvelopepayload) | [DocumentEnvelope](#documentenvelope) |
+| `DELETE /v1/accounts/{accountId}/envelopes/{envelopeId}` | No body | `[]` |
+| `GET /v1/accounts/{accountId}/envelopes/{envelopeId}/activities` | No body | Array of [EnvelopeActivity](#envelopeactivity) |
+| `GET /v1/accounts/{accountId}/envelopes/{envelopeId}/download/{artifactName}` | No body | ZIP bytes |
+| `PUT /v1/accounts/{accountId}/envelopes/{envelopeId}/cancel` | No body | Array of [EnvelopeCancellation](#envelopecancellation) |
+| `PUT /v1/accounts/{accountId}/envelopes/{envelopeId}/signers/{signerId}/resend` | No body | [EnvelopeReminder](#envelopereminder) |
+| `POST /v1/accounts/{accountId}/envelopes/{envelopeId}/signers/{signerId}/estimate-resend-cost` | No body | [ResendCostEstimate](#resendcostestimate) |
+| `POST /v1/accounts/{accountId}/envelopes/{envelopeId}/documents` | [EnvelopeDocumentPayload](#envelopedocumentpayload) | [DocumentEnvelope](#documentenvelope) |
+| `DELETE /v1/accounts/{accountId}/envelopes/{envelopeId}/documents/{documentId}` | No body | [DocumentEnvelope](#documentenvelope) |
+| `GET /v1/accounts/{accountId}/notification-policy` | No body | [NotificationPolicy](#notificationpolicy) |
+| `PUT /v1/accounts/{accountId}/notification-policy` | [UpdateNotificationPolicyPayload](#updatenotificationpolicypayload) | [NotificationPolicy](#notificationpolicy) |
+| `GET /v1/users/self/push-preferences` | No body | [PushPreferences](#pushpreferences) |
+| `PUT /v1/users/self/push-preferences` | [PushPreferences](#pushpreferences) | [PushPreferences](#pushpreferences) |
+| `POST /v1/documents/{documentId}/scheduled-sends` | [ScheduledAssignmentRequest](#scheduledassignmentrequest) | [ScheduledSend](#scheduledsend) |
+| `POST /v1/accounts/{accountId}/scheduled-sends` | [ScheduledEnvelopeRequest](#scheduledenveloperequest) | [ScheduledSend](#scheduledsend) |
+| `GET /v1/accounts/{accountId}/scheduled-sends` | No body | Array of [ScheduledSend](#scheduledsend) |
+| `PUT /v1/accounts/{accountId}/scheduled-sends/{scheduledSendId}/cancel` | No body | [ScheduledSend](#scheduledsend) |
+| `PUT /v1/accounts/{accountId}/scheduled-sends/{scheduledSendId}/send` | No body | [ScheduledSend](#scheduledsend) |
+| `GET /v1/sign/theme` | No body | [AccountTheme](#accounttheme) |
+| `GET /v1/sign/logo` | No body | Image bytes |
+| `PUT /v1/signers/language` | `{"language":"en-US"}`, signer access code query | `{"language":"en"}` |
+| `POST /v1/sign/certified-copy` | `{"document_id":"doc_example"}`, signer access code query | [CertifiedCopy](#certifiedcopy) |
+| `GET /v1/signers/downloads/{token}` | No body | PDF bytes |
+| `POST /v1/signers/downloads/{token}/resend` | No body | [CertifiedCopy](#certifiedcopy) |
+| `POST /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}/test` | No body | [WebhookTestDelivery](#webhooktestdelivery) |
 
 OAuth token, revocation, authorization-server discovery and userinfo payloads are
 [documented separately](API_REFERENCE.md#oauth-21), including their flat responses
@@ -191,7 +244,7 @@ Literal `+` query values are encoded as `%2B`.
 
 ```json
 {
-  "method": "virtual",
+  "method": "collect",
   "signers": [
     {
       "id": "id_example_001",
@@ -199,7 +252,8 @@ Literal `+` query values are encoded as `%2B`.
       "notification_methods": [
         "Email"
       ],
-      "step": 1
+      "step": 1,
+      "sign_as": "Witness"
     }
   ],
   "entries": [
@@ -207,7 +261,7 @@ Literal `+` query values are encoded as `%2B`.
       "page_id": "page_id_example_001",
       "fields": [
         {
-          "signer_id": "signer_id_example_001",
+          "signer_id": "id_example_001",
           "field_id": "field_id_example_001",
           "display_settings": {
             "left": 1,
@@ -224,8 +278,9 @@ Literal `+` query values are encoded as `%2B`.
   ],
   "message": "Success",
   "expires_at": "2099-01-01T12:00:00Z",
-  "copy_receivers": [
-    "example"
+  "reminder": "weekly",
+  "copy_receiver_ids": [
+    "signer_example_002"
   ]
 }
 ```
@@ -599,6 +654,8 @@ Encode these fields as `application/x-www-form-urlencoded`.
 
 ```json
 {
+  "max_total_credits": 1.5,
+  "team_id": "team_example_001",
   "signers": [
     {
       "role_id": "role_id_example_001",
@@ -926,7 +983,7 @@ Send the password, a live authenticator code, or a recovery code; one is enough.
   ],
   "scopes_supported": [
     "documents:read", "documents:write", "templates:read", "templates:write",
-    "account:read", "webhooks:write", "openid", "profile", "email"
+    "account:read", "teams:read", "teams:write", "webhooks:write", "openid", "profile", "email"
   ],
   "bearer_methods_supported": [
     "header"
@@ -952,7 +1009,7 @@ Send the password, a live authenticator code, or a recovery code; one is enough.
   ],
   "scopes_supported": [
     "documents:read", "documents:write", "templates:read", "templates:write",
-    "account:read", "webhooks:write", "openid", "profile", "email", "offline_access"
+    "account:read", "teams:read", "teams:write", "webhooks:write", "openid", "profile", "email", "offline_access"
   ],
   "response_types_supported": [
     "code"
@@ -1044,6 +1101,7 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
   "is_email_verified": true,
   "has_accepted_terms": true,
   "created_at": "2099-01-01T12:00:00Z",
+  "language": "en",
   "to_be_deleted_at": "2099-01-01T12:00:00Z"
 }
 ```
@@ -1066,6 +1124,7 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 
 ```json
 {
+  "language": "en",
   "resource": "signer",
   "id": "id_example_001",
   "full_name": "example",
@@ -1080,6 +1139,7 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 
 ```json
 {
+  "language": "en",
   "resource": "signer",
   "id": "id_example_001",
   "full_name": "example",
@@ -1131,6 +1191,7 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 
 ```json
 {
+  "team_id": "team_example_001",
   "resource": "document",
   "id": "id_example_001",
   "account_id": "account_id_example_001",
@@ -1387,6 +1448,7 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
 
 ```json
 {
+  "language": "en",
   "resource": "signer",
   "id": "id_example_001",
   "full_name": "example",
@@ -2014,6 +2076,7 @@ the numeric compatibility property is zero. A reminder consumes no document.
     "is_email_verified": true,
     "has_accepted_terms": true,
     "created_at": "2099-01-01T12:00:00Z",
+    "language": "en",
     "to_be_deleted_at": "2099-01-01T12:00:00Z"
   },
   "accounts": [
@@ -2819,6 +2882,7 @@ List responses put objects in `data: []` and use pagination headers.
 
 ```json
 {
+  "reminder": "weekly",
   "name": "Example envelope",
   "message": "Please sign both documents.",
   "signers": [
@@ -2877,6 +2941,7 @@ Creation, get, update, add and remove return this shape; list returns an array o
 
 ```json
 {
+  "team_id": "team_example_001",
   "resource": "envelope",
   "id": "envelope_example_001",
   "name": "Example envelope",
@@ -3082,6 +3147,14 @@ GET `/accounts/{accountId}/usage` has no body. Monetary and allowance values dec
 ```json
 {
   "plan": "Pro",
+  "type": "plan",
+  "features": [
+    {
+      "id": "feature_example_001",
+      "code": "WhatsappNotification",
+      "name": "WhatsApp Notification"
+    }
+  ],
   "documents_renewal_date": "2099-02-01",
   "balances": {
     "documents": {
@@ -3239,7 +3312,8 @@ All results use the normal response envelope. List returns an array of Scheduled
   ],
   "expires_at": "2099-02-01T12:00:00Z",
   "message": "Please sign when ready.",
-  "copy_receivers": [],
+  "reminder": "daily",
+  "copy_receiver_ids": [],
   "max_total_credits": 2,
   "send_at": "2099-01-02T12:00:00Z"
 }
@@ -3251,6 +3325,7 @@ All results use the normal response envelope. List returns an array of Scheduled
 
 ```json
 {
+  "reminder": "weekly",
   "name": "Scheduled envelope",
   "message": "Please sign both documents.",
   "signers": [
@@ -3418,6 +3493,176 @@ Each element of `GET /documents/{documentId}/notification-history` data. Deliver
   "http_status": 200,
   "response_body": "OK",
   "error": null,
+  "created_at": "2099-01-01T12:00:00Z",
+  "updated_at": "2099-01-01T12:00:00Z"
+}
+```
+
+
+## Teams and workspace identity
+
+The examples show the unwrapped response data. On update, send only the fields that change.
+
+### TeamRequest
+
+Creation requires a name. Updates accept either or both fields.
+
+```json
+{
+  "name": "Legal",
+  "visibility": "sender"
+}
+```
+
+### Team
+
+```json
+{
+  "id": "team_example_001",
+  "name": "Legal",
+  "visibility": "sender",
+  "member_ids": [
+    "member_example_001"
+  ],
+  "created_at": "2099-01-01T12:00:00Z",
+  "updated_at": "2099-01-01T12:00:00Z"
+}
+```
+
+### TeamMembersRequest
+
+```json
+{
+  "user_ids": [
+    "member_example_001"
+  ]
+}
+```
+
+### TeamMembership
+
+```json
+{
+  "team": {
+    "id": "team_example_001",
+    "name": "Legal",
+    "visibility": "sender",
+    "member_ids": [
+      "member_example_001"
+    ],
+    "created_at": "2099-01-01T12:00:00Z",
+    "updated_at": "2099-01-01T12:00:00Z"
+  },
+  "credentials": [
+    {
+      "user_id": "member_example_001",
+      "api_key": false,
+      "oauth_grants": [
+        {
+          "id": "grant_example_001",
+          "client": "Example app",
+          "workspace_wide": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+### TeamAccessRequest
+
+Flags control visibility across teams. Never put key or token material in these fields.
+
+```json
+{
+  "api_key": false,
+  "oauth_grants": {
+    "grant_example_001": true
+  }
+}
+```
+
+### TeamCredentialReach
+
+```json
+{
+  "api_key": false,
+  "oauth_grants": [
+    {
+      "id": "grant_example_001",
+      "client": "Example app",
+      "workspace_wide": true
+    }
+  ]
+}
+```
+
+### TeamDestination
+
+To remove the team restriction, send the complete body `{"team_id":null}`. Deleting a team uses a query parameter instead.
+
+```json
+{
+  "team_id": "team_example_001"
+}
+```
+
+### TeamMoveResult
+
+```json
+{
+  "documents": 2,
+  "envelopes": 1
+}
+```
+
+### UpdateAccountIdentityPayload
+
+Use the registered CPF or CNPJ and actual contact details. All example values are illustrative.
+
+```json
+{
+  "name": "Example Company",
+  "taxpayer_id": "AB000000000000",
+  "phone_number": "11000000000",
+  "email": "owner@example.invalid",
+  "municipal_inscription": "0000",
+  "state_inscription": "ISENTO",
+  "company": "Example Company Ltda",
+  "address": {
+    "line1": "Rua Exemplo",
+    "line2": "Sala 1",
+    "house_number": "100",
+    "neighborhood": "Centro",
+    "city": "São Paulo",
+    "state": "SP",
+    "postal_code": "00000000"
+  }
+}
+```
+
+### AccountIdentity
+
+```json
+{
+  "resource": "customer",
+  "id": "identity_example_001",
+  "name": "Example Company",
+  "taxpayer_id": "AB000000000000",
+  "phone_number": "11000000000",
+  "email": "owner@example.invalid",
+  "municipal_inscription": "0000",
+  "state_inscription": "ISENTO",
+  "company": "Example Company Ltda",
+  "address": {
+    "line1": "Rua Exemplo",
+    "line2": "Sala 1",
+    "house_number": "100",
+    "neighborhood": "Centro",
+    "city": "São Paulo",
+    "state": "SP",
+    "postal_code": "00000000"
+  },
   "created_at": "2099-01-01T12:00:00Z",
   "updated_at": "2099-01-01T12:00:00Z"
 }

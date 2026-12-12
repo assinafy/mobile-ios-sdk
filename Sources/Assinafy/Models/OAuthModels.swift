@@ -27,6 +27,10 @@ public enum OAuthScope: String, Sendable, CaseIterable {
     case accountRead = "account:read"
     /// Create, update, deactivate and delete the workspace's webhook endpoints. Pass this string to the `scopeStrings` initializer.
     public static let webhooksWrite = "webhooks:write"
+    /// List workspace teams. Pass to the scopeStrings initializer.
+    public static let teamsRead = "teams:read"
+    /// Manage teams as an owner. Pass to the scopeStrings initializer.
+    public static let teamsWrite = "teams:write"
     /// Identify the authenticated user and enable ``OAuthResource/userInfo()``.
     case openID = "openid"
     /// Include the user's name in the `id_token` and userinfo claims.

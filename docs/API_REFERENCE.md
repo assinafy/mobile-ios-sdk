@@ -80,7 +80,7 @@ let client = AssinafyClient(configuration: configuration)
 | `init(apiKey:token:baseURL:defaultAccountId:timeout:)` | Objective-C-compatible initializer using `NoopLogger`. |
 | `init(apiKey:token:baseURL:defaultAccountId:timeout:maximumResponseSize:)` | Objective-C-compatible bounded-response initializer using `NoopLogger`. |
 | `validate()` | Validates configuration immediately. The client also retains any validation failure and throws it before every request. |
-| `AssinafyClient(configuration:)` | Designated client initializer. Exposes `auth`, `workspaces`, `signers`, `documents`, `assignments`, `templates`, `tags`, `fields`, `webhooks`, `oauth`, `contracts`, and `envelopes`. |
+| `AssinafyClient(configuration:)` | Designated client initializer. Exposes `auth`, `workspaces`, `signers`, `documents`, `assignments`, `templates`, `tags`, `fields`, `webhooks`, `oauth`, `contracts`, `envelopes`, and `teams`. |
 | `AssinafyClient(apiKey:defaultAccountId:baseURL:)` | API-key convenience initializer, including a custom base URL. API keys are intended for trusted backend or controlled tooling, not distributed apps. |
 | `AssinafyClient(token:defaultAccountId:)` | Bearer-token convenience initializer using the production base URL. Use the full configuration initializer when a bearer token must target another host. |
 | `AssinafyClient.sdkVersion` | SDK version included as `assinafy-ios-sdk/{version}` in `User-Agent`. |
@@ -325,7 +325,7 @@ client authentication answers `401 invalid_client`.
   "resource": "https://api.assinafy.com.br",
   "authorization_servers": ["https://auth.assinafy.com.br"],
   "scopes_supported": ["documents:read", "documents:write", "templates:read",
-                       "templates:write", "account:read", "webhooks:write", "openid", "profile", "email"],
+                       "templates:write", "account:read", "teams:read", "teams:write", "webhooks:write", "openid", "profile", "email"],
   "bearer_methods_supported": ["header"]
 }
 ```
@@ -345,7 +345,7 @@ The authorization server's own document does list it.
   "introspection_endpoint": "https://api.assinafy.com.br/v1/oauth/introspect",
   "introspection_endpoint_auth_methods_supported": ["client_secret_post"],
   "scopes_supported": ["documents:read", "documents:write", "templates:read",
-                       "templates:write", "account:read", "webhooks:write", "openid", "profile",
+                       "templates:write", "account:read", "teams:read", "teams:write", "webhooks:write", "openid", "profile",
                        "email", "offline_access"],
   "response_types_supported": ["code"],
   "grant_types_supported": ["authorization_code", "refresh_token",
@@ -370,6 +370,8 @@ of this public mobile SDK.
 | `templates:read` | Read templates, their pages, roles, fields, and tags |
 | `templates:write` | Create, update, and delete templates, their pages, roles, fields, and tags |
 | `account:read` | Read the workspace profile, theme, logo, statistics, and webhook endpoints |
+| `teams:read` | List workspace teams |
+| `teams:write` | Manage teams, membership and bulk filing as an owner |
 | `webhooks:write` | Manage webhook subscriptions and endpoints, retry deliveries, and rotate signing secrets |
 | `openid` | Identify the user and enable `GET /oauth/userinfo` |
 | `profile` | Include the user's name in `id_token` and userinfo claims |
@@ -442,6 +444,7 @@ signer code exactly where shown.
 | `getSelf(signerAccessCode:)` | Signer | `GET /signers/self?signer-access-code={code}` | `SignerSelf` -> `SignerSelfInfo` |
 | `acceptTerms(signerAccessCode:)` | Signer | `PUT /signers/accept-terms?signer-access-code={code}`; no JSON body | Bare envelope. The source-compatible `AcceptTermsResponse` is synthesized as `fullName: ""`, `email: ""`, `hasAcceptedTerms: true`; a legacy response body is still decoded. |
 | `acceptTermsWithoutResponse(signerAccessCode:)` | Signer | Same request as `acceptTerms(signerAccessCode:)` | Canonical bare-envelope handling; returns `Void` |
+| `setLanguage(_:signerAccessCode:)` | Signer | `PUT /signers/language?signer-access-code={code}` with `{"language":"en-US"}` | Returns the normalized String from `{"language":"en"}`. Choose `en` or `pt-BR` before verification. Applies to future invitations in this workspace. `Signer.language` and `SignerSelfInfo.language` are nil until chosen, with Portuguese as the email default. |
 | `stopReminders(signerAccessCode:)` | Signer | `PUT /signers/stop-reminders?signer-access-code={code}`; no JSON body | `data: []`; returns `Void`. Stops automatic reminders for the assignment, or the whole envelope when the signer is acting in an envelope. Manual reminders and the deadline notice remain available. |
 | `verifyEmail(payload:)` | Signer | `POST /verify?signer-access-code={code}`; JSON contains only `verification-code` | Bare envelope; returns `Void`. `signerAccessCode` is never emitted in the body. |
 | `uploadSignature(signerAccessCode:type:imageData:reuse:)` | Signer | `POST /signature?signer-access-code={code}&type=signature\|initial[&reuse=true]`; body is PNG (`image/png`) or JPEG (`image/jpeg`) bytes | Bare envelope; returns `Void` |
@@ -472,7 +475,7 @@ Unless marked public, document operations require account auth.
 
 | Async SDK method | Auth | Exact request | Wire response and SDK result |
 | --- | --- | --- | --- |
-| `upload(_:options:)` | Account | `POST /accounts/{accountId}/documents`; multipart required `file` containing a PDF | `Document` -> `DocumentUploadResponse`. The SDK validates PDF magic bytes and the 25 MB limit first. |
+| `upload(_:options:)` | Account | `POST /accounts/{accountId}/documents`; multipart required `file` containing a PDF and optional `team_id` | `Document` -> `DocumentUploadResponse`. The SDK validates PDF magic bytes and the 25 MB limit first. |
 | `list(params: ListParams, accountId:)` | Account | `GET /accounts/{accountId}/documents`; optional `page`, `per-page`, `search`, `sort`, plus caller-defined compatibility `extra` queries | `PaginatedResult<DocumentListItem>` |
 | `list(params: DocumentListParams, accountId:)` | Account | Same path; optional `status`, `method=virtual\|collect`, `search`, `tags` (comma-separated tag IDs), `sort`, `page`, `per-page` | `PaginatedResult<DocumentListItem>` |
 | `search(search:status:accountId:)` | Account | `GET /accounts/{accountId}/documents/search`; optional `search`, `status` | Lightweight `PaginatedResult<DocumentListItem>`; preserved source-compatible overload |
@@ -493,7 +496,8 @@ Unless marked public, document operations require account auth.
 | `activities(documentId:)` | Account | `GET /documents/{documentId}/activities`; default first page of 20, newest first | `[DocumentActivity]` |
 | `activities(documentId:params:)` | Account | Same path; required `ListParams` argument supports positive `page`, `per-page`, and `sort=id` or `-id` | `PaginatedResult<DocumentActivity>` with pagination headers |
 | `cancel(documentId:)` | Account | `PUT /documents/{documentId}/cancel`; no body | Cancelled `DocumentDetails`; retains the document, files, and history |
-| `delete(documentId:)` | Account | `DELETE /documents/{documentId}` | Documented `data: []`; returns `Void` |
+| `delete(documentId:unassignedOnly:)` | Account | `DELETE /documents/{documentId}` with `unassigned_only=true` when enabled, no body | `Void` on `data: []`. Atomically refuses an assigned document with 409 `DocumentAssigned`. A pending scheduled send does not protect the document and fails if it is deleted. |
+| `delete(documentId:)` | Account | `DELETE /documents/{documentId}` | Returns `Void` on `data: []`. Deleting an open request cancels it and notifies the signers. |
 | `createFromTemplate(templateId:signers:options:accountId:)` | Account | `POST /accounts/{accountId}/templates/{templateId}/documents`; body below | `Document` -> `DocumentUploadResponse` |
 | `estimateCostFromTemplate(templateId:signers:accountId:)` | Account | `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`; exact estimate body below | `CostEstimate` |
 | `verify(signatureHash:)` | Public | `GET /documents/{signatureHash}/verify` | Projects `DocumentVerification.is_valid` to `Bool` |
@@ -604,11 +608,12 @@ The full creation body is:
   ],
   "message": "Please review the example document.",
   "expires_at": "2030-12-31T23:59:59Z",
-  "copy_receivers": ["signer_example_002"]
+  "reminder": "weekly",
+  "copy_receiver_ids": ["signer_example_002"]
 }
 ```
 
-`method` and a nonempty `signers` array are required. Every creation signer must
+Virtual creation requires a nonempty `signers` array. For collect creation an empty Swift array omits `signers` so the API infers them from the fields. Each listed signer must own a field. Every explicit creation signer must
 have `id`; descriptor fields are optional. `sign_as` is supplied
 through `signerCapacities`. `entries` is required and
 nonempty for `collect`. `display_settings` is a JSON object, never a JSON-encoded
@@ -623,6 +628,21 @@ field-signing endpoint does not accept certificate signers, so a `collect`
 assignment containing one cannot be completed. Both `create` and `estimateCost`
 reject that combination before network I/O with `ValidationError` and the stable
 field code `errors["method"] = "digital_certificate_requires_virtual_assignment"`.
+
+For ordered assignments and templates, give every signer a positive step,
+starting at 1 without gaps. Signers on the same step work in parallel, and a
+certificate signer needs an exclusive step. Omit steps for parallel signing.
+
+Set `CreateAssignmentPayload.reminder` or `CreateEnvelopePayload.reminder`
+to `.daily` or `.weekly` for automatic email reminders on eligible plans.
+Nil omits the field. The JSON adapters accept `"daily"` and `"weekly"`.
+Each signer can receive up to five reminders, weekdays 09:00–18:00 São Paulo time,
+counted from invitation or the last reminder. An envelope groups outstanding
+documents into one reminder per signer. `stopReminders` stops automatic reminders.
+Schedules retain the interval. Use `copyReceivers` to supply workspace signer IDs
+for the completed copy. Requests encode `copy_receiver_ids`, responses contain
+`copy_receivers` objects. JSON input also accepts the legacy `copy_receivers`
+array of IDs and rejects conflicting lists.
 
 Assignment estimation deliberately removes signer descriptor IDs and steps,
 message, expiry, and copy receivers. A virtual estimate requires a nonempty
@@ -837,9 +857,9 @@ complete encoded shape for public request models and query containers.
 
 ### Assignment and template requests
 
-- `CreateAssignmentPayload`: `method` (`virtual` or `collect`), nonempty
+- `CreateAssignmentPayload`: `method` (`virtual` or `collect`),
   `signers`, optional `entries`, `message`, `expires_at`, and
-  `copy_receivers`. `SignerReference.id` encodes only `id`;
+  `copy_receiver_ids`, plus optional `reminder`. `SignerReference.id` encodes only `id`;
   `SignerReference.signer(...)` and descriptor values
   may also encode `verification_method`, `notification_methods`, and positive
   `step`. Creation requires an ID for every signer. `embeddedSignerIds` adds
@@ -875,7 +895,7 @@ complete encoded shape for public request models and query containers.
   Template cost estimation removes all signer identity fields and steps.
   Use `TemplateSigner(roleId:email:name:whatsappPhoneNumber:verificationMethod:notificationMethods:step:)`
   for email lookup/creation; existing `id:` initializers remain available.
-- `CreateDocumentFromTemplateOptions`: optional `name`, `message`,
+- `CreateDocumentFromTemplateOptions`: optional `team_id`, `name`, `message`,
   `expires_at`, nonempty `editor_fields`, and nonempty `tags`. Empty arrays are
   omitted. Each `TemplateEditorField` contains `field_id` and string `value`.
 - `UpdateTemplatePayload`: partial `name`, `document_name`, and `message`.
@@ -963,7 +983,7 @@ wire names; `?` means nullable or conditionally present.
 - `AuthUser`: `id: string`, `name: string`, `email: string`, `telephone?: string`,
   `government_id?: string`, `is_email_verified: boolean`,
   `has_accepted_terms: boolean`, `created_at: date-time`,
-  `to_be_deleted_at?: date-time`. The SDK also tolerates the legacy optional
+  `language?: string` (email and push preference), `to_be_deleted_at?: date-time`. The SDK also tolerates the legacy optional
   `is_password_set` field.
 - `AuthAccount`: `id: string`, `name: string`, `roles: [string]`,
   `is_delete_allowed: boolean`, `created_at: date-time`.
@@ -1225,14 +1245,14 @@ The contract event constants on `WebhookEventType` are:
   `Signer.notifications` return the typed values and drop anything unknown
   rather than failing to decode.
   - `Email` is the default and is free.
-  - `Whatsapp` bills 0.45 credits for the required notification channel and is
+  - `Whatsapp` bills the plan price for the required notification channel and is
     available on paid subscriptions only.
   - `DigitalCertificate` has the signer sign with their own ICP-Brasil
     certificate — **A1** (a software file) or **A3** (a smart card or USB
     token), both presented through the Web PKI browser extension, producing a
     qualified PAdES signature. It requires the Digital Certificate feature, a
     CPF or CNPJ in the signer's `government_id`, and that the signer be alone
-    in their step. The assignment must be `virtual`; it bills 0.5 credits plus
+    in their step. The assignment must be `virtual`; it bills 0.45 credits plus
     its notification. A CPF requires that person's certificate
     (an e-CPF, or an e-CNPJ naming them as legal representative); a CNPJ
     requires an e-CNPJ for that company. The signing handshake itself happens
@@ -1957,9 +1977,9 @@ response objects are in [the envelope payloads](PAYLOADS.md#envelopes).
 | `activities(envelopeId:params:accountId:)` | `GET E/{id}/activities`; `ListParams` defaults empty; `page`, `per-page` | `PaginatedResult<DocumentActivity>`; includes `documentId`, `documentName` |
 | `download(envelopeId:artifact:accountId:)` | `GET E/{id}/download/{artifact}`; default `.original`; also `.certificated`, `.certificatePage`, `.pades`, `.bundle` | ZIP `Data`; certified files include only completed documents, bundle uses a folder per document |
 
-`CreateEnvelopePayload(name:signers:documents:)` has mutable `message: String?`,
+`CreateEnvelopePayload(name:signers:documents:)` has mutable `message: String?`, `reminder: AutomaticReminder?`,
 `embeddedSignerIds: [String] = []`, `maxTotalCredits: Decimal?`. Its full body is
-`{name, message?, signers: [{id, verification_method?, notification_methods?, embedded?}], documents: [EnvelopeDocumentPayload], max_total_credits?}`.
+`{name, message?, reminder?, signers: [{id, verification_method?, notification_methods?, embedded?}], documents: [EnvelopeDocumentPayload], max_total_credits?}`.
 The SDK rejects blank or over-255-character names, `<`, duplicate IDs, unused or
 unknown signers, ordered steps, or counts outside 1–20. Every document must be
 processed and have no assignment. Certificate signers must be alone on each of
@@ -2056,7 +2076,9 @@ SDK consumers load the session URL instead of exchanging it themselves.
 `EmbedOrigin` contains `id`, `origin`, optional `createdAt`. `EmbedSession`
 contains `url` and optional `expiresAt`. `NotificationPolicy` contains `editable`,
 `ownersReceiveAll`, `events`. `WorkspaceUsage` contains optional `plan`,
-`documentsRenewalDate`, and `balances: [String: WorkspaceBalance]`; each balance
+`type` (`plan` or `custom_contract`) and `documentsRenewalDate`, plus
+`features: [WorkspaceFeature]` with optional `id`, `code` and `name`, and
+`balances: [String: WorkspaceBalance]`. Each balance
 has optional exact `NSDecimalNumber` values `balance`, `limit`, `spent`.
 A null balance or limit means unlimited/unbounded, not zero.
 Origin add and update reject non-origin values before I/O: HTTPS is required except
@@ -2270,3 +2292,91 @@ async `completionHandler:` bridges do not provide that guarantee. `payloadJSON` 
 | documents | `notificationHistoryWithDocumentId:completion:` |
 | webhooks | `testEndpointWithEndpointId:accountId:completion:` |
 | webhooks | `rotateWebhookSigningSecretWithEndpointId:keepPrevious:accountId:completion:` |
+
+## Teams and workspace identity
+
+All methods in this section use account authentication. An optional `accountId`
+overrides the client default. [Complete JSON bodies and responses](PAYLOADS.md#teams-and-workspace-identity)
+include the member grant flags and identity address fields.
+
+### Team membership and visibility
+
+Use `client.teams`. For OAuth pass `OAuthScope.teamsRead` or `OAuthScope.teamsWrite`
+to `scopeStrings`. Listing requires `teams:read`. Changes require an owner and
+`teams:write`. The two credential access operations require a direct owner credential.
+An unavailable plan feature returns 403 `PlanRestricted`. Losing the feature preserves
+existing restrictions and still permits owners to remove them.
+
+In the table, `T` means `/accounts/{accountId}/teams` and `M` means
+`/accounts/{accountId}/members/{userId}/credentials`.
+
+| Swift method | Route and request | Result |
+| --- | --- | --- |
+| `list(accountId:)` | `GET T`, no body | `[Team]` ordered by name |
+| `create(name:visibility:accountId:)` | `POST T`, name of 1–64 characters, optional visibility | `Team` |
+| `update(teamId:name:visibility:accountId:)` | `PUT T/{teamId}`, name or visibility or both | `Team` |
+| `delete(teamId:destinationTeamId:accountId:)` | `DELETE T/{teamId}`, optional query `team_id`, no body | `Void` after `{"deleted":true}` |
+| `moveContents(teamId:destinationTeamId:accountId:)` | `PUT T/{teamId}/move`, required `team_id` string or null | `TeamMoveResult` with integer `documents` and `envelopes` counts |
+| `addMembers(teamId:userIds:accountId:)` | `POST T/{teamId}/members`, nonempty `user_ids` array of existing workspace member IDs | `TeamMembership` with `team` and per-member `credentials`. OAuth returns an empty credentials array. |
+| `removeMember(teamId:userId:accountId:)` | `DELETE T/{teamId}/members/{userId}`, no body | Updated `Team` |
+| `credentialReach(userId:accountId:)` | `GET M`, no body | `TeamCredentialReach` |
+| `updateCredentialReach(userId:apiKey:oauthGrants:accountId:)` | `PUT M`, optional Boolean `api_key` as NSNumber and optional `oauth_grants` map from grant ID to Boolean. Supply at least one setting. | Updated `TeamCredentialReach` |
+
+`Team` carries `id`, `name`, `visibility`, `memberIds`, `createdAt` and `updatedAt`.
+Visibility defaults to `team` for member access. With `sender`, each member sees
+only their sends. Owners see every team. Hidden documents and envelopes return 404
+and are absent from lists. `TeamCredentialReach.apiKey` and each
+`TeamGrant.workspaceWide` in `oauthGrants` indicate all-team access. False follows
+the member's own visibility. The grant also exposes `id` and nullable `client`.
+Only the membership response includes `userId`. Never send a key or token as a flag.
+
+**Destination semantics matter.** On delete, nil omits the query and protects
+nonempty teams with 409. An empty string sends `?team_id=` and shares their content
+with the workspace. A destination ID transfers it before deletion. On move, nil
+sends JSON null and shares the content workspace-wide. Empty strings are rejected.
+Moving documents does not reschedule pending sends.
+
+### Filing documents and envelopes
+
+Set `teamId` on `DocumentUploadOptions`, `AssinafyClient.UploadOptions` or
+`CreateDocumentFromTemplateOptions` before creation to restrict visibility from
+the start. Upload sends a multipart field and template creation sends a JSON
+string, both named `team_id`. Omission leaves the document visible workspace-wide.
+`DocumentUploadResponse`, `DocumentListItem`, `DocumentDetails`, `PublicDocumentInfo`
+and `DocumentEnvelope` decode an optional `teamId`.
+
+- `documents.moveToTeam(documentId:teamId:)` sends `PUT /documents/{documentId}/team`
+  and returns `DocumentDetails`. Move envelope documents with their group.
+- `envelopes.moveToTeam(envelopeId:teamId:accountId:)` sends
+  `PUT /accounts/{accountId}/envelopes/{envelopeId}/team` and returns
+  `DocumentEnvelope`. A sender must own every document ever in the group,
+  including removed documents.
+
+Both moves send `{"team_id":"team_example_001"}` or `{"team_id":null}`.
+Only owners can clear a team. Senders can move their content to teams they belong to.
+
+### Workspace identity
+
+`workspaces.identity(accountId:)` reads `GET /accounts/{accountId}/customer`
+without a body. `workspaces.updateIdentity(payload:accountId:)` sends
+`UpdateAccountIdentityPayload` to `PUT` on the same path. Both return
+`AccountIdentity` and require a direct owner credential. Before setup, all fields
+including the address fields can be null. The first save requires `name`,
+`taxpayerId` (CPF or CNPJ, including alphanumeric CNPJ), `phoneNumber`, `email`
+and `address` with `line1`, `houseNumber`, `neighborhood` and `postalCode`.
+Optional fields include `company`, `municipalInscription`, `stateInscription`,
+and address `line2`, `city`, `state`. Later updates omit nil fields. The response
+also includes `id`, `createdAt` and `updatedAt` when available.
+
+### Objective-C completion selectors
+
+The following selectors deliver results on the main queue.
+
+| Resource | Selectors |
+| --- | --- |
+| Teams | `listWithAccountId:completion:`, `createWithName:visibility:accountId:completion:`, `updateWithTeamId:name:visibility:accountId:completion:`, `deleteWithTeamId:destinationTeamId:accountId:completion:`, `moveContentsWithTeamId:destinationTeamId:accountId:completion:` |
+| Team members | `addMembersWithTeamId:userIds:accountId:completion:`, `removeMemberWithTeamId:userId:accountId:completion:`, `credentialReachWithUserId:accountId:completion:`, `updateCredentialReachWithUserId:apiKey:oauthGrants:accountId:completion:` |
+| Workspaces | `identityWithAccountId:completion:`, `updateIdentityWithPayload:accountId:completion:` |
+| Documents | `moveToTeamWithDocumentId:teamId:completion:`, `deleteDocumentWithId:unassignedOnly:completion:` |
+| Envelopes | `moveToTeamWithEnvelopeId:teamId:accountId:completion:` |
+| Signers | `setLanguage:signerAccessCode:completion:` |

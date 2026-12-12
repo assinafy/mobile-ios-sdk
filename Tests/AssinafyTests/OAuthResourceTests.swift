@@ -87,7 +87,7 @@ final class OAuthResourceTests: XCTestCase {
         let request = OAuthAuthorizationRequest(
             clientId: "client-123",
             redirectURI: "https://app.example.invalid/oauth/callback",
-            scopeStrings: [OAuthScope.documentsRead.rawValue, OAuthScope.webhooksWrite, OAuthScope.offlineAccess.rawValue],
+            scopeStrings: [OAuthScope.documentsRead.rawValue, OAuthScope.webhooksWrite, OAuthScope.teamsRead, OAuthScope.teamsWrite, OAuthScope.offlineAccess.rawValue],
             pkce: OAuthPKCE(),
             state: "state-123",
             resource: "https://api.assinafy.com.br"
@@ -109,7 +109,7 @@ final class OAuthResourceTests: XCTestCase {
         XCTAssertEqual(items["nonce"], request.nonce)
         XCTAssertEqual(items["code_challenge"], request.pkce.codeChallenge)
         XCTAssertEqual(items["code_challenge_method"], "S256")
-        XCTAssertEqual(items["scope"], "documents:read webhooks:write offline_access")
+        XCTAssertEqual(items["scope"], "documents:read webhooks:write teams:read teams:write offline_access")
         XCTAssertEqual(items["resource"], "https://api.assinafy.com.br")
     }
 

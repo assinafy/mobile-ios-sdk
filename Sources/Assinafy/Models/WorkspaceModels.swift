@@ -445,21 +445,106 @@ public final class WorkspaceBalance: NSObject, Decodable {
 
 extension WorkspaceBalance: @unchecked Sendable {}
 
+/// A feature included in the workspace subscription.
+@objcMembers
+public final class WorkspaceFeature: NSObject, Decodable {
+    public let id: String?
+    public let code: String?
+    public let name: String?
+}
+
+extension WorkspaceFeature: @unchecked Sendable {}
+
 /// Plan and remaining allowances. Third-party OAuth applications cannot read usage.
 @objcMembers
 public final class WorkspaceUsage: NSObject, Decodable {
     public let plan: String?
+    /// The subscription source, plan or custom_contract.
+    public let type: String?
+    public let features: [WorkspaceFeature]
     public let documentsRenewalDate: String?
     public let balances: [String: WorkspaceBalance]
 
-    enum CodingKeys: String, CodingKey { case plan, balances, documentsRenewalDate = "documents_renewal_date" }
+    enum CodingKeys: String, CodingKey { case plan, type, features, balances, documentsRenewalDate = "documents_renewal_date" }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         plan = try c.decodeIfPresent(String.self, forKey: .plan)
+        type = try c.decodeIfPresent(String.self, forKey: .type)
+        features = try c.decodeIfPresent([WorkspaceFeature].self, forKey: .features) ?? []
         documentsRenewalDate = try c.decodeIfPresent(String.self, forKey: .documentsRenewalDate)
         balances = try c.decodeIfPresent([String: WorkspaceBalance].self, forKey: .balances) ?? [:]
     }
 }
 
 extension WorkspaceUsage: @unchecked Sendable {}
+
+/// Postal address for the workspace identity. Send only fields to be changed.
+@objcMembers
+public final class AccountIdentityAddress: NSObject, Codable {
+    public var line1: String?
+    public var line2: String?
+    public var houseNumber: String?
+    public var neighborhood: String?
+    public var city: String?
+    public var state: String?
+    public var postalCode: String?
+
+    public override init() { super.init() }
+
+    enum CodingKeys: String, CodingKey {
+        case line1, line2, neighborhood, city, state
+        case houseNumber = "house_number", postalCode = "postal_code"
+    }
+}
+
+extension AccountIdentityAddress: @unchecked Sendable {}
+
+/// Owner-only identity. All fields may be null before the first save.
+@objcMembers
+public final class AccountIdentity: NSObject, Decodable {
+    public let id: String?
+    public let name: String?
+    public let taxpayerId: String?
+    public let phoneNumber: String?
+    public let email: String?
+    public let municipalInscription: String?
+    public let stateInscription: String?
+    public let company: String?
+    public let address: AccountIdentityAddress?
+    public let createdAt: String?
+    public let updatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, email, company, address
+        case taxpayerId = "taxpayer_id", phoneNumber = "phone_number"
+        case municipalInscription = "municipal_inscription", stateInscription = "state_inscription"
+        case createdAt = "created_at", updatedAt = "updated_at"
+    }
+}
+
+extension AccountIdentity: @unchecked Sendable {}
+
+/// First save requires name, taxpayer ID, phone, email and an address with line1,
+/// house number, neighborhood and postal code. Later saves omit unchanged fields.
+@objcMembers
+public final class UpdateAccountIdentityPayload: NSObject, Encodable {
+    public var name: String?
+    public var taxpayerId: String?
+    public var phoneNumber: String?
+    public var email: String?
+    public var municipalInscription: String?
+    public var stateInscription: String?
+    public var company: String?
+    public var address: AccountIdentityAddress?
+
+    public override init() { super.init() }
+
+    enum CodingKeys: String, CodingKey {
+        case name, email, company, address
+        case taxpayerId = "taxpayer_id", phoneNumber = "phone_number"
+        case municipalInscription = "municipal_inscription", stateInscription = "state_inscription"
+    }
+}
+
+extension UpdateAccountIdentityPayload: @unchecked Sendable {}

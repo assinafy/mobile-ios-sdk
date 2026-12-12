@@ -17,6 +17,18 @@ import Foundation
 @objcMembers
 public final class DocumentResource: BaseResource, @unchecked Sendable {
 
+    /// Mirrors `PUT /documents/{documentId}/team`. Nil makes the document visible workspace-wide.
+    public func moveToTeam(documentId: String, teamId: String?) async throws -> DocumentDetails {
+        let id = try requireId(documentId, name: "Document ID")
+        return try await call("Failed to move document", request: .put("/documents/\(id)/team", body: teamDestination(teamId)))
+    }
+
+    /// Delivers the result on the main queue.
+    public func moveToTeam(documentId: String, teamId: String?,
+                     completion: @escaping (DocumentDetails?, Error?) -> Void) {
+        withCompletion({ try await self.moveToTeam(documentId: documentId, teamId: teamId) }, completion: completion)
+    }
+
     /// Mirrors `GET /documents/{documentId}/watchers`. Requires a direct workspace credential; OAuth is refused.
     public func watchers(documentId: String) async throws -> [Signer] {
         let id = try requireId(documentId, name: "Document ID")
@@ -81,6 +93,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         try PDFValidation.validate(data)
         let id = try self.accountId(options?.accountId)
         var form = MultipartFormData()
+        if let teamId = options?.teamId {
+            form.addField(name: "team_id", value: try requireId(teamId, name: "Team ID"))
+        }
         form.addFile(name: "file", filename: "document.pdf", contentType: "application/pdf", data: data)
 
         let request = APIRequest(
@@ -449,9 +464,21 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     /// - Parameters:
     ///   - documentId: The document identifier.
     public func delete(documentId: String) async throws {
-        let did = try requireId(documentId, name: "Document ID")
-        try await callVoid("Failed to delete document",
-                           request: .delete("/documents/\(did)"))
+        try await delete(documentId: documentId, unassignedOnly: false)
+    }
+
+    /// Mirrors `DELETE /documents/{documentId}`. With unassignedOnly the server atomically
+    /// refuses assigned documents (409 DocumentAssigned). Pending schedules do not prevent deletion.
+    public func delete(documentId: String, unassignedOnly: Bool) async throws {
+        let id = try requireId(documentId, name: "Document ID")
+        let query = unassignedOnly ? [URLQueryItem(name: "unassigned_only", value: "true")] : nil
+        try await callVoid("Failed to delete document", request: .delete("/documents/\(id)", queryItems: query))
+    }
+
+    /// Delivers the result on the main queue.
+    @objc(deleteDocumentWithId:unassignedOnly:completion:)
+    public func delete(documentId: String, unassignedOnly: Bool, completion: @escaping (Error?) -> Void) {
+        withVoidCompletion({ try await self.delete(documentId: documentId, unassignedOnly: unassignedOnly) }, completion: completion)
     }
 
     /// Creates a new document from a template with pre-assigned signers.
@@ -470,10 +497,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     ) async throws -> DocumentUploadResponse {
         let id = try self.accountId(accountId)
         let tid = try requireId(templateId, name: "Template ID")
-        try signers.forEach { try $0.validateForDocumentCreation() }
+        for signer in signers { try signer.validateForDocumentCreation() }
+        try validateSigningSteps(signers.map { ($0.step?.intValue, $0.verificationMethod) })
         let ceiling = options?.maxTotalCredits?.decimalValue
         try validateCreditCeiling(ceiling)
         struct Body: Encodable {
+            let teamId: String?
             let maxTotalCredits: Decimal?
             let signers: [TemplateSigner]
             let name: String?
@@ -482,6 +511,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
             let editorFields: [TemplateEditorField]?
             let tags: [String]?
             enum CodingKeys: String, CodingKey {
+                case teamId = "team_id"
                 case maxTotalCredits = "max_total_credits"
                 case signers, name, message
                 case expiresAt = "expires_at"
@@ -489,7 +519,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
                 case tags
             }
         }
-        let body = Body(maxTotalCredits: ceiling, signers: signers, name: options?.name,
+        let teamId = try options?.teamId.map { try requireId($0, name: "Team ID") }
+        let body = Body(teamId: teamId, maxTotalCredits: ceiling, signers: signers, name: options?.name,
                         message: options?.message, expiresAt: options?.expiresAt,
                         editorFields: options?.editorFields.isEmpty == false ? options?.editorFields : nil,
                         tags: options?.tags.isEmpty == false ? options?.tags : nil)

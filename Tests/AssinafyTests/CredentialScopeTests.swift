@@ -116,6 +116,21 @@ final class CredentialScopeTests: XCTestCase {
 
     // MARK: - Routes the spec documents with `security: [signerAccessCode]`
 
+    func testLanguageUsesOnlySignerCodeAndReturnsNormalizedValue() async throws {
+        let signers = SignerResource(http: mock, defaultAccountId: "acc")
+        await assertThrowsValidationError { _ = try await signers.setLanguage("en", signerAccessCode: " ") }
+        await assertThrowsValidationError { _ = try await signers.setLanguage("", signerAccessCode: "code") }
+        XCTAssertNil(mock.lastRequest)
+        mock.stubEnvelope(["language": "en"])
+        let language = try await signers.setLanguage("en-US", signerAccessCode: "code")
+        XCTAssertEqual(language, "en")
+        assertNoCredential("/signers/language")
+        XCTAssertEqual(mock.lastRequest?.method, .put)
+        XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "signer-access-code", value: "code")])
+        let body = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(mock.lastRequest?.body))
+        XCTAssertEqual(body, ["language": "en-US"])
+    }
+
     func testSignerScopedRoutesOmitWorkspaceCredential() async throws {
         let signers = SignerResource(http: mock, defaultAccountId: "acc")
 

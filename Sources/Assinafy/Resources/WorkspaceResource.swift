@@ -13,6 +13,28 @@ import Foundation
 @objcMembers
 public final class WorkspaceResource: BaseResource, @unchecked Sendable {
 
+    /// Mirrors `GET /accounts/{accountId}/customer`. Only the owner can read the workspace identity.
+    public func identity(accountId: String? = nil) async throws -> AccountIdentity {
+        try await call("Failed to read account identity", request: .get("/accounts/\(self.accountId(accountId))/customer"))
+    }
+
+    /// Delivers the result on the main queue.
+    public func identity(accountId: String?,
+                     completion: @escaping (AccountIdentity?, Error?) -> Void) {
+        withCompletion({ try await self.identity(accountId: accountId) }, completion: completion)
+    }
+
+    /// Mirrors `PUT /accounts/{accountId}/customer`. After initial setup only changed fields are required.
+    public func updateIdentity(payload: UpdateAccountIdentityPayload, accountId: String? = nil) async throws -> AccountIdentity {
+        try await call("Failed to update account identity", request: .put("/accounts/\(self.accountId(accountId))/customer", body: payload))
+    }
+
+    /// Delivers the result on the main queue.
+    public func updateIdentity(payload: UpdateAccountIdentityPayload, accountId: String?,
+                     completion: @escaping (AccountIdentity?, Error?) -> Void) {
+        withCompletion({ try await self.updateIdentity(payload: payload, accountId: accountId) }, completion: completion)
+    }
+
     /// Mirrors `GET /accounts/{accountId}/notification-policy`. Workspace notification rules.
     public func notificationPolicy(accountId: String? = nil) async throws -> NotificationPolicy {
         try await call("Failed to fetch notification policy", request: .get("/accounts/\(self.accountId(accountId))/notification-policy"))

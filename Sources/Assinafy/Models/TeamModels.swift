@@ -36,6 +36,16 @@ extension Team: @unchecked Sendable {}
 public final class TeamMoveResult: NSObject, Decodable {
     public let documents: Int
     public let envelopes: Int
+    public let templates: Int
+
+    enum CodingKeys: String, CodingKey { case documents, envelopes, templates }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        documents = try c.decode(Int.self, forKey: .documents)
+        envelopes = try c.decode(Int.self, forKey: .envelopes)
+        templates = try c.decodeIfPresent(Int.self, forKey: .templates) ?? 0
+    }
 }
 
 extension TeamMoveResult: @unchecked Sendable {}

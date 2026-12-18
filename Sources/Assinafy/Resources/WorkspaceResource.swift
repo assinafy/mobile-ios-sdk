@@ -13,6 +13,78 @@ import Foundation
 @objcMembers
 public final class WorkspaceResource: BaseResource, @unchecked Sendable {
 
+    private func retentionPath(_ accountId: String?) throws -> String {
+        "/accounts/\(try self.accountId(accountId))/document-retention"
+    }
+
+    /// Mirrors `GET /accounts/{accountId}/document-retention`. Requires an owner credential.
+    public func documentRetention(accountId: String? = nil) async throws -> DocumentRetentionSetting {
+        try await call("Failed to read document retention", request: .get(retentionPath(accountId)))
+    }
+
+    /// Delivers the result on the main queue.
+    public func documentRetention(accountId: String?, completion: @escaping (DocumentRetentionSetting?, Error?) -> Void)
+    {
+        withCompletion({ try await self.documentRetention(accountId: accountId) }, completion: completion)
+    }
+
+    /// Mirrors `PUT /accounts/{accountId}/document-retention`. Nil stops new hidings but does not restore hidden files.
+    public func updateDocumentRetention(period: String?, accountId: String? = nil) async throws
+        -> DocumentRetentionSetting
+    {
+        if let period, !["P3M", "P6M", "P12M", "P24M", "P60M"].contains(period) {
+            throw ValidationError("Use P3M, P6M, P12M, P24M, P60M or nil for document retention")
+        }
+        return try await call(
+            "Failed to update document retention", request: .put(retentionPath(accountId), body: ["period": period]))
+    }
+
+    /// Delivers the result on the main queue.
+    public func updateDocumentRetention(
+        period: String?, accountId: String?, completion: @escaping (DocumentRetentionSetting?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.updateDocumentRetention(period: period, accountId: accountId) }, completion: completion)
+    }
+
+    /// Mirrors `GET /accounts/{accountId}/document-retention/hidden`. Most recently hidden first.
+    public func hiddenDocuments(page: Int = 0, perPage: Int = 0, accountId: String? = nil) async throws
+        -> PaginatedResult<HiddenDocument>
+    {
+        guard page >= 0, (0...100).contains(perPage) else {
+            throw ValidationError("Use positive page numbers and at most 100 items per page, or zero for defaults")
+        }
+        let query = ListParams(page: page, perPage: perPage).toQueryItems()
+        return try await callList(
+            "Failed to list hidden documents",
+            request: .get(retentionPath(accountId) + "/hidden", queryItems: query.isEmpty ? nil : query))
+    }
+
+    /// Delivers the result on the main queue.
+    public func hiddenDocuments(
+        page: Int, perPage: Int, accountId: String?, completion: @escaping ([HiddenDocument]?, Error?) -> Void
+    ) {
+        withListCompletion(
+            { try await self.hiddenDocuments(page: page, perPage: perPage, accountId: accountId) },
+            completion: completion)
+    }
+
+    /// Mirrors `PUT /accounts/{accountId}/document-retention/hidden/{documentId}/restore`. Erasure cannot be undone.
+    public func restoreHiddenDocument(documentId: String, accountId: String? = nil) async throws -> DocumentRetention {
+        let id = try requireId(documentId, name: "Document ID")
+        return try await call(
+            "Failed to restore document", request: .put(retentionPath(accountId) + "/hidden/\(id)/restore"))
+    }
+
+    /// Delivers the result on the main queue.
+    public func restoreHiddenDocument(
+        documentId: String, accountId: String?, completion: @escaping (DocumentRetention?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.restoreHiddenDocument(documentId: documentId, accountId: accountId) },
+            completion: completion)
+    }
+
     /// Mirrors `GET /accounts/{accountId}/customer`. Only the owner can read the workspace identity.
     public func identity(accountId: String? = nil) async throws -> AccountIdentity {
         try await call(
@@ -209,7 +281,7 @@ public final class WorkspaceResource: BaseResource, @unchecked Sendable {
         return try await call("Failed to fetch workspace", request: .get("/accounts/\(wid)"))
     }
 
-    /// Updates a workspace's name or notification sender type.
+    /// Updates workspace settings, including the member MFA requirement.
     ///
     /// - Parameters:
     ///   - workspaceId: The workspace identifier.

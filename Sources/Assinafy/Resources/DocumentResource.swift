@@ -17,6 +17,28 @@ import Foundation
 @objcMembers
 public final class DocumentResource: BaseResource, @unchecked Sendable {
 
+    /// Mirrors `GET /documents/{documentId}/retention`. Requires an owner credential.
+    public func retention(documentId: String) async throws -> DocumentRetention {
+        let id = try requireId(documentId, name: "Document ID")
+        return try await call("Failed to read retention", request: .get("/documents/\(id)/retention"))
+    }
+
+    /// Delivers the result on the main queue.
+    public func retention(documentId: String, completion: @escaping (DocumentRetention?, Error?) -> Void) {
+        withCompletion({ try await self.retention(documentId: documentId) }, completion: completion)
+    }
+
+    /// Mirrors `PUT /documents/{documentId}/retention/keep`. Permanently exempts this document from retention.
+    public func keep(documentId: String) async throws -> DocumentRetention {
+        let id = try requireId(documentId, name: "Document ID")
+        return try await call("Failed to keep document", request: .put("/documents/\(id)/retention/keep"))
+    }
+
+    /// Delivers the result on the main queue.
+    public func keep(documentId: String, completion: @escaping (DocumentRetention?, Error?) -> Void) {
+        withCompletion({ try await self.keep(documentId: documentId) }, completion: completion)
+    }
+
     /// Mirrors `PUT /documents/{documentId}/team`. Nil makes the document visible workspace-wide.
     public func moveToTeam(documentId: String, teamId: String?) async throws -> DocumentDetails {
         let id = try requireId(documentId, name: "Document ID")
@@ -209,8 +231,18 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         perPage: Int = 0,
         accountId: String? = nil
     ) async throws -> PaginatedResult<DocumentListItem> {
+        try await self.search(
+            search: search, status: status, sort: sort, page: page, perPage: perPage, expand: [], accountId: accountId)
+    }
+
+    /// Mirrors `GET /accounts/{accountId}/documents/search`. Request awaiting_certification to distinguish pending certification.
+    public func search(
+        search: String? = nil, status: String? = nil, sort: String? = nil, page: Int = 0, perPage: Int = 0,
+        expand: [String], accountId: String? = nil
+    ) async throws -> PaginatedResult<DocumentListItem> {
         let id = try self.accountId(accountId)
         var items: [URLQueryItem] = []
+        if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
         if let sort, !sort.isEmpty { items.append(.init(name: "sort", value: sort)) }
         if let search { items.append(.init(name: "search", value: search)) }
         if let status { items.append(.init(name: "status", value: status)) }
@@ -885,6 +917,19 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
                 try await self.search(
                     search: search, status: status, sort: sort,
                     page: page, perPage: perPage, accountId: accountId)
+            }, completion: completion)
+    }
+
+    /// Delivers expanded search results on the main queue.
+    public func search(
+        search: String?, status: String?, sort: String?, page: Int, perPage: Int, expand: [String], accountId: String?,
+        completion: @escaping ([DocumentListItem]?, Error?) -> Void
+    ) {
+        withListCompletion(
+            {
+                try await self.search(
+                    search: search, status: status, sort: sort, page: page, perPage: perPage, expand: expand,
+                    accountId: accountId)
             }, completion: completion)
     }
 

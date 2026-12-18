@@ -157,12 +157,13 @@ public final class TemplateListItem: NSObject {
     public let resource: String?
     public let id: String
     public let name: String
-    /// Default document name applied when instantiating documents from this template.
+    /// Uploaded file name. New documents default to the template name.
     public let documentName: String?
     /// Default invitation message attached to documents instantiated from this template.
     public let message: String?
     public let status: String
     public let accountId: String?
+    public let teamId: String?
     public let createdAt: String
     public let updatedAt: String?
     public let pages: [TemplatePage]
@@ -174,7 +175,7 @@ public final class TemplateListItem: NSObject {
     init(
         resource: String? = nil, id: String, name: String,
         documentName: String? = nil, message: String? = nil,
-        status: String, accountId: String? = nil,
+        status: String, accountId: String? = nil, teamId: String? = nil,
         createdAt: String, updatedAt: String? = nil,
         pages: [TemplatePage] = [], roles: [TemplateRole] = [], tags: [Tag] = [], defaultDocumentTags: [Tag] = []
     ) {
@@ -185,6 +186,7 @@ public final class TemplateListItem: NSObject {
         self.message = message
         self.status = status
         self.accountId = accountId
+        self.teamId = teamId
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.defaultDocumentTags = defaultDocumentTags
@@ -202,6 +204,7 @@ extension TemplateListItem: Decodable {
         case defaultDocumentTags = "default_document_tags"
         case documentName = "document_name"
         case accountId = "account_id"
+        case teamId = "team_id"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -216,6 +219,7 @@ extension TemplateListItem: Decodable {
             message: try c.decodeIfPresent(String.self, forKey: .message),
             status: try c.decode(String.self, forKey: .status),
             accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
             updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt),
             pages: try c.decodeIfPresent([TemplatePage].self, forKey: .pages) ?? [],
@@ -237,7 +241,8 @@ public final class TemplateDetails: NSObject {
     public let name: String
     public let status: String
     public let accountId: String?
-    /// Default document name applied when instantiating documents from this template.
+    public let teamId: String?
+    /// Uploaded file name. New documents default to the template name.
     public let documentName: String?
     /// Default invitation message attached to documents instantiated from this template.
     public let message: String?
@@ -250,6 +255,7 @@ public final class TemplateDetails: NSObject {
 
     init(
         resource: String? = nil, id: String, name: String, status: String, accountId: String? = nil,
+        teamId: String? = nil,
         documentName: String? = nil, message: String? = nil,
         roles: [TemplateRole]? = nil, pages: [TemplatePage] = [], tags: [Tag] = [],
         defaultDocumentTags: [Tag] = [], createdAt: String, updatedAt: String? = nil
@@ -259,6 +265,7 @@ public final class TemplateDetails: NSObject {
         self.name = name
         self.status = status
         self.accountId = accountId
+        self.teamId = teamId
         self.documentName = documentName
         self.message = message
         self.roles = roles
@@ -276,6 +283,7 @@ extension TemplateDetails: Decodable {
     enum CodingKeys: String, CodingKey {
         case resource, id, name, status, roles, message, pages, tags
         case accountId = "account_id"
+        case teamId = "team_id"
         case documentName = "document_name"
         case defaultDocumentTags = "default_document_tags"
         case createdAt = "created_at"
@@ -290,6 +298,7 @@ extension TemplateDetails: Decodable {
             name: try c.decode(String.self, forKey: .name),
             status: try c.decode(String.self, forKey: .status),
             accountId: try c.decodeIfPresent(String.self, forKey: .accountId),
+            teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             documentName: try c.decodeIfPresent(String.self, forKey: .documentName),
             message: try c.decodeIfPresent(String.self, forKey: .message),
             roles: try c.decodeIfPresent([TemplateRole].self, forKey: .roles),
@@ -309,6 +318,8 @@ extension TemplateDetails: Decodable {
 public final class TemplateSigner: NSObject, Encodable {
     /// Requires the Embed feature; mint a session instead of using a signing link.
     public var embedded: Bool = false
+    /// The capacity printed on the certificate for this role.
+    public var signAs: String?
     public let roleId: String
     public let id: String?
     /// Reuses or creates a signer by email when no ID is supplied.
@@ -403,6 +414,7 @@ public final class TemplateSigner: NSObject, Encodable {
         case id, email, name, embedded
         case whatsappPhoneNumber = "whatsapp_phone_number"
         case roleId = "role_id"
+        case signAs = "sign_as"
         case verificationMethod = "verification_method"
         case notificationMethods = "notification_methods"
         case step
@@ -411,6 +423,7 @@ public final class TemplateSigner: NSObject, Encodable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(roleId, forKey: .roleId)
+        try c.encodeIfPresent(signAs, forKey: .signAs)
         if embedded { try c.encode(true, forKey: .embedded) }
         try c.encodeIfPresent(id, forKey: .id)
         try c.encodeIfPresent(email, forKey: .email)
@@ -460,13 +473,14 @@ extension TemplateSigner {
             notificationMethods: notificationMethods
         )
         return TemplateSignerCostEstimatePayload(
-            roleId: roleId,
+            roleId: roleId, signAs: signAs,
             verificationMethod: verificationMethod,
             notificationMethods: notificationMethods
         )
     }
 
     private func validateRoleId() throws {
+        if signAs?.isBlank == true { throw ValidationError("Signing capacity cannot be blank") }
         guard !roleId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ValidationError("Template role ID is required")
         }
@@ -476,11 +490,13 @@ extension TemplateSigner {
 /// Internal request shape for template cost estimates.
 struct TemplateSignerCostEstimatePayload: Encodable, Sendable {
     let roleId: String
+    let signAs: String?
     let verificationMethod: String?
     let notificationMethods: [String]?
 
     enum CodingKeys: String, CodingKey {
         case roleId = "role_id"
+        case signAs = "sign_as"
         case verificationMethod = "verification_method"
         case notificationMethods = "notification_methods"
     }
@@ -496,7 +512,7 @@ struct TemplateSignerCostEstimatePayload: Encodable, Sendable {
 public final class UpdateTemplatePayload: NSObject, Encodable {
     /// Template display name.
     public let name: String?
-    /// Default document name applied when creating documents from this template.
+    /// Uploaded file name. The template name supplies the default for new documents.
     public let documentName: String?
     /// Default invitation message sent with documents created from this template.
     public let message: String?
@@ -532,7 +548,7 @@ extension UpdateTemplatePayload: @unchecked Sendable {}
 /// Options when creating a document from a template.
 @objcMembers
 public final class CreateDocumentFromTemplateOptions: NSObject {
-    /// File the document under this team at creation. Nil shares it with the workspace.
+    /// A filed template supplies its own team. Otherwise nil shares the new document workspace-wide.
     public var teamId: String?
     /// Reuse this key after an uncertain creation result; never reuse it for another document.
     public var idempotencyKey: String?
@@ -567,17 +583,17 @@ extension CreateDocumentFromTemplateOptions: @unchecked Sendable {}
 /// Query parameters for `GET /accounts/{account_id}/templates`.
 @objcMembers
 public final class TemplateListParams: NSObject {
-    /// Optional sandbox compatibility filter.
+    /// Comma-separated statuses, such as Ready or Processing.
     public var status: String?
     public var search: String?
-    /// Optional sandbox compatibility filter.
+    /// The template must carry every listed tag.
     public var tagIds: [String]
-    /// Legacy server extension retained for compatibility.
+    /// Sort by name or updated_at. Prefix with a minus for descending order.
     public var sort: String?
     public var page: Int
     public var perPage: Int
 
-    /// Creates legacy template-list filters retained for compatibility.
+    /// Creates filters with server pagination defaults.
     @objc public init(
         status: String? = nil,
         search: String? = nil,
@@ -592,7 +608,7 @@ public final class TemplateListParams: NSObject {
         self.perPage = 0
     }
 
-    /// Creates documented template-list parameters plus optional compatibility filters.
+    /// Creates filters with explicit pagination.
     @objc(initWithStatus:search:tagIds:sort:page:perPage:)
     public init(
         status: String? = nil,

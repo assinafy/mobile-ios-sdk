@@ -5,6 +5,7 @@ import Foundation
 /// Account summary returned by authentication endpoints.
 @objcMembers
 public final class Account: NSObject {
+    public private(set) var requireMFA: NSNumber?
     public let id: String
     public let name: String
     public let roles: [String]
@@ -24,6 +25,7 @@ extension Account: @unchecked Sendable {}
 
 extension Account: Decodable {
     enum CodingKeys: String, CodingKey {
+        case requireMFA = "require_mfa"
         case id, name, roles
         case isDeleteAllowed = "is_delete_allowed"
         case createdAt = "created_at"
@@ -38,6 +40,7 @@ extension Account: Decodable {
             isDeleteAllowed: try c.decodeIfPresent(Bool.self, forKey: .isDeleteAllowed) ?? false,
             createdAt: try c.decode(String.self, forKey: .createdAt)
         )
+        requireMFA = try c.decodeIfPresent(Bool.self, forKey: .requireMFA).map { NSNumber(value: $0) }
     }
 }
 
@@ -46,6 +49,7 @@ extension Account: Decodable {
 /// User profile returned by login and social-login endpoints.
 @objcMembers
 public final class User: NSObject {
+    public private(set) var isMFAEnabled: NSNumber?
     public let id: String
     public let name: String
     public let email: String
@@ -91,6 +95,7 @@ extension User: @unchecked Sendable {}
 
 extension User: Decodable {
     enum CodingKeys: String, CodingKey {
+        case isMFAEnabled = "is_mfa_enabled"
         case id, name, email, language, telephone
         case governmentId = "government_id"
         case isEmailVerified = "is_email_verified"
@@ -115,6 +120,7 @@ extension User: Decodable {
             createdAt: try c.decode(String.self, forKey: .createdAt),
             toBeDeletedAt: try c.decodeIfPresent(String.self, forKey: .toBeDeletedAt)
         )
+        isMFAEnabled = try c.decodeIfPresent(Bool.self, forKey: .isMFAEnabled).map { NSNumber(value: $0) }
     }
 }
 
@@ -141,6 +147,7 @@ extension LoginResponse: Decodable {
         case accessToken = "access_token"
         case user
         case accounts
+        case methods
         case mfaToken = "mfa_token"
     }
 
@@ -149,7 +156,8 @@ extension LoginResponse: Decodable {
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         if !c.contains(.accessToken), let mfaToken = try c.decodeIfPresent(String.self, forKey: .mfaToken) {
-            throw MFARequiredError(mfaToken: mfaToken)
+            throw MFARequiredError(
+                mfaToken: mfaToken, methods: try c.decodeIfPresent([String].self, forKey: .methods) ?? [])
         }
         self.init(
             accessToken: try c.decode(String.self, forKey: .accessToken),
@@ -239,11 +247,13 @@ private enum NotificationPreferenceCodingKeys: String, CodingKey {
     case contractExpiring = "ContractExpiring"
     case contractExpired = "ContractExpired"
     case contractRenewed = "ContractRenewed"
+    case planLimitNear = "PlanLimitNear"
+    case planLimitReached = "PlanLimitReached"
 }
 
 /// The authenticated user's owner-notification preferences.
 ///
-/// All thirteen fields are returned by `GET /users/self/notification-preferences`.
+/// Owner preferences returned by `GET /users/self/notification-preferences`.
 @objcMembers
 public final class NotificationPreferences: NSObject, Decodable {
     public let documentCompleted: Bool
@@ -263,6 +273,8 @@ public final class NotificationPreferences: NSObject, Decodable {
     public let contractExpired: Bool
     /// Notify when a tracked contract automatically renews.
     public let contractRenewed: Bool
+    public private(set) var planLimitNear = true
+    public private(set) var planLimitReached = true
 
     /// Creates a complete owner-notification preference value.
     /// - Parameters:
@@ -344,6 +356,8 @@ public final class NotificationPreferences: NSObject, Decodable {
             contractExpired: try c.decodeIfPresent(Bool.self, forKey: .contractExpired) ?? true,
             contractRenewed: try c.decodeIfPresent(Bool.self, forKey: .contractRenewed) ?? true
         )
+        planLimitNear = try c.decodeIfPresent(Bool.self, forKey: .planLimitNear) ?? true
+        planLimitReached = try c.decodeIfPresent(Bool.self, forKey: .planLimitReached) ?? true
     }
 }
 
@@ -367,6 +381,8 @@ public final class UpdateNotificationPreferencesPayload: NSObject, Encodable {
     public let contractExpiring: NSNumber?
     public let contractExpired: NSNumber?
     public let contractRenewed: NSNumber?
+    public var planLimitNear: NSNumber?
+    public var planLimitReached: NSNumber?
 
     /// Creates a partial notification-preference update; `nil` values are omitted.
     public convenience init(
@@ -427,7 +443,7 @@ public final class UpdateNotificationPreferencesPayload: NSObject, Encodable {
             && documentExpirationReset == nil && documentProcessingFailed == nil
             && templateProcessingFailed == nil && signerWhatsappFailed == nil
             && contractRenewalNotice == nil && contractExpiring == nil
-            && contractExpired == nil && contractRenewed == nil
+            && contractExpired == nil && contractRenewed == nil && planLimitNear == nil && planLimitReached == nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -444,6 +460,8 @@ public final class UpdateNotificationPreferencesPayload: NSObject, Encodable {
         if let value = contractRenewalNotice { try c.encode(value.boolValue, forKey: .contractRenewalNotice) }
         if let value = contractExpiring { try c.encode(value.boolValue, forKey: .contractExpiring) }
         if let value = contractExpired { try c.encode(value.boolValue, forKey: .contractExpired) }
+        try c.encodeIfPresent(planLimitNear?.boolValue, forKey: .planLimitNear)
+        try c.encodeIfPresent(planLimitReached?.boolValue, forKey: .planLimitReached)
         if let value = contractRenewed { try c.encode(value.boolValue, forKey: .contractRenewed) }
     }
 }

@@ -53,6 +53,18 @@ final class AuthResourceTests: XCTestCase {
         ]
     }
 
+    func testPersonalPlanAlertsPreserveExplicitFalse() async throws {
+        let prefs = UpdateNotificationPreferencesPayload()
+        prefs.planLimitNear = false
+        mock.stubEnvelope(["PlanLimitNear": false, "PlanLimitReached": true])
+        let got = try await resource.updateNotificationPreferences(prefs)
+        XCTAssertFalse(got.planLimitNear)
+        XCTAssertTrue(got.planLimitReached)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Bool],
+            ["PlanLimitNear": false])
+    }
+
     func testLoginUsesDocumentedEndpoint() async throws {
         mock.stubEnvelope(loginResponseDict())
 

@@ -9,6 +9,10 @@ import Foundation
 /// `color`.
 @objcMembers
 public final class Tag: NSObject {
+    public private(set) var inUse: NSNumber?
+    public private(set) var defaultForTemplatesCount: NSNumber?
+    public private(set) var templatesCount: NSNumber?
+    public private(set) var documentsCount: NSNumber?
     /// Resource discriminator returned by the API when present.
     public let resource: String?
     public let id: String
@@ -34,6 +38,10 @@ extension Tag: @unchecked Sendable {}
 
 extension Tag: Decodable {
     enum CodingKeys: String, CodingKey {
+        case inUse = "in_use"
+        case defaultForTemplatesCount = "default_for_templates_count"
+        case templatesCount = "templates_count"
+        case documentsCount = "documents_count"
         case resource, id, name, color
         case createdAt = "created_at"
         case updatedAt = "updated_at"
@@ -49,6 +57,12 @@ extension Tag: Decodable {
             createdAt: try decodeFlexibleOptionalString(from: c, forKey: .createdAt),
             updatedAt: try decodeFlexibleOptionalString(from: c, forKey: .updatedAt)
         )
+        documentsCount = try c.decodeIfPresent(Int.self, forKey: .documentsCount).map { NSNumber(value: $0) }
+        templatesCount = try c.decodeIfPresent(Int.self, forKey: .templatesCount).map { NSNumber(value: $0) }
+        defaultForTemplatesCount = try c.decodeIfPresent(Int.self, forKey: .defaultForTemplatesCount).map {
+            NSNumber(value: $0)
+        }
+        inUse = try c.decodeIfPresent(Bool.self, forKey: .inUse).map { NSNumber(value: $0) }
     }
 }
 
@@ -58,6 +72,8 @@ extension Tag: Decodable {
 @objcMembers
 public final class TagListParams: NSObject {
     public var search: String?
+    /// Optional usage flags and counts. These require visibility across all teams.
+    public var expand: [String] = []
 
     /// Creates an optional free-text tag search.
     @objc public init(search: String? = nil) {
@@ -69,6 +85,7 @@ public final class TagListParams: NSObject {
         if let search, !search.isEmpty {
             items.append(.init(name: "search", value: search))
         }
+        if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
         return items
     }
 }

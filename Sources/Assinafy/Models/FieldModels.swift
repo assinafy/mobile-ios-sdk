@@ -10,6 +10,8 @@ import Foundation
 /// can also create their own via ``FieldResource/create(_:accountId:)``.
 @objcMembers
 public final class FieldDefinition: NSObject {
+    public private(set) var display: String?
+    public private(set) var choices: [String]?
     /// Resource discriminator returned by the API.
     public let resource: String?
     public let id: String
@@ -55,6 +57,8 @@ extension FieldDefinition: @unchecked Sendable {}
 
 extension FieldDefinition: Decodable {
     enum CodingKeys: String, CodingKey {
+        case display
+        case choices
         case resource, id, name, type, regex
         case isPreDefined = "is_pre_defined"
         case isActive = "is_active"
@@ -79,6 +83,8 @@ extension FieldDefinition: Decodable {
             isReadOnly: try c.decodeIfPresent(Bool.self, forKey: .isReadOnly) ?? false,
             isVisible: try c.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true
         )
+        choices = try c.decodeIfPresent([String].self, forKey: .choices)
+        display = try c.decodeIfPresent(String.self, forKey: .display)
     }
 }
 
@@ -91,8 +97,10 @@ public final class CreateFieldPayload: NSObject, Encodable {
     public let name: String
     public let regex: String?
     public let isRequired: Bool
-    /// Sandbox compatibility setting; encoded only when `false`.
+    /// Encoded only when inactive.
     public let isActive: Bool
+    public var choices: [String]?
+    public var display: String?
 
     /// Creates a custom field definition.
     /// - Parameters:
@@ -116,13 +124,15 @@ public final class CreateFieldPayload: NSObject, Encodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, name, regex
+        case type, name, regex, choices, display
         case isRequired = "is_required"
         case isActive = "is_active"
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(choices, forKey: .choices)
+        try c.encodeIfPresent(display, forKey: .display)
         try c.encode(type, forKey: .type)
         try c.encode(name, forKey: .name)
         try c.encodeIfPresent(regex, forKey: .regex)
@@ -140,15 +150,15 @@ extension CreateFieldPayload: @unchecked Sendable {}
 /// Provide only the fields you want to change.
 @objcMembers
 public final class UpdateFieldPayload: NSObject, Encodable {
-    /// Optional sandbox compatibility setting.
     public let type: String?
     public let name: String?
     public let regex: String?
-    /// Optional sandbox compatibility setting.
     public let isRequired: NSNumber?
     public let isActive: NSNumber?
     /// When `true`, encodes `regex` as explicit JSON `null` instead of omitting it.
     public let clearsRegex: Bool
+    public var choices: [String]?
+    public var display: String?
 
     /// Creates a partial field update; `nil` values are omitted.
     @objc public init(
@@ -188,13 +198,15 @@ public final class UpdateFieldPayload: NSObject, Encodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, name, regex
+        case type, name, regex, choices, display
         case isRequired = "is_required"
         case isActive = "is_active"
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(choices, forKey: .choices)
+        try c.encodeIfPresent(display, forKey: .display)
         try c.encodeIfPresent(type, forKey: .type)
         try c.encodeIfPresent(name, forKey: .name)
         if clearsRegex {

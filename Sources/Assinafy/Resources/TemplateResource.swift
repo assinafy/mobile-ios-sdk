@@ -11,6 +11,27 @@ import Foundation
 @objcMembers
 public final class TemplateResource: BaseResource, @unchecked Sendable {
 
+    /// Mirrors `PUT /accounts/{accountId}/templates/{templateId}/team`. Only future sends inherit this team.
+    public func moveToTeam(templateId: String, teamId: String?, accountId: String? = nil) async throws
+        -> TemplateDetails
+    {
+        let id = try self.accountId(accountId)
+        let tid = try requireId(templateId, name: "Template ID")
+        return try await call(
+            "Failed to move template",
+            request: .put("/accounts/\(id)/templates/\(tid)/team", body: teamDestination(teamId)))
+    }
+
+    /// Delivers the result on the main queue.
+    public func moveToTeam(
+        templateId: String, teamId: String?, accountId: String?,
+        completion: @escaping (TemplateDetails?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.moveToTeam(templateId: templateId, teamId: teamId, accountId: accountId) },
+            completion: completion)
+    }
+
     // MARK: - Swift async API
 
     /// Uploads a PDF as a new template.
@@ -93,9 +114,7 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
 
     /// Lists templates in a workspace using documented search and pagination parameters.
     ///
-    /// Mirrors `GET /accounts/{accountId}/templates` with `search`, `page`,
-    /// and `per-page`. The SDK also forwards the sandbox-supported `status` and
-    /// `tags` filters plus the legacy `sort` compatibility query when supplied.
+    /// Mirrors `GET /accounts/{accountId}/templates` with search, status, tags, sorting and pagination.
     public func list(
         params: TemplateListParams,
         accountId: String? = nil

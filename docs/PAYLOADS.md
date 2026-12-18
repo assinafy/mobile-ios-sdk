@@ -26,7 +26,7 @@ methods validate status and discard any returned data.
 | `DELETE /v1/accounts/{accountId}` | [JSON](#request-2) | [JSON](#response-1) |
 | `GET /v1/accounts/{accountId}/theme` | No body | [AccountTheme](#accounttheme) |
 | `GET /v1/accounts/{accountId}/logo` | No body | image/* bytes |
-| `POST /v1/accounts/{accountId}/logo` | Multipart: `file` | Envelope without data |
+| `POST /v1/accounts/{accountId}/logo` | Multipart: `file` | `{"mime_type":"image/png","version":1,"updated_at":"2099-01-01T12:00:00Z"}` |
 | `DELETE /v1/accounts/{accountId}/logo` | No body | Envelope without data |
 | `GET /v1/accounts` | No body | Array of [Account](#account) |
 | `POST /v1/accounts` | [JSON](#request-3) | [Account](#account) |
@@ -51,6 +51,12 @@ methods validate status and discard any returned data.
 | `PATCH /v1/documents/{documentId}` | [JSON](#request-11) | [Document](#document) |
 | `GET /v1/documents/{documentId}/download/{artifactName}` | No body | application/pdf bytes |
 | `GET /v1/documents/{documentSignatureHash}/verify` | No body | [DocumentVerification](#documentverification) |
+| `GET /v1/accounts/{accountId}/document-retention` | No body | [DocumentRetentionSetting](#documentretentionsetting) |
+| `PUT /v1/accounts/{accountId}/document-retention` | [DocumentRetentionSetting](#documentretentionsetting) | [DocumentRetentionSetting](#documentretentionsetting) |
+| `GET /v1/documents/{documentId}/retention` | No body | [DocumentRetention](#documentretention) |
+| `PUT /v1/documents/{documentId}/retention/keep` | No body | [DocumentRetention](#documentretention) |
+| `GET /v1/accounts/{accountId}/document-retention/hidden` | No body | Array of [HiddenDocument](#hiddendocument) |
+| `PUT /v1/accounts/{accountId}/document-retention/hidden/{documentId}/restore` | No body | [DocumentRetention](#documentretention) |
 | `GET /v1/accounts/{accountId}/documents/{documentId}/tags` | No body | Array of [Tag](#tag) |
 | `PUT /v1/accounts/{accountId}/documents/{documentId}/tags` | [JSON](#request-12) | Array of [Tag](#tag) |
 | `POST /v1/accounts/{accountId}/documents/{documentId}/tags` | [JSON](#request-13) | Array of [Tag](#tag) |
@@ -101,6 +107,7 @@ methods validate status and discard any returned data.
 | `POST /v1/accounts/{accountId}/tags` | [JSON](#request-32) | [Tag](#tag) |
 | `PUT /v1/accounts/{accountId}/tags/{tagId}` | [JSON](#request-33) | [Tag](#tag) |
 | `DELETE /v1/accounts/{accountId}/tags/{tagId}` | No body | [JSON](#response-16) |
+| `PUT /v1/accounts/{accountId}/templates/{templateId}/team` | [TeamDestination](#teamdestination) | [Template](#template) |
 | `GET /v1/accounts/{accountId}/templates` | No body | Array of [Template](#template) |
 | `POST /v1/accounts/{accountId}/templates/{templateId}/documents` | [JSON](#request-34) | [Document](#document) |
 | `POST /v1/accounts/{accountId}/templates/{templateId}/documents/estimate-cost` | [JSON](#request-35) | [CostEstimate](#costestimate) |
@@ -183,6 +190,7 @@ methods validate status and discard any returned data.
 | `PUT /v1/signers/language` | `{"language":"en-US"}`, signer access code query | `{"language":"en"}` |
 | `POST /v1/sign/certified-copy` | `{"document_id":"doc_example"}`, signer access code query | [CertifiedCopy](#certifiedcopy) |
 | `GET /v1/signers/downloads/{token}` | No body | PDF bytes |
+| `GET /v1/signers/downloads/{token}/pades` | No body | PAdES PDF bytes |
 | `POST /v1/signers/downloads/{token}/resend` | No body | [CertifiedCopy](#certifiedcopy) |
 | `POST /v1/accounts/{accountId}/webhooks/endpoints/{endpointId}/test` | No body | [WebhookTestDelivery](#webhooktestdelivery) |
 
@@ -212,6 +220,7 @@ Literal `+` query values are encoded as `%2B`.
 
 ```json
 {
+  "require_mfa": false,
   "name": "example",
   "notification_sender_type": "User"
 }
@@ -244,6 +253,7 @@ Literal `+` query values are encoded as `%2B`.
 
 ```json
 {
+  "require_scroll_to_end": true,
   "method": "collect",
   "signers": [
     {
@@ -398,10 +408,12 @@ Literal `+` query values are encoded as `%2B`.
 
 ```json
 {
-  "name": "example",
-  "type": "example",
-  "regex": "^[A-Z]+$",
-  "is_required": true
+  "name": "Billing cycle",
+  "type": "choice",
+  "choices": ["Monthly", "Annual"],
+  "display": "radio",
+  "is_required": true,
+  "is_active": false
 }
 ```
 
@@ -411,8 +423,12 @@ Literal `+` query values are encoded as `%2B`.
 
 ```json
 {
-  "name": "example",
-  "regex": "^[A-Z]+$",
+  "name": "Billing cycle",
+  "type": "choice",
+  "choices": ["Monthly", "Quarterly", "Annual"],
+  "display": "menu",
+  "regex": null,
+  "is_required": true,
   "is_active": true
 }
 ```
@@ -458,7 +474,9 @@ Literal `+` query values are encoded as `%2B`.
   "ContractRenewalNotice": true,
   "ContractExpiring": true,
   "ContractExpired": true,
-  "ContractRenewed": true
+  "ContractRenewed": true,
+  "PlanLimitNear": true,
+  "PlanLimitReached": true
 }
 ```
 
@@ -541,10 +559,20 @@ Encode these fields as `application/x-www-form-urlencoded`.
     "itemId": "itemId_example_001",
     "fieldId": "fieldId_example_001",
     "pageId": "pageId_example_001",
-    "value": "example"
-  }
+    "value": "Monthly"
+  },
+  {"itemId":"item_002","fieldId":"checkbox_001","pageId":"page_001","value":true},
+  {"itemId":"item_003","fieldId":"number_001","pageId":"page_001","value":12.5},
+  {"itemId":"item_004","fieldId":"optional_001","pageId":"page_001","value":null}
 ]
 ```
+
+For a scroll requirement, `GET /v1/sign?signer-access-code=code_example&expand=require_scroll_to_end`
+adds `"require_scroll_to_end":true` to the open [Document](#document).
+Append `&scrolled_to_end=true` to the signer query on this POST or on
+`PUT /v1/signers/documents/sign-multiple` only after reaching the end of each document.
+Signer document lists can add `"is_readable":false`. Workspace document search
+with `expand=awaiting_certification` can add `"awaiting_certification":true`.
 
 ### request-25
 
@@ -658,6 +686,7 @@ Encode these fields as `application/x-www-form-urlencoded`.
   "team_id": "team_example_001",
   "signers": [
     {
+      "sign_as": "Witness",
       "role_id": "role_id_example_001",
       "id": "id_example_001",
       "verification_method": "Email",
@@ -706,6 +735,7 @@ reading signing links. Cost estimation omits ID, email, name, phone and step.
 {
   "signers": [
     {
+      "sign_as": "Witness",
       "role_id": "role_id_example_001",
       "verification_method": "Email",
       "notification_methods": [
@@ -1053,7 +1083,9 @@ credentials and are not called by a public mobile application.
 
 ```json
 {
-  "mfa_token": "mfa_token_example_001"
+  "mfa_required": true,
+  "mfa_token": "mfa_token_example_001",
+  "methods": ["Totp"]
 }
 ```
 
@@ -1093,6 +1125,8 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 
 ```json
 {
+  "is_mfa_enabled": true,
+  "is_password_set": true,
   "id": "id_example_001",
   "name": "example",
   "email": "signer@example.invalid",
@@ -1110,6 +1144,7 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 
 ```json
 {
+  "require_mfa": false,
   "id": "id_example_001",
   "name": "example",
   "roles": [
@@ -1380,6 +1415,7 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
 
 ```json
 {
+  "require_mfa": false,
   "resource": "account",
   "id": "id_example_001",
   "name": "example",
@@ -1408,15 +1444,17 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
 ```json
 {
   "resource": "field",
-  "id": "id_example_001",
-  "name": "example",
-  "type": "example",
-  "regex": "^[A-Z]+$",
-  "is_pre_defined": true,
-  "is_active": true,
+  "id": "field_example_001",
+  "name": "Billing cycle",
+  "type": "choice",
+  "choices": ["Monthly", "Annual"],
+  "display": "radio",
+  "regex": null,
+  "is_pre_defined": false,
+  "is_active": false,
   "is_required": true,
-  "is_standard": true,
-  "is_read_only": true,
+  "is_standard": false,
+  "is_read_only": false,
   "is_visible": true
 }
 ```
@@ -1425,6 +1463,10 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
 
 ```json
 {
+  "in_use": true,
+  "documents_count": 1,
+  "templates_count": 2,
+  "default_for_templates_count": 0,
   "resource": "tag",
   "id": "id_example_001",
   "name": "example",
@@ -1767,6 +1809,7 @@ the numeric compatibility property is zero. A reminder consumes no document.
 
 ```json
 {
+  "team_id": "team_example_001",
   "resource": "template",
   "id": "id_example_001",
   "name": "example",
@@ -2023,6 +2066,7 @@ the numeric compatibility property is zero. A reminder consumes no document.
   "completed_count": 1,
   "completed_at": "2099-01-01T12:00:00Z",
   "certificated_at": "2099-01-01T12:00:01Z",
+  "erased_at": null,
   "verified_at": "2099-01-01T12:00:00Z",
   "is_valid": true,
   "message": "Success"
@@ -2130,7 +2174,9 @@ the numeric compatibility property is zero. A reminder consumes no document.
   "ContractRenewalNotice": true,
   "ContractExpiring": true,
   "ContractExpired": true,
-  "ContractRenewed": true
+  "ContractRenewed": true,
+  "PlanLimitNear": true,
+  "PlanLimitReached": true
 }
 ```
 
@@ -3295,10 +3341,11 @@ All results use the normal response envelope. List returns an array of Scheduled
 
 ### ScheduledAssignmentRequest
 
-`POST /documents/{documentId}/scheduled-sends`. Choose a real send time one hour to 90 days ahead. Remove `send_at` for immediate creation or estimation.
+`POST /documents/{documentId}/scheduled-sends`. Choose a real send time one hour to 90 days ahead. Remove `send_at` for immediate creation. For estimates use [request-5](#request-5).
 
 ```json
 {
+  "require_scroll_to_end": true,
   "method": "virtual",
   "signers": [
     {
@@ -3330,6 +3377,7 @@ All results use the normal response envelope. List returns an array of Scheduled
   "message": "Please sign both documents.",
   "signers": [
     {
+      "sign_as": "Witness",
       "id": "signer_example_001",
       "verification_method": "Email",
       "notification_methods": ["Email"],
@@ -3612,7 +3660,8 @@ To remove the team restriction, send the complete body `{"team_id":null}`. Delet
 ```json
 {
   "documents": 2,
-  "envelopes": 1
+  "envelopes": 1,
+  "templates": 1
 }
 ```
 
@@ -3665,5 +3714,56 @@ Use the registered CPF or CNPJ and actual contact details. All example values ar
   },
   "created_at": "2099-01-01T12:00:00Z",
   "updated_at": "2099-01-01T12:00:00Z"
+}
+```
+
+## Document retention
+
+### DocumentRetentionSetting
+
+The same body sets the period and appears under `data` on reads and writes.
+Send `{"period":null}` to stop future hiding.
+
+```json
+{"period":"P12M"}
+```
+
+### DocumentRetention
+
+```json
+{"deletes_on":"2099-01-08","kept":false}
+```
+
+Keeping or restoring a hidden document returns `{"deletes_on":null,"kept":true}`.
+Restoring an already visible document returns its current state.
+
+### HiddenDocument
+
+```json
+{
+  "id":"document_example_001",
+  "name":"Agreement.pdf",
+  "hidden_on":"2099-01-08",
+  "erases_on":"2099-02-07"
+}
+```
+
+### DualCapacityAssignment
+
+The same body works for assignment creation and cost estimation.
+The result is [Assignment](#assignment) or [CostEstimate](#costestimate).
+The contact signs once. [SignerCapacity](#signercapacity) returns one row per capacity.
+
+```json
+{
+  "method":"collect",
+  "signers":[
+    {"id":"signer_001","sign_as":"Party"},
+    {"id":"signer_001","sign_as":"Witness"}
+  ],
+  "entries":[{"page_id":"page_001","fields":[
+    {"signer_id":"signer_001","field_id":"field_001","sign_as":"Party"},
+    {"signer_id":"signer_001","field_id":"field_002","sign_as":"Witness"}
+  ]}]
 }
 ```

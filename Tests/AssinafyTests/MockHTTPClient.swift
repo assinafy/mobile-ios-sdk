@@ -58,3 +58,18 @@ final class MockHTTPClient: HTTPClientProtocol, @unchecked Sendable {
         ]
     }
 }
+
+extension MockHTTPClient {
+    func assertWorkspaceRequest(
+        _ method: HTTPMethod, _ path: String, _ body: [String: Any]? = nil,
+        query: [URLQueryItem]? = nil, line: UInt = #line
+    ) throws {
+        let request = try XCTUnwrap(lastRequest)
+        XCTAssertEqual(request.method, method, line: line)
+        XCTAssertEqual(request.path, path, line: line)
+        XCTAssertEqual(request.queryItems, query, line: line)
+        XCTAssertEqual(request.credential, .workspace, line: line)
+        let json = try request.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? NSDictionary }
+        XCTAssertEqual(json, body as NSDictionary?, line: line)
+    }
+}

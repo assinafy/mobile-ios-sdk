@@ -326,6 +326,16 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         fields: [SignAssignmentField] = []
     ) async throws {
+        try await sign(
+            documentId: documentId, assignmentId: assignmentId, signerAccessCode: signerAccessCode, fields: fields,
+            scrolledToEnd: false)
+    }
+
+    /// Set scrolledToEnd only after the signer reaches the end of every submitted document.
+    public func sign(
+        documentId: String, assignmentId: String, signerAccessCode: String, fields: [SignAssignmentField] = [],
+        scrolledToEnd: Bool
+    ) async throws {
         let did = try requireId(documentId, name: "Document ID")
         let aid = try requireId(assignmentId, name: "Assignment ID")
         let code = try requireId(signerAccessCode, name: "Signer access code")
@@ -338,11 +348,24 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         let request = APIRequest(
             method: .post,
             path: "/documents/\(did)/assignments/\(aid)",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: signingQuery(code, scrolledToEnd: scrolledToEnd),
             body: body,
             credential: .withheld
         )
         try await callVoid("Failed to sign assignment", request: request)
+    }
+
+    /// Delivers the signing result on the main queue.
+    public func sign(
+        documentId: String, assignmentId: String, signerAccessCode: String, fields: [SignAssignmentField],
+        scrolledToEnd: Bool, completion: @escaping (Error?) -> Void
+    ) {
+        withVoidCompletion(
+            {
+                try await self.sign(
+                    documentId: documentId, assignmentId: assignmentId, signerAccessCode: signerAccessCode,
+                    fields: fields, scrolledToEnd: scrolledToEnd)
+            }, completion: completion)
     }
 
     /// Declines (rejects) an assignment on behalf of the signer.

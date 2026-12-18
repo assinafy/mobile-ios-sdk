@@ -252,6 +252,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
     public var message: String?
     public var signers: [SignerReference]
     public var embeddedSignerIds: [String] = []
+    /// Each capacity applies to all documents signed by that contact.
+    public var signerCapacities: [String: String] = [:]
     /// One email reminder per signer across all outstanding documents.
     public var reminder: AutomaticReminder?
     public var documents: [EnvelopeDocumentPayload]
@@ -283,6 +285,12 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
             name: body.name, signers: body.signers.map(\.reference),
             documents: try body.documents.map { try EnvelopeDocumentPayload(body: $0) })
         message = body.message
+        for signer in body.signers {
+            if let capacity = signer.signAs {
+                guard let id = signer.id else { throw ValidationError("A capacity requires a signer ID") }
+                signerCapacities[id] = capacity
+            }
+        }
         reminder = body.reminder
         embeddedSignerIds = body.signers.filter { $0.embedded == true }.compactMap(\.id)
         maxTotalCredits = body.maxTotalCredits
@@ -295,7 +303,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
             throw ValidationError("Envelope needs a name of 1–255 characters without <, and 1–20 signers and documents")
         }
         try validateCreditCeiling(maxTotalCredits)
-        let signerBodies = try buildSignerBodies(signers, embeddedSignerIds: embeddedSignerIds)
+        let signerBodies = try buildSignerBodies(
+            signers, embeddedSignerIds: embeddedSignerIds, capacities: signerCapacities)
         let ids = signerBodies.compactMap(\.id)
         guard Set(ids).count == ids.count, signerBodies.allSatisfy({ $0.step == nil }),
             Set(documents.map(\.id)).count == documents.count,

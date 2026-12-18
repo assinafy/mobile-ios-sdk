@@ -28,6 +28,29 @@ final class FieldResourceTests: XCTestCase {
         ]
     }
 
+    func testChoiceFieldCreateAndDisplayUpdate() async throws {
+        let choices = ["First", "Second"]
+        let field = CreateFieldPayload(type: "choice", name: "Option")
+        field.choices = choices
+        field.display = "radio"
+        let row: [String: Any] = [
+            "id": "f", "name": "Option", "type": "choice", "choices": choices, "display": "radio",
+        ]
+        mock.stubEnvelope(row)
+        let result = try await resource.create(field)
+        XCTAssertEqual(result.choices, choices)
+        XCTAssertEqual(result.display, "radio")
+        let json = try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: Any]
+        XCTAssertEqual(json?["choices"] as? [String], choices)
+        let update = UpdateFieldPayload()
+        update.display = "menu"
+        mock.stubEnvelope(row)
+        _ = try await resource.update(fieldId: "f", payload: update)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [String: String],
+            ["display": "menu"])
+    }
+
     func testCreatePostsToFieldsEndpoint() async throws {
         mock.stubEnvelope(fieldDict())
         _ = try await resource.create(CreateFieldPayload(type: "text", name: "Custom Field"))

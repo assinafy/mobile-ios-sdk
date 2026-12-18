@@ -173,11 +173,18 @@ extension APIError: CustomNSError {
 public struct MFARequiredError: AssinafyErrorProtocol, LocalizedError, Sendable {
     /// Single-use challenge token for ``AuthResource/verifyMFA(_:)``.
     public let mfaToken: String
+    /// Available second factors, when supplied by login.
+    public let methods: [String]
     public var message: String { "Two-factor authentication code required" }
     public var context: [String: Any] { [:] }
 
     /// Creates a challenge error carrying the login's `mfa_token`.
     public init(mfaToken: String) {
+        self.init(mfaToken: mfaToken, methods: [])
+    }
+
+    init(mfaToken: String, methods: [String]) {
+        self.methods = methods
         self.mfaToken = mfaToken
     }
 
@@ -188,7 +195,7 @@ extension MFARequiredError: CustomNSError {
     public static var errorDomain: String { ASFErrorDomain.mfaRequired }
     public var errorCode: Int { 401 }
     public var errorUserInfo: [String: Any] {
-        [NSLocalizedDescriptionKey: message, "mfaToken": mfaToken]
+        [NSLocalizedDescriptionKey: message, "mfaToken": mfaToken, "methods": methods]
     }
 }
 

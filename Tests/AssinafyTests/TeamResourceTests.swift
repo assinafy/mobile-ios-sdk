@@ -9,41 +9,29 @@ final class TeamResourceTests: XCTestCase {
         "api_key": false, "oauth_grants": [["id": "g", "client": NSNull(), "workspace_wide": true]],
     ]
 
-    private func check(
-        _ method: HTTPMethod, _ path: String, _ body: [String: Any]? = nil,
-        query: [URLQueryItem]? = nil, line: UInt = #line
-    ) throws {
-        let request = try XCTUnwrap(mock.lastRequest)
-        XCTAssertEqual(request.method, method, line: line)
-        XCTAssertEqual(request.path, path, line: line)
-        XCTAssertEqual(request.queryItems, query, line: line)
-        XCTAssertEqual(request.credential, .workspace, line: line)
-        let json = try request.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? NSDictionary }
-        XCTAssertEqual(json, body as NSDictionary?, line: line)
-    }
-
     func testTeamLifecycleAndDeletionDestinations() async throws {
         let teams = AssinafyClient(http: mock, defaultAccountId: "a").teams
         mock.stubEnvelopeList([team])
         let listed = try await teams.list(accountId: "other")
         XCTAssertEqual(listed.first?.memberIds, ["u"])
-        try check(.get, "/accounts/other/teams")
+        try mock.assertWorkspaceRequest(.get, "/accounts/other/teams")
         mock.stubEnvelope(team)
         let created = try await teams.create(name: "Legal", visibility: "sender")
         XCTAssertEqual(created.visibility, "sender")
-        try check(.post, "/accounts/a/teams", ["name": "Legal", "visibility": "sender"])
+        try mock.assertWorkspaceRequest(.post, "/accounts/a/teams", ["name": "Legal", "visibility": "sender"])
         mock.stubEnvelope(team)
         _ = try await teams.update(teamId: created.id, name: "Legal")
-        try check(.put, "/accounts/a/teams/t", ["name": "Legal"])
-        mock.stubEnvelope(["documents": 2, "envelopes": 1])
+        try mock.assertWorkspaceRequest(.put, "/accounts/a/teams/t", ["name": "Legal"])
+        mock.stubEnvelope(["documents": 2, "envelopes": 1, "templates": 3])
         let moved = try await teams.moveContents(teamId: "t", destinationTeamId: nil)
         XCTAssertEqual(moved.documents, 2)
         XCTAssertEqual(moved.envelopes, 1)
-        try check(.put, "/accounts/a/teams/t/move", ["team_id": NSNull()])
+        XCTAssertEqual(moved.templates, 3)
+        try mock.assertWorkspaceRequest(.put, "/accounts/a/teams/t/move", ["team_id": NSNull()])
         for destination in [nil, "", "next"] as [String?] {
             mock.stubEnvelope(["deleted": true])
             try await teams.delete(teamId: "t", destinationTeamId: destination)
-            try check(
+            try mock.assertWorkspaceRequest(
                 .delete, "/accounts/a/teams/t", query: destination.map { [URLQueryItem(name: "team_id", value: $0)] })
         }
     }
@@ -55,18 +43,19 @@ final class TeamResourceTests: XCTestCase {
         mock.stubEnvelope(["team": team, "credentials": [member]])
         let added = try await teams.addMembers(teamId: "t", userIds: ["u"])
         XCTAssertEqual(added.credentials.first?.userId, "u")
-        try check(.post, "/accounts/a/teams/t/members", ["user_ids": ["u"]])
+        try mock.assertWorkspaceRequest(.post, "/accounts/a/teams/t/members", ["user_ids": ["u"]])
         mock.stubEnvelope(reach)
         let flags = try await teams.credentialReach(userId: "u")
         XCTAssertEqual(flags.oauthGrants.first?.workspaceWide, true)
         XCTAssertNil(flags.userId)
-        try check(.get, "/accounts/a/members/u/credentials")
+        try mock.assertWorkspaceRequest(.get, "/accounts/a/members/u/credentials")
         mock.stubEnvelope(reach)
         _ = try await teams.updateCredentialReach(userId: "u", apiKey: false, oauthGrants: ["g": true])
-        try check(.put, "/accounts/a/members/u/credentials", ["api_key": false, "oauth_grants": ["g": true]])
+        try mock.assertWorkspaceRequest(
+            .put, "/accounts/a/members/u/credentials", ["api_key": false, "oauth_grants": ["g": true]])
         mock.stubEnvelope(team)
         _ = try await teams.removeMember(teamId: "t", userId: "u")
-        try check(.delete, "/accounts/a/teams/t/members/u")
+        try mock.assertWorkspaceRequest(.delete, "/accounts/a/teams/t/members/u")
     }
 
     func testDocumentAndEnvelopeFiling() async throws {
@@ -91,19 +80,19 @@ final class TeamResourceTests: XCTestCase {
             signers: [
                 TemplateSigner(roleId: "r", id: "s")
             ], options: options)
-        try check(
+        try mock.assertWorkspaceRequest(
             .post, "/accounts/a/templates/tpl/documents", ["team_id": "t", "signers": [["role_id": "r", "id": "s"]]])
         mock.stubEnvelope(data)
         let document = try await client.documents.moveToTeam(documentId: "d", teamId: "t")
         XCTAssertEqual(document.teamId, "t")
-        try check(.put, "/documents/d/team", ["team_id": "t"])
+        try mock.assertWorkspaceRequest(.put, "/documents/d/team", ["team_id": "t"])
         mock.stubEnvelope([
             "id": "e", "name": "Group", "documents": [], "signing_urls": [], "created_at": "2099-01-01",
             "team_id": NSNull(),
         ])
         let group = try await client.envelopes.moveToTeam(envelopeId: "e", teamId: nil)
         XCTAssertNil(group.teamId)
-        try check(.put, "/accounts/a/envelopes/e/team", ["team_id": NSNull()])
+        try mock.assertWorkspaceRequest(.put, "/accounts/a/envelopes/e/team", ["team_id": NSNull()])
     }
 
     func testInvalidDestinationCannotShareContent() async {
@@ -131,5 +120,20 @@ final class TeamResourceTests: XCTestCase {
             done.fulfill()
         }
         await fulfillment(of: [done], timeout: 2)
+    }
+
+    func testTemplateTeamFiling() async throws {
+        let c = AssinafyClient(http: mock, defaultAccountId: "a")
+        let row: [String: Any] = [
+            "id": "t", "name": "form", "status": "Ready", "created_at": "2099-01-01", "team_id": "g",
+        ]
+        mock.stubEnvelope(row)
+        let moved = try await c.templates.moveToTeam(templateId: "t", teamId: "g")
+        try mock.assertWorkspaceRequest(.put, "/accounts/a/templates/t/team", ["team_id": "g"])
+        XCTAssertEqual(moved.teamId, "g")
+        mock.stubEnvelopeList([row])
+        let list = try await c.templates.list()
+        XCTAssertEqual(list.data.first?.teamId, "g")
+        await assertThrowsValidationError { _ = try await c.templates.moveToTeam(templateId: "t", teamId: " ") }
     }
 }

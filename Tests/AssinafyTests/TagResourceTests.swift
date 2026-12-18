@@ -23,6 +23,16 @@ final class TagResourceTests: XCTestCase {
         ]
     }
 
+    func testListExpandsUsageAndCounts() async throws {
+        mock.stubEnvelopeList([["id": "t", "name": "Example", "in_use": true, "templates_count": 2]])
+        let params = TagListParams()
+        params.expand = ["in_use", "templates_count"]
+        let tags = try await resource.list(params: params)
+        XCTAssertEqual(tags.data.first?.inUse, true)
+        XCTAssertEqual(tags.data.first?.templatesCount, 2)
+        XCTAssertEqual(mock.lastRequest?.queryItems, [.init(name: "expand", value: "in_use,templates_count")])
+    }
+
     func testListUsesTagsEndpointAndSearchFilter() async throws {
         mock.stubEnvelopeList([tagDict()])
         let result = try await resource.list(params: TagListParams(search: "contract"))

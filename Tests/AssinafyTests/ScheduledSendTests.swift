@@ -15,6 +15,7 @@ final class ScheduledSendTests: XCTestCase {
         let mock = MockHTTPClient()
         let client = AssinafyClient(http: mock, defaultAccountId: "acc")
         var payload = CreateAssignmentPayload.withSignerIds(["signer"], message: "Later")
+        payload.requireScrollToEnd = true
         payload.reminder = .weekly
         payload.embeddedSignerIds = ["signer"]
         payload.signerCapacities = ["signer": "Witness"]
@@ -33,6 +34,7 @@ final class ScheduledSendTests: XCTestCase {
         XCTAssertEqual(body.maxTotalCredits, payload.maxTotalCredits)
         XCTAssertEqual(body.message, "Later")
         XCTAssertEqual(body.reminder, .weekly)
+        XCTAssertEqual(body.requireScrollToEnd, true)
         XCTAssertEqual(body.signers?[0].embedded, true)
         XCTAssertEqual(body.signers?[0].signAs, "Witness")
         let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -137,10 +139,45 @@ final class ScheduledSendTests: XCTestCase {
         payload.signerCapacities["unknown"] = "Sign"
         XCTAssertThrowsError(try buildAssignmentBody(payload))
         XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
-        XCTAssertThrowsError(
-            try CreateAssignmentPayload(
-                jsonData: Data(
-                    #"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"},{"id":"s","sign_as":"Party"}]}"#
-                        .utf8)))
+    }
+
+    func testTwoCapacitiesShareIdentityForCreationAndPricing() throws {
+        let json = Data(
+            #"""
+            {"method":"collect","require_scroll_to_end":true,
+             "signers":[{"id":"s","sign_as":"Witness"},{"id":"s","sign_as":"Party"}],
+             "entries":[{"page_id":"p","fields":[{"signer_id":"s","field_id":"a","sign_as":"Witness"},
+                {"signer_id":"s","field_id":"b","sign_as":"Party"}]}]}
+            """#.utf8)
+        var payload = try CreateAssignmentPayload(jsonData: json)
+        XCTAssertEqual(payload.signers.count, 1)
+        let created = try buildAssignmentBody(payload)
+        let estimate = try buildAssignmentEstimateBody(payload)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(created)) as? NSDictionary,
+            try JSONSerialization.jsonObject(with: json) as? NSDictionary)
+        XCTAssertEqual(estimate.signers?.compactMap(\.id), ["s", "s"])
+        XCTAssertEqual(estimate.signers?.compactMap(\.signAs), ["Witness", "Party"])
+        payload.entries?[0].fields[0].signAs = nil
+        XCTAssertThrowsError(try buildAssignmentBody(payload))
+        XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
+        for extra in [#""sign_as":"Witness""#, #""sign_as":"Party","step":2"#, #""sign_as":"Party","embedded":true"#] {
+            let invalid = #"{"method":"virtual","signers":[{"id":"s","sign_as":"Witness"},{"id":"s",\#(extra)}]}"#
+            XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: Data(invalid.utf8)))
+        }
+    }
+
+    func testEnvelopeAndTemplateCapacities() throws {
+        let data = Data(
+            #"{"name":"Batch","signers":[{"id":"s","sign_as":"Witness"}],"documents":[{"id":"d","signer_ids":["s"]}]}"#
+                .utf8)
+        let payload = try CreateEnvelopePayload(jsonData: data)
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(payload)) as? [String: Any]
+        XCTAssertEqual((encoded?["signers"] as? [[String: String]])?.first?["sign_as"], "Witness")
+        let signer = TemplateSigner(roleId: "role", id: "s")
+        signer.signAs = "Party"
+        XCTAssertEqual(try signer.costEstimatePayload().signAs, "Party")
+        let role = try JSONSerialization.jsonObject(with: JSONEncoder.assinafy.encode(signer)) as? [String: String]
+        XCTAssertEqual(role?["sign_as"], "Party")
     }
 }

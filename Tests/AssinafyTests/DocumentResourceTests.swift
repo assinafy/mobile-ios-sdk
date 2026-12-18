@@ -65,6 +65,18 @@ final class DocumentResourceTests: XCTestCase {
 
     // MARK: - Upload validation
 
+    func testSearchExpandsAwaitingCertification() async throws {
+        mock.stubEnvelopeList([
+            [
+                "id": "d", "name": "Example", "status": "completed", "created_at": "2099-01-01",
+                "awaiting_certification": false,
+            ]
+        ])
+        let docs = try await resource.search(expand: ["awaiting_certification"])
+        XCTAssertEqual(docs.data.first?.awaitingCertification, false)
+        XCTAssertEqual(mock.lastRequest?.queryItems, [.init(name: "expand", value: "awaiting_certification")])
+    }
+
     func testUploadRejectsEmptyData() async {
         await assertThrowsValidationError {
             _ = try await self.resource.upload(Data())

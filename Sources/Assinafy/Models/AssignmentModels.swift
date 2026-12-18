@@ -379,6 +379,8 @@ public enum SignerReference: Sendable {
 public struct AssignmentField: Sendable {
     public var signerId: String
     public var fieldId: String
+    /// For a contact signing in two capacities, identify which capacity owns this field.
+    public var signAs: String?
     /// Typed placement settings encoded as the API's `display_settings` object.
     public var displaySettingsObject: DisplaySettings?
     private var legacyDisplaySettings: String?
@@ -454,11 +456,15 @@ public struct CreateAssignmentPayload: Sendable {
     public var copyReceivers: [String]?
     /// Email reminders start with each signer's invitation.
     public var reminder: AutomaticReminder?
+    /// Require each signer to reach the end of the document before signing.
+    public var requireScrollToEnd: Bool?
     /// Signer IDs that must use an embed session; requires the workspace Embed feature.
     public var embeddedSignerIds: [String] = []
     /// Signer ID to exact sign_as code. Omitted signers use Sign; capacities print only on the certificate.
     /// Read them back with DocumentResource.signerCapacities(documentId:).
     public var signerCapacities: [String: String] = [:]
+    /// A second, distinct capacity for an existing signer. Both share one invitation and verification.
+    public var secondSignerCapacities: [String: String] = [:]
     /// Optional spending ceiling in credits; nil leaves the server price uncapped.
     public var maxTotalCredits: Decimal?
 
@@ -507,22 +513,31 @@ public struct CreateAssignmentPayload: Sendable {
         let signers = body.signers ?? []
         self.init(
             method: AssignmentMethod(string: body.method),
-            signers: signers.map(\.reference),
+            signers: [],
             entries: body.entries?.map(\.entry),
             message: body.message, expiresAt: body.expiresAt,
             copyReceivers: body.copyReceivers ?? body.legacyCopyReceivers
         )
         reminder = body.reminder
+        requireScrollToEnd = body.requireScrollToEnd
         embeddedSignerIds = signers.filter { $0.embedded == true }.compactMap(\.id)
+        var seen: [String: AssignmentSignerBody] = [:]
         for signer in signers {
-            if let capacity = signer.signAs {
-                guard let id = signer.id, !id.isBlank else {
-                    throw ValidationError("A signer capacity requires a signer ID")
-                }
-                if let previous = signerCapacities[id], previous != capacity {
-                    throw ValidationError("A signer cannot have two signing capacities")
-                }
-                signerCapacities[id] = capacity
+            if let id = signer.id, let first = seen[id] {
+                guard let primary = first.signAs, let second = signer.signAs, primary != second,
+                    secondSignerCapacities[id] == nil, first.verificationMethod == signer.verificationMethod,
+                    first.notificationMethods == signer.notificationMethods, first.step == signer.step,
+                    (first.embedded ?? false) == (signer.embedded ?? false)
+                else { throw ValidationError("Two capacities require distinct codes and identical signer settings") }
+                secondSignerCapacities[id] = second
+                continue
+            }
+            self.signers.append(signer.reference)
+            if let id = signer.id, !id.isBlank {
+                seen[id] = signer
+                signerCapacities[id] = signer.signAs
+            } else if signer.signAs != nil {
+                throw ValidationError("A signer capacity requires a signer ID")
             }
         }
         maxTotalCredits = body.maxTotalCredits
@@ -553,9 +568,11 @@ struct AssignmentFieldBody: Codable {
     let signerId: String
     let fieldId: String
     let displaySettings: DisplaySettings?
+    var signAs: String?
 
     enum CodingKeys: String, CodingKey {
         case signerId = "signer_id"
+        case signAs = "sign_as"
         case fieldId = "field_id"
         case displaySettings = "display_settings"
     }
@@ -569,10 +586,10 @@ struct AssignmentEntryBody: Codable {
         AssignmentEntry(
             pageId: pageId,
             fields: fields.map { field in
-                if let settings = field.displaySettings {
-                    return AssignmentField(signerId: field.signerId, fieldId: field.fieldId, displaySettings: settings)
-                }
-                return AssignmentField(signerId: field.signerId, fieldId: field.fieldId)
+                var placement = AssignmentField(signerId: field.signerId, fieldId: field.fieldId)
+                placement.displaySettingsObject = field.displaySettings
+                placement.signAs = field.signAs
+                return placement
             })
     }
 
@@ -588,7 +605,7 @@ struct AssignmentSignerBody: Codable {
             id: id, verificationMethod: verificationMethod, notificationMethods: notificationMethods, step: step)
     }
 
-    let id: String?
+    var id: String?
     let verificationMethod: String?
     let notificationMethods: [String]?
     let step: Int?
@@ -611,6 +628,7 @@ struct AssignmentPayloadBody: Codable {
     let expiresAt: String?
     let copyReceivers: [String]?
     var legacyCopyReceivers: [String]?
+    var requireScrollToEnd: Bool?
     var reminder: AutomaticReminder?
     var maxTotalCredits: Decimal?
 
@@ -619,26 +637,15 @@ struct AssignmentPayloadBody: Codable {
         case expiresAt = "expires_at"
         case copyReceivers = "copy_receiver_ids"
         case legacyCopyReceivers = "copy_receivers"
+        case requireScrollToEnd = "require_scroll_to_end"
         case reminder
         case maxTotalCredits = "max_total_credits"
     }
 }
 
-struct AssignmentEstimateSignerBody: Encodable {
-    let verificationMethod: String?
-    let notificationMethods: [String]?
-    var signAs: String?
-
-    enum CodingKeys: String, CodingKey {
-        case verificationMethod = "verification_method"
-        case notificationMethods = "notification_methods"
-        case signAs = "sign_as"
-    }
-}
-
 struct AssignmentEstimateBody: Encodable {
     let method: String
-    let signers: [AssignmentEstimateSignerBody]?
+    let signers: [AssignmentSignerBody]?
     let entries: [AssignmentEntryBody]?
 }
 
@@ -655,8 +662,11 @@ func validateSigningSteps(_ signers: [(step: Int?, verification: String?)]) thro
     }
 }
 
-func buildSignerBodies(_ signers: [SignerReference], embeddedSignerIds: [String]) throws -> [AssignmentSignerBody] {
-    var signerBodies = try signers.map(buildSignerBody)
+func buildSignerBodies(_ signers: [SignerReference], embeddedSignerIds: [String], capacities: [String: String]) throws
+    -> [AssignmentSignerBody]
+{
+    var signerBodies = try signers.map { try buildSignerBody($0, estimating: false) }
+    try applyCapacities(capacities, to: &signerBodies)
     let embeddedIds = Set(embeddedSignerIds)
     guard embeddedIds.isSubset(of: Set(signerBodies.compactMap(\.id))) else {
         throw ValidationError("Embedded signer IDs must belong to the assignment")
@@ -679,15 +689,13 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
     }
     try validateDigitalCertificateAssignmentMethod(payload)
     try validateCreditCeiling(payload.maxTotalCredits)
-    try validateSignerCapacities(payload)
-    var signerBodies = try buildSignerBodies(payload.signers, embeddedSignerIds: payload.embeddedSignerIds)
+    var signerBodies = try buildSignerBodies(
+        payload.signers, embeddedSignerIds: payload.embeddedSignerIds, capacities: payload.signerCapacities)
     try validateSigningSteps(signerBodies.map { ($0.step, $0.verificationMethod) })
     if payload.copyReceivers?.contains(where: { $0.isBlank }) == true {
         throw ValidationError("Copy receiver IDs cannot be empty")
     }
-    for index in signerBodies.indices {
-        signerBodies[index].signAs = signerBodies[index].id.flatMap { payload.signerCapacities[$0] }
-    }
+    try addSecondCapacities(payload, to: &signerBodies)
     let entryBodies: [AssignmentEntryBody]? = try payload.entries?.map { try buildEntryBody($0) }
     if payload.method == .collect {
         guard let entryBodies, !entryBodies.isEmpty else {
@@ -705,6 +713,7 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
         message: payload.message,
         expiresAt: payload.expiresAt,
         copyReceivers: payload.copyReceivers,
+        requireScrollToEnd: payload.requireScrollToEnd,
         reminder: payload.reminder,
         maxTotalCredits: payload.maxTotalCredits
     )
@@ -718,23 +727,12 @@ func buildAssignmentEstimateBody(_ payload: CreateAssignmentPayload) throws -> A
         throw ValidationError("Assignment estimates require at least one signer")
     }
     try validateDigitalCertificateAssignmentMethod(payload)
-    try validateSignerCapacities(payload)
-    let signers = try payload.signers.map { reference -> AssignmentEstimateSignerBody in
-        switch reference {
-        case .id(let id):
-            return AssignmentEstimateSignerBody(
-                verificationMethod: nil, notificationMethods: nil, signAs: payload.signerCapacities[id])
-        case .descriptor(let id, let verificationMethod, let notificationMethods, _):
-            try validateSignerDelivery(
-                verificationMethod: verificationMethod,
-                notificationMethods: notificationMethods
-            )
-            return AssignmentEstimateSignerBody(
-                verificationMethod: verificationMethod,
-                notificationMethods: notificationMethods,
-                signAs: id.flatMap { payload.signerCapacities[$0] }
-            )
-        }
+    var signers = try payload.signers.map { try buildSignerBody($0, estimating: true) }
+    try applyCapacities(payload.signerCapacities, to: &signers)
+    try addSecondCapacities(payload, to: &signers)
+    // Only a two-capacity estimate needs contact IDs to price the signer once.
+    for index in signers.indices where payload.secondSignerCapacities[signers[index].id ?? ""] == nil {
+        signers[index].id = nil
     }
     let entries = try payload.entries?.map(buildEntryBody)
     if payload.method == .collect, entries?.isEmpty != false {
@@ -747,18 +745,30 @@ func buildAssignmentEstimateBody(_ payload: CreateAssignmentPayload) throws -> A
     )
 }
 
-private func validateSignerCapacities(_ payload: CreateAssignmentPayload) throws {
-    let ids = Set(
-        payload.signers.compactMap { reference -> String? in
-            switch reference {
-            case .id(let id): return id
-            case .descriptor(let id, _, _, _): return id
+private func applyCapacities(_ capacities: [String: String], to signers: inout [AssignmentSignerBody]) throws {
+    guard !capacities.isEmpty else { return }
+    guard !capacities.keys.contains(where: { $0.isBlank }),
+        Set(capacities.keys).isSubset(of: Set(signers.compactMap(\.id))),
+        capacities.values.allSatisfy({ !$0.isBlank })
+    else { throw ValidationError("Signing capacities must be nonblank and belong to signers") }
+    for index in signers.indices {
+        signers[index].signAs = signers[index].id.flatMap { capacities[$0] }
+    }
+}
+
+private func addSecondCapacities(_ payload: CreateAssignmentPayload, to signers: inout [AssignmentSignerBody]) throws {
+    for (id, second) in payload.secondSignerCapacities.sorted(by: { $0.key < $1.key }) {
+        guard let first = payload.signerCapacities[id], !second.isBlank, second != first,
+            var signer = signers.first(where: { $0.id == id })
+        else { throw ValidationError("Provide two distinct capacities for an existing signer") }
+        if payload.method == .collect {
+            let fields = (payload.entries ?? []).flatMap(\.fields).filter { $0.signerId == id }
+            guard Set(fields.map(\.signAs)) == [first, second] else {
+                throw ValidationError("Assign every field to one of the two capacities and use both")
             }
-        })
-    guard Set(payload.signerCapacities.keys).isSubset(of: ids),
-        payload.signerCapacities.values.allSatisfy({ !$0.isBlank })
-    else {
-        throw ValidationError("Signing capacities must be nonblank and belong to assignment signers")
+        }
+        signer.signAs = second
+        signers.append(signer)
     }
 }
 
@@ -775,16 +785,17 @@ private func validateDigitalCertificateAssignmentMethod(_ payload: CreateAssignm
     }
 }
 
-private func buildSignerBody(_ ref: SignerReference) throws -> AssignmentSignerBody {
+private func buildSignerBody(_ ref: SignerReference, estimating: Bool) throws -> AssignmentSignerBody {
     switch ref {
     case .id(let id):
-        guard !id.isBlank else { throw ValidationError("Signer ID cannot be empty") }
+        guard estimating || !id.isBlank else { throw ValidationError("Signer ID cannot be empty") }
         return AssignmentSignerBody(id: id, verificationMethod: nil, notificationMethods: nil, step: nil)
     case .descriptor(let id, let vm, let nm, let step):
         let hasId = id?.isBlank == false
-        guard hasId else { throw ValidationError("Signer ID is required when creating an assignment") }
+        guard estimating || hasId else { throw ValidationError("Signer ID is required when creating an assignment") }
         try validateSignerDelivery(verificationMethod: vm, notificationMethods: nm)
-        return AssignmentSignerBody(id: hasId ? id : nil, verificationMethod: vm, notificationMethods: nm, step: step)
+        return AssignmentSignerBody(
+            id: hasId ? id : nil, verificationMethod: vm, notificationMethods: nm, step: estimating ? nil : step)
     }
 }
 
@@ -849,7 +860,8 @@ private func buildEntryBody(_ entry: AssignmentEntry) throws -> AssignmentEntryB
                 throw ValidationError("Field display settings contain invalid geometry")
             }
         }
-        return AssignmentFieldBody(signerId: field.signerId, fieldId: field.fieldId, displaySettings: settings)
+        return AssignmentFieldBody(
+            signerId: field.signerId, fieldId: field.fieldId, displaySettings: settings, signAs: field.signAs)
     }
     return AssignmentEntryBody(pageId: entry.pageId, fields: fields)
 }
@@ -862,22 +874,46 @@ public final class SignAssignmentField: NSObject, Encodable {
     public let itemId: String
     public let fieldId: String
     public let pageId: String?
+    /// Text representation for display. The request preserves the original scalar type.
     public let value: String
+    private let wireValue: any Encodable & Sendable
 
-    /// Creates a signed value for one assignment item.
-    /// - Parameters:
-    ///   - itemId: Assignment item ID.
-    ///   - fieldId: Associated field definition ID.
-    ///   - pageId: Document page ID; required by the signing endpoint.
-    ///   - value: String value to submit.
+    /// Creates a text or choice value for one assignment item.
     @objc public init(itemId: String, fieldId: String, pageId: String? = nil, value: String) {
         self.itemId = itemId
         self.fieldId = fieldId
         self.pageId = pageId
         self.value = value
+        self.wireValue = value
+    }
+
+    /// Sends a JSON Boolean for a checkbox, including an explicit unchecked value.
+    @objc public init(itemId: String, fieldId: String, pageId: String, checked: Bool) {
+        self.itemId = itemId
+        self.fieldId = fieldId
+        self.pageId = pageId
+        self.value = String(checked)
+        self.wireValue = checked
+    }
+
+    /// Sends a decimal number, or explicit null to leave an optional item empty.
+    @objc public init(itemId: String, fieldId: String, pageId: String, number: NSDecimalNumber?) {
+        self.itemId = itemId
+        self.fieldId = fieldId
+        self.pageId = pageId
+        self.value = number?.stringValue ?? ""
+        self.wireValue = number?.decimalValue
     }
 
     enum CodingKeys: String, CodingKey { case itemId, fieldId, pageId, value }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(itemId, forKey: .itemId)
+        try c.encode(fieldId, forKey: .fieldId)
+        try c.encodeIfPresent(pageId, forKey: .pageId)
+        try c.encode(wireValue, forKey: .value)
+    }
 }
 
 extension SignAssignmentField: @unchecked Sendable {}

@@ -603,4 +603,45 @@ extension CredentialScopeTests {
         } catch { XCTAssertTrue(error is ValidationError) }
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
+
+    func testScrollConfirmationAndScalarFieldsUseOnlySignerCode() async throws {
+        let c = AssinafyClient(http: mock, defaultAccountId: "a")
+        var data = documentDetailsJSON
+        data["require_scroll_to_end"] = true
+        data["is_readable"] = false
+        mock.stubEnvelope(data)
+        let document = try await c.signers.getSigningDocument(
+            signerAccessCode: "code", expand: ["require_scroll_to_end"])
+        XCTAssertEqual(document.requireScrollToEnd, true)
+        XCTAssertEqual(document.isReadable, false)
+        assertNoCredential("/sign")
+        let query: [URLQueryItem] = [
+            .init(name: "signer-access-code", value: "code"), .init(name: "scrolled_to_end", value: "true"),
+        ]
+        stubEmpty()
+        try await c.assignments.sign(
+            documentId: "d", assignmentId: "a", signerAccessCode: "code",
+            fields: [
+                .init(itemId: "i", fieldId: "f", pageId: "p", checked: false),
+                .init(itemId: "j", fieldId: "g", pageId: "p", number: 12.5),
+                .init(itemId: "k", fieldId: "h", pageId: "p", number: nil),
+            ], scrolledToEnd: true)
+        assertNoCredential("/documents/d/assignments/a")
+        XCTAssertEqual(mock.lastRequest?.queryItems, query)
+        let items = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? [[String: Any]])
+        XCTAssertEqual(items[0]["value"] as? Bool, false)
+        XCTAssertEqual(items[1]["value"] as? Double, 12.5)
+        XCTAssertTrue(items[2]["value"] is NSNull)
+        stubEmpty()
+        try await c.signers.signMultipleDocuments(signerAccessCode: "code", documentIds: ["d"], scrolledToEnd: true)
+        assertNoCredential("/signers/documents/sign-multiple")
+        XCTAssertEqual(mock.lastRequest?.queryItems, query)
+        await assertThrowsValidationError {
+            try await c.assignments.sign(documentId: "d", assignmentId: "a", signerAccessCode: "", scrolledToEnd: true)
+        }
+        await assertThrowsValidationError {
+            try await c.signers.signMultipleDocuments(signerAccessCode: "", documentIds: ["d"], scrolledToEnd: true)
+        }
+    }
 }

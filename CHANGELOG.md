@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.20.0] - 2026-12-18
+
+### Added
+
+- Workspace retention periods, document exemptions, recovery of hidden documents and erasure dates in hash verification.
+- Template team filing and template counts in bulk moves.
+- Scroll confirmation for individual and batch signing, choice fields and typed checkbox, number and null values.
+- Two signing capacities for one contact on an assignment, plus envelope and template capacities.
+- Member MFA requirements, login challenge methods and owner plan alerts.
+- Certification status in document search, signer readability and expanded tag usage counts.
+
 ## [1.19.0] - 2026-12-12
 
 ### Added

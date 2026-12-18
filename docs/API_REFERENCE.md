@@ -130,12 +130,14 @@ Two-factor login: `login(_:)` throws `MFARequiredError` carrying `mfaToken`.
 The challenge is single-use and expires five minutes after login. Pass it with
 the user's code to `verifyMFA(_:)`, which returns the session. Objective-C
 receives `NSError` in `ASFErrorDomain.mfaRequired` (code `401`) with
-`userInfo["mfaToken"]`. `TOTPEnrollment.secret` and the recovery codes from
+`userInfo["mfaToken"]` and `userInfo["methods"]`. The Swift error exposes `methods` as a list of strings. `TOTPEnrollment.secret` and the recovery codes from
 `confirmTOTP(_:)` and `regenerateRecoveryCodes(_:)` are returned only once.
 
-`NotificationPreferences` exposes thirteen Boolean wire keys. Updates accept any
+`NotificationPreferences` exposes fifteen Boolean wire keys. Updates accept any
 nonempty subset. A missing response key defaults to `true`, matching the API's
-enabled-by-default preferences.
+enabled-by-default preferences. Each owner controls `planLimitNear` and
+`planLimitReached` independently of workspace policy. They cover approaching and
+reaching the monthly document limit on a free plan.
 
 The deprecated `getAPIKey()`, `createAPIKey(_:)`, and `deleteAPIKey()` symbols
 remain source compatible but throw `ValidationError` without sending a request.
@@ -157,7 +159,9 @@ API-key lifecycle is not part of the mobile API contract.
   "ContractRenewalNotice": true,
   "ContractExpiring": true,
   "ContractExpired": true,
-  "ContractRenewed": true
+  "ContractRenewed": true,
+  "PlanLimitNear": true,
+  "PlanLimitReached": true
 }
 ```
 
@@ -410,12 +414,12 @@ All methods are available through `client.workspaces` and require account auth.
 | `create(_:)` | `POST /accounts`; required JSON `name`; optional `notification_sender_type=User\|Account` | `data: Account` -> `WorkspaceResponse` |
 | `list(params:)` | `GET /accounts`; no query is emitted | `[Account]` -> `PaginatedResult<WorkspaceListItem>` |
 | `get(workspaceId:)` | `GET /accounts/{workspaceId}` | `Account` -> `WorkspaceResponse` |
-| `update(workspaceId:payload:)` | `PUT /accounts/{workspaceId}`; partial JSON `name`, `notification_sender_type=User\|Account` | Updated `Account` |
+| `update(workspaceId:payload:)` | `PUT /accounts/{workspaceId}`; partial JSON `name`, `notification_sender_type=User\|Account`, `require_mfa` | Updated `Account` |
 | `delete(workspaceId:force:)` | `DELETE /accounts/{workspaceId}`; JSON `force: boolean` | Documented `data: []`; returns `Void` |
 | `theme(accountId:)` | `GET /accounts/{accountId}/theme` | `AccountTheme` |
 | `stats(params:accountId:)` | `GET /accounts/{accountId}/stats`; optional `granularity=monthly\|daily`, `month=YYYY-MM` | `[DocumentStatsRow]` |
 | `downloadLogo(accountId:)` | `GET /accounts/{accountId}/logo` | Raw image `Data` |
-| `uploadLogo(_:filename:contentType:accountId:)` | `POST /accounts/{accountId}/logo`; multipart field `file` is required and uses the supplied filename/content type | Bare envelope; returns `Void` |
+| `uploadLogo(_:filename:contentType:accountId:)` | `POST /accounts/{accountId}/logo`; multipart field `file` is required and uses the supplied filename/content type | The SDK discards `mime_type`, `version` and `updated_at` and returns `Void` |
 | `deleteLogo(accountId:)` | `DELETE /accounts/{accountId}/logo` | Bare envelope; returns `Void` |
 
 `GET /accounts` declares no query parameters. The `ListParams` argument remains
@@ -427,6 +431,46 @@ array. Catch `APIError` and read `workspaceDeletionRestrictions`; each
 `WorkspaceDeletionRestriction` contains `code`, `message`, and `accountIds`.
 Known codes are `ActivePaidSubscription` and `PendingDocuments`. Passing
 `force: true` asks the service to resolve supported blockers before deletion.
+
+Owners can set `UpdateWorkspacePayload.requireMFA` to a Boolean. Nil omits the key.
+Enabling MFA requires the owner to enroll first (`409 OwnerMfaRequired`).
+This controls member login in Assinafy apps. API keys and third-party OAuth grants
+are unaffected. Read `requireMFA` on `Account`, `WorkspaceResponse` or `WorkspaceListItem`
+and `isMFAEnabled` on `User`. A missing value means unknown.
+
+## Document retention
+
+Use a direct owner credential. All operations use the standard envelope.
+[Request and response examples](PAYLOADS.md#document-retention) show the data objects.
+
+| Swift method | HTTP request | Result |
+| --- | --- | --- |
+| `workspaces.documentRetention(accountId:)` | `GET /accounts/{accountId}/document-retention`, no body | `DocumentRetentionSetting.period`, a nullable string |
+| `workspaces.updateDocumentRetention(period:accountId:)` | `PUT /accounts/{accountId}/document-retention`, required `{"period":"P12M"}` or `{"period":null}` | Updated `DocumentRetentionSetting` |
+| `documents.retention(documentId:)` | `GET /documents/{documentId}/retention`, no body | `DocumentRetention` with nullable `deletesOn` and Boolean `kept` |
+| `documents.keep(documentId:)` | `PUT /documents/{documentId}/retention/keep`, no body | `DocumentRetention`, permanently exempt |
+| `workspaces.hiddenDocuments(page:perPage:accountId:)` | `GET /accounts/{accountId}/document-retention/hidden`, optional `page`, `per-page` (default 20, max 100), no body | `PaginatedResult<HiddenDocument>` with `id`, nullable `name`, `hiddenOn` and `erasesOn`, newest first |
+| `workspaces.restoreHiddenDocument(documentId:accountId:)` | `PUT /accounts/{accountId}/document-retention/hidden/{documentId}/restore`, no body | `DocumentRetention` for the restored document in its original team |
+
+Periods are `P3M`, `P6M`, `P12M`, `P24M` or `P60M` from completion,
+including previously finished documents. Nil disables future hiding. Owners receive
+seven days' notice. `deletes_on` is the hiding date, not the erasure date.
+Dates use `YYYY-MM-DD`. Open envelopes, active signing, identity review, pending or
+failed certification, drafts, tracked contracts and kept documents are excluded.
+For fully signed documents, email invitees receive a copy link when the file is hidden.
+
+**Changing or disabling the period leaves hidden documents queued for erasure.**
+Restore them before erasure starts, normally 30 days after hiding. Restoration also
+keeps the document. An already visible document is unchanged. Manual deletion
+returns 404 and erasure in progress returns 410. Hash verification can still
+return `DocumentVerification.erasedAt` after file erasure.
+An eligible paid plan is required except for listing and restoring. Losing eligibility
+pauses hiding and erasure. Overdue erasures can resume immediately on reactivation.
+
+Objective-C main-queue selectors are `documentRetentionWithAccountId:completion:`,
+`updateDocumentRetentionWithPeriod:accountId:completion:`, `retentionWithDocumentId:completion:`,
+`keepWithDocumentId:completion:`, `hiddenDocumentsWithPage:perPage:accountId:completion:`
+and `restoreHiddenDocumentWithDocumentId:accountId:completion:`.
 
 ## Signers
 
@@ -644,7 +688,7 @@ for the completed copy. Requests encode `copy_receiver_ids`, responses contain
 `copy_receivers` objects. JSON input also accepts the legacy `copy_receivers`
 array of IDs and rejects conflicting lists.
 
-Assignment estimation deliberately removes signer descriptor IDs and steps,
+Assignment estimation omits IDs except for two-capacity signers. It omits steps,
 message, expiry, and copy receivers. A virtual estimate requires a nonempty
 `signers` array whose entries contain optional `verification_method`,
 `notification_methods`, and `sign_as`; `{}` means the Email defaults. A collect estimate
@@ -665,6 +709,31 @@ The workspace query key is camelCase `accountId` on both production and sandbox.
 The SDK uses the explicit argument before `defaultAccountId`; OAuth may derive the
 workspace from the access token when both are absent.
 
+### Scroll confirmation and signer access
+
+Set `CreateAssignmentPayload.requireScrollToEnd` for immediate or scheduled
+assignments. Omission leaves the API default. Fetch the open document with
+`getSigningDocument(signerAccessCode:hasAcceptedTerms:expand:documentId:)` and
+`expand: ["require_scroll_to_end"]`. When `DocumentDetails.requireScrollToEnd` is true,
+wait until the signer reaches the last page's end before enabling signing.
+The API rejects missing confirmation with `400 ScrollToEndRequired`.
+
+| Swift method | Request and result | Objective-C selector |
+| --- | --- | --- |
+| `assignments.sign(documentId:assignmentId:signerAccessCode:fields:scrolledToEnd:)` | Same signing POST and [field array](PAYLOADS.md#request-24), returns `Void` | `signWithDocumentId:assignmentId:signerAccessCode:fields:scrolledToEnd:completion:` |
+| `signers.signMultipleDocuments(signerAccessCode:documentIds:scrolledToEnd:)` | Same sign-multiple PUT and `document_ids`, returns `Void` | `signMultipleDocumentsWithSignerAccessCode:documentIds:scrolledToEnd:completion:` |
+
+True adds `scrolled_to_end=true` alongside the signer code for **every** submitted
+document. False or the original overload omits the assertion. Signer document lists
+may include `is_readable`. If `DocumentDetails.isReadable` is false, direct the signer
+to that document's own invitation to complete its required check.
+
+Use `documents.search(search:status:sort:page:perPage:expand:accountId:)` with
+`expand: ["awaiting_certification"]` to add that query to workspace search.
+`DocumentListItem.awaitingCertification` is nullable. A true value means all
+signers finished and certification is pending. The Objective-C selector is
+`searchWithSearch:status:sort:page:perPage:expand:accountId:completion:`.
+
 ## Templates
 
 All template methods require account auth.
@@ -672,21 +741,28 @@ All template methods require account auth.
 | Async SDK method | Contract status | Exact request | Wire response and SDK result |
 | --- | --- | --- | --- |
 | `list(params: ListParams, accountId:)` | v1 operation with compatibility queries | `GET /accounts/{accountId}/templates`; use `search`, `page`, and `per-page`; generic `ListParams` also forwards nonempty `sort` and caller-defined `extra` | `PaginatedResult<TemplateListItem>` |
-| `list(params: TemplateListParams, accountId:)` | v1 operation with compatibility queries | Same path; use `search`, `page`, and `per-page`; the SDK also forwards `status`, comma-separated tag IDs as `tags`, and `sort` | Same result |
+| `list(params: TemplateListParams, accountId:)` | v1 operation | Same path; use `search`, `page`, and `per-page`; the SDK also forwards `status`, comma-separated tag IDs as `tags`, and `sort` | Same result |
+| `moveToTeam(templateId:teamId:accountId:)` | OAuth `templates:write` | `PUT /accounts/{accountId}/templates/{templateId}/team`, [TeamDestination](PAYLOADS.md#teamdestination) | [Template](PAYLOADS.md#template) → `TemplateDetails` |
 | `create(name:pdfData:accountId:)` | Compatibility endpoint | `POST /accounts/{accountId}/templates`; multipart required text part `name` and PDF part `file`; the SDK validates a nonblank name, PDF magic bytes, and the 25 MB limit | `TemplateDetails` |
 | `get(templateId:accountId:)` | Compatibility endpoint | `GET /accounts/{accountId}/templates/{templateId}` | `TemplateDetails` |
 | `update(templateId:payload:accountId:)` | Compatibility endpoint | `PUT /accounts/{accountId}/templates/{templateId}`; partial JSON `name`, `document_name`, `message` | Updated `TemplateDetails` |
 | `delete(templateId:accountId:)` | Compatibility endpoint | `DELETE /accounts/{accountId}/templates/{templateId}` | Returns `Void` |
 
-For the documented template list contract, set only `search`, `page`, and
-`perPage`. `status`, `tags`, `sort`, and generic `extra` entries are retained for
-compatible deployments. Template-definition create, get, update, and delete are
-also compatibility endpoints; confirm their availability for the configured
-environment before depending on them.
+Filter with `status` or comma-separated `tags` (all must match). Sort by `name`
+or `updated_at`, optionally prefixed with `-` for descending. A template creator
+can move it into a team they belong to. Owners can move any template or pass nil
+to send `team_id: null` and make it workspace-wide. Read `teamId` on list items
+and details. New documents inherit the team, existing ones keep their filing.
+Omit `team_id` or supply the same team when creating from a filed template.
+The Objective-C selector is `moveToTeamWithTemplateId:teamId:accountId:completion:`.
 
 ## Tags
 
-All tag methods require account auth.
+All tag methods require account auth. `TagListParams.expand` joins requested
+fields with commas. `in_use`, `documents_count`, `templates_count` and
+`default_for_templates_count` populate optional `Tag.inUse`, `documentsCount`,
+`templatesCount` and `defaultForTemplatesCount`. Members without visibility
+across all teams can receive 403.
 
 | Async SDK method | Exact request | Wire response and SDK result |
 | --- | --- | --- |
@@ -708,14 +784,21 @@ is internal and does not change that API.
 
 ## Fields
 
-The v1 OpenAPI declares account auth for every field operation.
+Create and update a `choice` field using `choices` and `display` on the payload.
+Use 2–20 distinct Windows-1252 texts of 1–100 characters, without surrounding
+spaces, control characters, angle brackets or HTML entities. Display is `menu`
+(default) or `radio`. `FieldDefinition` exposes both. Existing assignments keep
+their original choices. Submit the exact selected text with `SignAssignmentField`.
+Use `checked:` for a JSON Boolean (required checkboxes must be true), or
+`number:` for an `NSDecimalNumber` or explicit null. The existing `value:` sends text.
+Use `JSONValue` for typed validation before submission.
 
 | Async SDK method | Exact request | Wire response and SDK result |
 | --- | --- | --- |
-| `create(_:accountId:)` | `POST /accounts/{accountId}/fields`; required `name`, `type`; optional `regex`, `is_required` | `Field` -> `FieldDefinition` |
+| `create(_:accountId:)` | `POST /accounts/{accountId}/fields`; required `name`, `type`; optional `regex`, `is_required`, `is_active`, `choices`, `display` | `Field` -> `FieldDefinition` |
 | `list(params:accountId:)` | `GET /accounts/{accountId}/fields`; optional `include_inactive`, `include_standard` | `PaginatedResult<FieldDefinition>` |
 | `get(fieldId:accountId:)` | `GET /accounts/{accountId}/fields/{fieldId}` | `FieldDefinition` |
-| `update(fieldId:payload:accountId:)` | `PUT /accounts/{accountId}/fields/{fieldId}`; partial `name`, nullable `regex`, `is_active` | Updated `FieldDefinition` |
+| `update(fieldId:payload:accountId:)` | `PUT /accounts/{accountId}/fields/{fieldId}`; partial `name`, `type`, nullable `regex`, `is_active`, `is_required`, `choices`, `display` | Updated `FieldDefinition` |
 | `delete(fieldId:accountId:)` | `DELETE /accounts/{accountId}/fields/{fieldId}` | Documented `data: []`; returns `Void` |
 | `validate(fieldId:value: String, signerAccessCode:accountId:)` | `POST /accounts/{accountId}/fields/{fieldId}/validate`; JSON `{ "value": string }`. Without `signerAccessCode` the workspace credential is sent; with one, only `signer-access-code` is sent (an empty code throws before I/O) | `FieldValidationResult` |
 | `validate(fieldId:value: JSONValue, signerAccessCode:accountId:)` | Same path and query; `value` preserves its string, integer, unsigned integer, number, Boolean, object, array, or null JSON type | `FieldValidationResult` |
@@ -723,7 +806,7 @@ The v1 OpenAPI declares account auth for every field operation.
 | `validateMultiple(items: [FieldJSONValidationItem], signerAccessCode:accountId:)` | Same request with each `value: JSONValue`, preserving the JSON type | `[FieldValidationResult]` |
 | `listFieldTypes()` | `GET /field-types` | `[FieldTypeInfo]` |
 
-The SDK retains these compatibility fields:
+### Field request rules
 
 - Create sends `is_active: false` when requested; `true` is omitted as the
   default.
@@ -811,12 +894,12 @@ complete encoded shape for public request models and query containers.
 - `ChangePasswordPayload`: required `email`, `password`, `new_password`.
 - `RequestPasswordResetPayload`: required `email`.
 - `ResetPasswordPayload`: required `email`, `new_password`; optional `token`.
-- `UpdateNotificationPreferencesPayload`: any nonempty subset of the thirteen
+- `UpdateNotificationPreferencesPayload`: any nonempty subset of the fifteen
   case-sensitive Boolean notification keys shown above. `nil` values are
   omitted and explicit `false` values are encoded.
 - `CreateWorkspacePayload`: required `name`; optional
   `notification_sender_type` (`User` or `Account`).
-- `UpdateWorkspacePayload`: optional `name` and `notification_sender_type`.
+- `UpdateWorkspacePayload`: optional `name`, `notification_sender_type` and `require_mfa`.
   Omitted keys remain unchanged.
 - `delete(workspaceId:force:)`: always sends `{ "force": boolean }` in the
   `DELETE` body.
@@ -881,7 +964,7 @@ complete encoded shape for public request models and query containers.
 - `CreateAssignmentPayload.withSignerIds(...)`: local convenience constructor
   for virtual assignments using signer IDs. It performs no request itself.
 - Assignment estimation derives a narrower body from
-  `CreateAssignmentPayload`: signer IDs, steps, message, expiry, and copy
+  `CreateAssignmentPayload`: single-capacity signer IDs, steps, message, expiry, and copy
   receivers are removed. Virtual estimates require signers; collect estimates
   require entries.
 - Expiration reset always sends `expires_at`; a date sets it and the `expiresAt:`
@@ -908,7 +991,7 @@ complete encoded shape for public request models and query containers.
   accepts six hexadecimal digits with or without a leading `#`.
 - `UpdateTagPayload`: optional `name` and `color`; `clearsColor: true` sends
   `color: null`. At least one change is required.
-- `TagListParams`: optional nonempty `search`.
+- `TagListParams`: optional nonempty `search` and `expand`.
 - Document tag replacement and append both accept tag IDs and encode
   `{ "tags": [tag IDs] }`. On the sandbox host, the SDK resolves those IDs to
   the names required on that wire. Replacement accepts an empty list; append
@@ -981,16 +1064,15 @@ wire names; `?` means nullable or conditionally present.
 - `AuthSession`: `access_token: string`, `user: AuthUser`,
   `accounts: [AuthAccount]`.
 - `AuthUser`: `id: string`, `name: string`, `email: string`, `telephone?: string`,
-  `government_id?: string`, `is_email_verified: boolean`,
+  `government_id?: string`, `is_email_verified: boolean`, `is_mfa_enabled?: boolean`,
   `has_accepted_terms: boolean`, `created_at: date-time`,
   `language?: string` (email and push preference), `to_be_deleted_at?: date-time`. The SDK also tolerates the legacy optional
   `is_password_set` field.
 - `AuthAccount`: `id: string`, `name: string`, `roles: [string]`,
-  `is_delete_allowed: boolean`, `created_at: date-time`.
-- `NotificationPreferences`: the thirteen Boolean keys listed in the authentication
-  section. The four `Contract*` keys default to `true` when absent; all other keys
-  are required. Swift property names use lower camel case.
-- MFA challenge: `{mfa_token: string}` in place of `AuthSession`; surfaced as
+  `is_delete_allowed: boolean`, `require_mfa?: boolean`, `created_at: date-time`.
+- `NotificationPreferences`: the fifteen Boolean keys listed in the authentication
+  section. Missing keys default to `true`. Swift property names use lower camel case.
+- MFA challenge: `{mfa_required: true, mfa_token: string, methods: [string]}` in place of `AuthSession`; surfaced as
   `MFARequiredError.mfaToken`.
 - `MFAStatus`: `methods: [MFAMethod]`, `recovery_codes_remaining: integer`.
 - `MFAMethod`: `id: string`, `type: string` (`Totp`), `label?: string`,
@@ -1007,7 +1089,7 @@ wire names; `?` means nullable or conditionally present.
 - `Account`: `resource: string`, `id: string`, `name: string`,
   `primary_color?: string`, `secondary_color?: string`,
   `notification_sender_type: User|Account`, `roles: [string]`,
-  `is_delete_allowed: boolean`, `created_at: date-time`,
+  `is_delete_allowed: boolean`, `require_mfa?: boolean`, `created_at: date-time`,
   `limits?: {webhook_endpoints?: integer}`. `WorkspaceResponse.limits` and
   `WorkspaceListItem.limits` are optional `WorkspaceLimits`;
   `webhookEndpoints: NSNumber?` preserves an omitted limit. Account lists may omit it.
@@ -1073,7 +1155,7 @@ channel was used. The four verification counters add to `signature_requests`.
 - `DocumentVerification`: `hash: string`, `id?: string`,
   `agreement_code?: string` (printed on the document certificate), `status?: string`,
   `page_count?: string`, `signer_count?: string`, `completed_count?: integer`,
-  `completed_at?: date-time`, `certificated_at?: date-time`, `verified_at: date-time`, `is_valid: boolean`,
+  `completed_at?: date-time`, `certificated_at?: date-time`, `erased_at?: date-time`, `verified_at: date-time`, `is_valid: boolean`,
   `message: string`. Unknown or invalid hashes return `is_valid: false` with
   the document-specific fields null.
 - `DocumentStatus`: `code: string`, `deletable: boolean`.
@@ -1173,7 +1255,7 @@ responses can include them. The SDK also tolerates optional `account_id` fields.
 - `Field`: `resource: string`, `id: string`, `name: string`, `type: string`,
   `regex?: string`, `is_pre_defined: boolean`, `is_active: boolean`,
   `is_required: boolean`, `is_standard: boolean`, `is_read_only: boolean`,
-  `is_visible: boolean`.
+  `is_visible: boolean`, `choices?: [string]`, `display?: string`.
 - `FieldValidation`: `type: string`, `success: boolean`,
   `error_message: string`; validate-multiple results additionally contain
   `field_id: string`.
@@ -2230,7 +2312,15 @@ document ends; a closed document refuses updates. Deleted contacts are omitted o
 Set `CreateAssignmentPayload.signerCapacities` to a dictionary of signer ID to exact
 capacity code. Assignment creation, estimation, scheduling and the JSON completion
 adapter forward these as `signers[].sign_as`. Omission or JSON null uses `Sign`.
-A conflicting capacity for the same signer is rejected. Read capacities through the
+For two capacities, list the signer once in Swift and set both `signerCapacities`
+and `secondSignerCapacities` under that ID. The SDK sends the same ID twice,
+with distinct codes and identical delivery, embedding and step settings. The JSON
+adapter accepts [both entries](PAYLOADS.md#dualcapacityassignment). The contact
+is priced, invited and verified once. In collect mode set `AssignmentField.signAs`
+on every field of that signer and assign at least one field to each capacity.
+
+Use `CreateEnvelopePayload.signerCapacities` for one capacity per signer across
+the envelope and `TemplateSigner.signAs` for a role. Estimates retain the code. Read capacities through the
 separate route; they are not included in ordinary assignment responses or webhooks.
 They are the sender's statement, printed on the certificate, not the invitation or
 signing page. Supported codes are:
@@ -2316,7 +2406,7 @@ In the table, `T` means `/accounts/{accountId}/teams` and `M` means
 | `create(name:visibility:accountId:)` | `POST T`, name of 1–64 characters, optional visibility | `Team` |
 | `update(teamId:name:visibility:accountId:)` | `PUT T/{teamId}`, name or visibility or both | `Team` |
 | `delete(teamId:destinationTeamId:accountId:)` | `DELETE T/{teamId}`, optional query `team_id`, no body | `Void` after `{"deleted":true}` |
-| `moveContents(teamId:destinationTeamId:accountId:)` | `PUT T/{teamId}/move`, required `team_id` string or null | `TeamMoveResult` with integer `documents` and `envelopes` counts |
+| `moveContents(teamId:destinationTeamId:accountId:)` | `PUT T/{teamId}/move`, required `team_id` string or null | `TeamMoveResult` with integer `documents`, `envelopes` and `templates` counts |
 | `addMembers(teamId:userIds:accountId:)` | `POST T/{teamId}/members`, nonempty `user_ids` array of existing workspace member IDs | `TeamMembership` with `team` and per-member `credentials`. OAuth returns an empty credentials array. |
 | `removeMember(teamId:userId:accountId:)` | `DELETE T/{teamId}/members/{userId}`, no body | Updated `Team` |
 | `credentialReach(userId:accountId:)` | `GET M`, no body | `TeamCredentialReach` |
@@ -2341,7 +2431,7 @@ Moving documents does not reschedule pending sends.
 Set `teamId` on `DocumentUploadOptions`, `AssinafyClient.UploadOptions` or
 `CreateDocumentFromTemplateOptions` before creation to restrict visibility from
 the start. Upload sends a multipart field and template creation sends a JSON
-string, both named `team_id`. Omission leaves the document visible workspace-wide.
+string, both named `team_id`. Omission inherits the template team if present. Otherwise the document is workspace-wide.
 `DocumentUploadResponse`, `DocumentListItem`, `DocumentDetails`, `PublicDocumentInfo`
 and `DocumentEnvelope` decode an optional `teamId`.
 

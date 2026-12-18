@@ -165,6 +165,35 @@ final class AssignmentPayloadTests: XCTestCase {
         XCTAssertEqual(body.signers?[0].notificationMethods, ["Whatsapp"])
     }
 
+    func testVerificationAndNotificationPairingsAcrossFlows() throws {
+        for verification in ["Email", "Whatsapp", "DigitalCertificate", "IdDocumentFaceMatchBasic"] {
+            for channel in ["Email", "Whatsapp"] {
+                let valid =
+                    verification == channel || verification == "DigitalCertificate"
+                    || verification == "IdDocumentFaceMatchBasic"
+                let signer = SignerReference.descriptor(
+                    id: "s", verificationMethod: verification, notificationMethods: [channel])
+                let payload = CreateAssignmentPayload(signers: [signer])
+                let template = TemplateSigner(
+                    roleId: "r", id: "s", verificationMethod: verification, notificationMethods: [channel])
+                let envelope = CreateEnvelopePayload(
+                    name: "Group", signers: [signer], documents: [.init(id: "d", signerIds: ["s"])])
+                if valid {
+                    XCTAssertEqual(try buildAssignmentBody(payload).signers?.first?.notificationMethods, [channel])
+                    XCTAssertEqual(
+                        try buildAssignmentEstimateBody(payload).signers?.first?.verificationMethod, verification)
+                    XCTAssertNoThrow(try template.validateForDocumentCreation())
+                    XCTAssertNoThrow(try JSONEncoder.assinafy.encode(envelope))
+                } else {
+                    XCTAssertThrowsError(try buildAssignmentBody(payload))
+                    XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
+                    XCTAssertThrowsError(try template.validateForDocumentCreation())
+                    XCTAssertThrowsError(try JSONEncoder.assinafy.encode(envelope))
+                }
+            }
+        }
+    }
+
     func testRejectsUnsupportedOrMismatchedSignerDelivery() {
         for signer in [
             SignerReference.descriptor(id: "s1", verificationMethod: "email"),

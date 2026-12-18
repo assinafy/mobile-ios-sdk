@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.19.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.20.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -83,7 +83,7 @@ Tokens OAuth respeitam escopos e não acessam cobrança, ciclo de vida da conta,
 
 Use `teams.list()` com `OAuthScope.teamsRead` em `scopeStrings`. Proprietários gerenciam equipes e membros com `OAuthScope.teamsWrite`. O alcance das credenciais e a identidade fiscal (`workspaces.identity` e `updateIdentity`) exigem credencial direta do proprietário.
 
-Para restringir o acesso desde o início, defina `teamId` nas opções de upload ou de criação por template. Sem equipe, todo o workspace vê o documento. Mova documentos ou envelopes com `moveToTeam`. Para descartar um upload sem cancelar uma assinatura, use `documents.delete(documentId:unassignedOnly:)` com `true`. Uma atribuição existente impede a exclusão com HTTP 409. Um envio agendado ainda pendente não impede a exclusão.
+Para restringir o acesso desde o início, defina `teamId` nas opções de upload ou de criação por template. Sem equipe, todo o workspace vê o documento. Use `moveToTeam` em documentos, envelopes e templates. Novos documentos herdam a equipe do template. Para descartar um upload sem cancelar uma assinatura, use `documents.delete(documentId:unassignedOnly:)` com `true`. Uma atribuição existente impede a exclusão com HTTP 409. Um envio agendado ainda pendente não impede a exclusão.
 
 ## Fluxo completo de assinatura
 
@@ -101,6 +101,8 @@ let result = try await workspaceClient.uploadAndRequestSignatures(
 
 O helper cria uma atribuição virtual por email. Para controle completo, use `documents.upload`, `documents.waitUntilReady`, `signers.create`, `assignments.estimateCost` e `assignments.create`. Uma falha depois do upload não desfaz recursos já criados. Criação idempotente de signatário pode reutilizar um email sem atualizar seus dados; atualize-o explicitamente.
 
+Para exigir a leitura até o fim, defina `requireScrollToEnd = true` na atribuição. Consulte `signers.getSigningDocument` com `expand: ["require_scroll_to_end"]`. Só passe `scrolledToEnd: true` para `assignments.sign` ou `signers.signMultipleDocuments` após o signatário chegar ao fim de cada documento.
+
 ### Métodos de verificação e notificação
 
 | Verificação | Requisitos | Experiência |
@@ -114,7 +116,7 @@ Faça `assignments.estimateCost` antes de criar a atribuição. Whatsapp, biomet
 
 No fluxo biométrico, o signatário consulta `signers.identityVerification` e só chama `startIdentityVerification` após consentimento e `canStart`. Preserve o fragmento da URL e trate-a como segredo. `pending_identity_review` permite assinar, mas retém a certificação. O workspace consulta `assignments.identityReview`; imagem e decisão exigem credencial direta do workspace.
 
-O signatário confirma dados e termos, pode interromper lembretes automáticos com `signers.stopReminders`, verifica o OTP quando aplicável, assina e baixa os artefatos pelas rotas com `signer-access-code`. Essas chamadas nunca recebem a credencial do workspace. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
+Com o código de acesso, use `documents.confirmSignerData`, `signers.acceptTerms`, `signers.verifyEmail` para o OTP e `assignments.sign`. Essas chamadas omitem a credencial do workspace. O signatário pode interromper lembretes automáticos com `signers.stopReminders`. Para acompanhar a certificação, consulte `documents.search(expand: ["awaiting_certification"])`. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
 
 Para assinar em ordem, numere as etapas de todos a partir de 1, sem lacunas. A mesma etapa permite assinaturas em paralelo. Em `collect`, cada signatário listado precisa ter um campo. Use `copyReceivers` para enviar a cópia final a outros contatos.
 
@@ -130,20 +132,24 @@ Para um signer incorporado, marque seu ID em `embeddedSignerIds` (ou `TemplateSi
 
 Use `getSigningDocument(..., expand: ["envelope"], documentId: ...)` para navegar pelo grupo e `signMultipleDocuments` para assinatura em lote. Quando `isSignerAccessClosed` for verdadeiro, mostre somente status e `certifiedCopy`; `resendCertifiedCopy` envia ao contato original. `downloadCertifiedCopy` usa o token do novo link; links expirados retornam erro 302. O download por código de signatário fornece somente `original`; certificados usam o token de download.
 
-`workspaces.notificationPolicy` controla eventos da equipe; `auth.getPushPreferences` e preferências de email controlam o usuário. A política do workspace prevalece. `workspaces.get(..., expand: ["signing_features"])` informa recursos habilitados; `usage` exige credencial direta e não aceita OAuth.
+`workspaces.notificationPolicy` controla eventos da equipe; `auth.getPushPreferences` e preferências de email controlam o usuário. Cada proprietário controla os alertas `planLimitNear` e `planLimitReached` e pode exigir autenticação em dois fatores com `UpdateWorkspacePayload.requireMFA`. `workspaces.get(..., expand: ["signing_features"])` informa recursos habilitados; `usage` exige credencial direta e não aceita OAuth.
 
 ## Agendamento e acompanhamento
 
 Use `assignments.schedule` ou `envelopes.schedule` com `sendAt` entre uma hora e 90 dias no futuro. Liste, cancele ou envie agora pelas operações de `assignments`; o envio usa os preços atuais e respeita `maxTotalCredits`. Após resposta incerta, consulte a lista antes de criar outro agendamento.
 
-`signerCapacities` no payload de atribuição define o papel de cada signatário, como `Witness`. `documents.setWatchers` registra até dez contatos para receber o resultado sem assinar. Consulte `documents.signerCapacities` e `documents.notificationHistory`; abertura de email não comprova leitura humana. `envelopes.estimateResendCost` estima um lembrete antes do envio.
+Use `signerCapacities` na atribuição ou no envelope e `TemplateSigner.signAs` no template. Para assinar em duas capacidades na mesma atribuição, informe também `secondSignerCapacities` para o mesmo ID. Em `collect`, defina `signAs` em cada campo desse contato. `documents.setWatchers` registra até dez contatos para receber o resultado sem assinar. Consulte `documents.signerCapacities` e `documents.notificationHistory`; abertura de email não comprova leitura humana. `envelopes.estimateResendCost` estima um lembrete antes do envio.
 
 ## Templates, contratos e campos
 
-- `templates` cria documentos por papéis e posiciona campos de coleta por página.
-- `fields` cria, atualiza e valida definições; `tags` organiza documentos.
+- Mapeie os papéis com `TemplateSigner`, estime com `documents.estimateCostFromTemplate` e envie com `documents.createFromTemplate`.
+- Em `fields`, defina `choices` e `display` para campos `choice`. Para `checkbox`, use `SignAssignmentField` com `checked:`. Organize documentos com `tags`.
 - `contracts` gerencia termos, renovações, encerramentos e instrumentos de alteração. Envie `updated_at` para controle otimista e preserve a requisição após resultado incerto.
 - `documents` expõe atividades paginadas e artefatos `original`, `certificated`, `certificate-page`, `pades` e `bundle`; `documents.cancel` encerra o fluxo sem apagar o documento e seu histórico.
+
+## Retenção de documentos
+
+O proprietário pode consultar `workspaces.documentRetention` e configurar o prazo com `updateDocumentRetention`. Use `documents.keep` para preservar um documento. **Desativar a retenção não recupera documentos ocultos.** Consulte `workspaces.hiddenDocuments` e use `restoreHiddenDocument` antes da eliminação, normalmente 30 dias após a ocultação. [Regras e prazos](docs/API_REFERENCE.md#document-retention).
 
 ## Webhooks assinados
 

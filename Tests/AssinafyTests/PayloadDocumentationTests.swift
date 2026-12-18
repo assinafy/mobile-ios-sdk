@@ -20,6 +20,12 @@ final class PayloadDocumentationTests: XCTestCase {
             let data = try XCTUnwrap(examples[name], "Missing \(name) payload")
             XCTAssertNoThrow(try JSONDecoder.assinafy.decode(type, from: data), "\(name) payload")
         }
+        try decode("DocumentRetentionSetting", as: DocumentRetentionSetting.self)
+        try decode("DocumentRetention", as: DocumentRetention.self)
+        try decode("HiddenDocument", as: HiddenDocument.self)
+        let dual = try CreateAssignmentPayload(jsonData: XCTUnwrap(examples["DualCapacityAssignment"]))
+        XCTAssertEqual(try buildAssignmentBody(dual).signers?.count, 2)
+        XCTAssertEqual(try buildAssignmentEstimateBody(dual).signers?.compactMap(\.id), ["signer_001", "signer_001"])
         try decode("Team", as: Team.self)
         try decode("TeamMembership", as: TeamMembership.self)
         try decode("TeamCredentialReach", as: TeamCredentialReach.self)
@@ -207,6 +213,10 @@ final class PayloadDocumentationTests: XCTestCase {
         try decode("RecoveryCodes", as: MFARecoveryCodes.self)
         XCTAssertThrowsError(
             try JSONDecoder.assinafy.decode(LoginResponse.self, from: XCTUnwrap(examples["MFAChallenge"]))
-        ) { XCTAssertEqual(($0 as? MFARequiredError)?.mfaToken, "mfa_token_example_001") }
+        ) {
+            XCTAssertEqual(($0 as? MFARequiredError)?.mfaToken, "mfa_token_example_001")
+            XCTAssertEqual(($0 as? MFARequiredError)?.methods, ["Totp"])
+            XCTAssertEqual(($0 as NSError).userInfo["methods"] as? [String], ["Totp"])
+        }
     }
 }

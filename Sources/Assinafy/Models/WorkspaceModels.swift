@@ -68,9 +68,11 @@ extension CreateWorkspacePayload: @unchecked Sendable {}
 
 /// Payload for updating an existing workspace. Only supply the fields to change.
 ///
-/// Mirrors `PUT /accounts/{id}` — body `{ name, notification_sender_type }`.
+/// Mirrors `PUT /accounts/{id}`. Only owners can change the MFA requirement.
 @objcMembers
 public final class UpdateWorkspacePayload: NSObject, Encodable {
+    /// Applies to member logins. Enabling it requires MFA on the owner's account.
+    public var requireMFA: NSNumber?
     public let name: String?
     /// `"User"` or `"Account"` (see ``NotificationSenderType``). Optional.
     public let notificationSenderType: String?
@@ -84,6 +86,17 @@ public final class UpdateWorkspacePayload: NSObject, Encodable {
     enum CodingKeys: String, CodingKey {
         case name
         case notificationSenderType = "notification_sender_type"
+        case requireMFA = "require_mfa"
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(name, forKey: .name)
+        try c.encodeIfPresent(notificationSenderType, forKey: .notificationSenderType)
+        if let requireMFA {
+            guard requireMFA == 0 || requireMFA == 1 else { throw ValidationError("requireMFA must be a Boolean") }
+            try c.encode(requireMFA.boolValue, forKey: .requireMFA)
+        }
     }
 }
 
@@ -110,6 +123,7 @@ extension WorkspaceLimits: @unchecked Sendable {}
 /// A workspace (account) returned by the API.
 @objcMembers
 public final class WorkspaceResponse: NSObject {
+    public private(set) var requireMFA: NSNumber?
     /// Resource discriminator returned by the API (normally `account`).
     /// Present only when signing_features is requested; nil means unknown.
     public let signingFeatures: [String: Bool]?
@@ -152,6 +166,7 @@ extension WorkspaceResponse: @unchecked Sendable {}
 
 extension WorkspaceResponse: Decodable {
     enum CodingKeys: String, CodingKey {
+        case requireMFA = "require_mfa"
         case signingFeatures = "signing_features"
         case resource, id, name, roles, limits
         case primaryColor = "primary_color"
@@ -176,6 +191,7 @@ extension WorkspaceResponse: Decodable {
             limits: try c.decodeIfPresent(WorkspaceLimits.self, forKey: .limits),
             signingFeatures: try c.decodeIfPresent([String: Bool].self, forKey: .signingFeatures)
         )
+        requireMFA = try c.decodeIfPresent(Bool.self, forKey: .requireMFA).map { NSNumber(value: $0) }
     }
 }
 
@@ -184,6 +200,7 @@ extension WorkspaceResponse: Decodable {
 /// A workspace summary item in a paginated list response.
 @objcMembers
 public final class WorkspaceListItem: NSObject {
+    public private(set) var requireMFA: NSNumber?
     public let resource: String?
     public let id: String
     public let name: String
@@ -219,6 +236,7 @@ extension WorkspaceListItem: @unchecked Sendable {}
 
 extension WorkspaceListItem: Decodable {
     enum CodingKeys: String, CodingKey {
+        case requireMFA = "require_mfa"
         case resource, id, name, roles, limits
         case primaryColor = "primary_color"
         case secondaryColor = "secondary_color"
@@ -241,6 +259,7 @@ extension WorkspaceListItem: Decodable {
             createdAt: try decodeFlexibleString(from: c, forKey: .createdAt),
             limits: try c.decodeIfPresent(WorkspaceLimits.self, forKey: .limits)
         )
+        requireMFA = try c.decodeIfPresent(Bool.self, forKey: .requireMFA).map { NSNumber(value: $0) }
     }
 }
 

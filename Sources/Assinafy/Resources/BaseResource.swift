@@ -45,6 +45,12 @@ open class BaseResource: NSObject {
         return try AssinafyClientConfiguration.validateIdentifier(value, name: name)
     }
 
+    func signingQuery(_ code: String, scrolledToEnd: Bool) -> [URLQueryItem] {
+        var items = [URLQueryItem(name: "signer-access-code", value: code)]
+        if scrolledToEnd { items.append(.init(name: "scrolled_to_end", value: "true")) }
+        return items
+    }
+
     // MARK: HTTP helpers
 
     func call<T: Decodable & Sendable>(_ label: String, request: APIRequest) async throws -> T {

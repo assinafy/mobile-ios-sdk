@@ -182,6 +182,7 @@ extension DocumentPage: Decodable {
 /// A summary item in a paginated documents list.
 @objcMembers
 public final class DocumentListItem: NSObject {
+    public private(set) var awaitingCertification: NSNumber?
     /// Resource discriminator returned by the API when present.
     public let resource: String?
     public let id: String
@@ -249,6 +250,7 @@ extension DocumentListItem: @unchecked Sendable {}
 
 extension DocumentListItem: Decodable {
     enum CodingKeys: String, CodingKey {
+        case awaitingCertification = "awaiting_certification"
         case verificationCode = "verification_code"
         case verificationURL = "verification_url"
         case teamId = "team_id"
@@ -290,6 +292,9 @@ extension DocumentListItem: Decodable {
             teamId: try c.decodeIfPresent(String.self, forKey: .teamId),
             hasContract: try c.decodeIfPresent(Bool.self, forKey: .hasContract).map { NSNumber(value: $0) }
         )
+        awaitingCertification = try c.decodeIfPresent(Bool.self, forKey: .awaitingCertification).map {
+            NSNumber(value: $0)
+        }
     }
 }
 
@@ -520,6 +525,8 @@ extension DocumentActivity: Decodable {
 /// Full details of a document, including assignment and activities.
 @objcMembers
 public final class DocumentDetails: NSObject {
+    public private(set) var isReadable: NSNumber?
+    public private(set) var requireScrollToEnd: NSNumber?
     /// Closed signer codes permit only status, branding and certified-copy recovery.
     public let isSignerAccessClosed: Bool
     /// Delivery availability when the document has a certified copy.
@@ -615,6 +622,8 @@ extension DocumentDetails: @unchecked Sendable {}
 
 extension DocumentDetails: Decodable {
     enum CodingKeys: String, CodingKey {
+        case isReadable = "is_readable"
+        case requireScrollToEnd = "require_scroll_to_end"
         case verificationCode = "verification_code"
         case verificationURL = "verification_url"
         case teamId = "team_id"
@@ -676,6 +685,8 @@ extension DocumentDetails: Decodable {
             envelopeId: try c.decodeIfPresent(String.self, forKey: .envelopeId),
             envelope: try c.decodeIfPresent(EnvelopeSummary.self, forKey: .envelope)
         )
+        requireScrollToEnd = try c.decodeIfPresent(Bool.self, forKey: .requireScrollToEnd).map { NSNumber(value: $0) }
+        isReadable = try c.decodeIfPresent(Bool.self, forKey: .isReadable).map { NSNumber(value: $0) }
     }
 }
 
@@ -805,6 +816,8 @@ public final class DocumentVerification: NSObject {
     public let certificatedAt: String?
     /// ISO-8601 time at which verification was performed.
     public let verifiedAt: String?
+    /// Erasure time when only hashes and dates remain.
+    public private(set) var erasedAt: String?
     /// Whether the document and its certification are valid.
     public let isValid: Bool
     /// Human-readable explanation, especially when ``isValid`` is `false`.
@@ -924,6 +937,7 @@ extension DocumentVerification: Decodable {
         case completedAt = "completed_at"
         case certificatedAt = "certificated_at"
         case verifiedAt = "verified_at"
+        case erasedAt = "erased_at"
         case isValid = "is_valid"
     }
 
@@ -947,6 +961,7 @@ extension DocumentVerification: Decodable {
             isValid: isValid,
             message: try c.decodeIfPresent(String.self, forKey: .message)
         )
+        erasedAt = try c.decodeIfPresent(String.self, forKey: .erasedAt)
     }
 }
 

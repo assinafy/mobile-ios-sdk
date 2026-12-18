@@ -567,6 +567,13 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         documentIds: [String]
     ) async throws {
+        try await signMultipleDocuments(
+            signerAccessCode: signerAccessCode, documentIds: documentIds, scrolledToEnd: false)
+    }
+
+    /// Set scrolledToEnd only after the signer reaches the end of every submitted document.
+    public func signMultipleDocuments(signerAccessCode: String, documentIds: [String], scrolledToEnd: Bool) async throws
+    {
         let code = try requireId(signerAccessCode, name: "Signer access code")
         guard !documentIds.isEmpty else {
             throw ValidationError("documentIds must not be empty")
@@ -579,11 +586,22 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         let request = APIRequest(
             method: .put,
             path: "/signers/documents/sign-multiple",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: signingQuery(code, scrolledToEnd: scrolledToEnd),
             body: body,
             credential: .withheld
         )
         try await callVoid("Failed to sign multiple documents", request: request)
+    }
+
+    /// Delivers the signing result on the main queue.
+    public func signMultipleDocuments(
+        signerAccessCode: String, documentIds: [String], scrolledToEnd: Bool, completion: @escaping (Error?) -> Void
+    ) {
+        withVoidCompletion(
+            {
+                try await self.signMultipleDocuments(
+                    signerAccessCode: signerAccessCode, documentIds: documentIds, scrolledToEnd: scrolledToEnd)
+            }, completion: completion)
     }
 
     /// Declines multiple documents in one call.
@@ -658,7 +676,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         try await getSigningDocument(signerAccessCode: signerAccessCode, hasAcceptedTerms: hasAcceptedTerms, expand: [])
     }
 
-    /// Mirrors `GET /sign` with envelope expansion and document selection; closed codes return only summary and copy availability.
+    /// Mirrors `GET /sign` with envelope or require_scroll_to_end expansion and optional document selection.
     public func getSigningDocument(
         signerAccessCode: String, hasAcceptedTerms: Bool? = nil, expand: [String], documentId: String? = nil
     ) async throws -> DocumentDetails {

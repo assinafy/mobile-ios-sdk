@@ -14,6 +14,47 @@ import Foundation
 @objcMembers
 public final class AssignmentResource: BaseResource, @unchecked Sendable {
 
+    private func replacementPath(_ documentId: String, _ signerId: String) throws -> String {
+        let did = try requireId(documentId, name: "Document ID")
+        let sid = try requireId(signerId, name: "Signer ID")
+        return "/documents/\(did)/signers/\(sid)/replacement"
+    }
+
+    /// Mirrors `GET /documents/{documentId}/signers/{signerId}/replacement`. Preview all affected documents and credits.
+    public func previewSignerReplacement(documentId: String, signerId: String) async throws -> SignerReplacementPreview
+    {
+        try await call("Failed to preview signer replacement", request: .get(replacementPath(documentId, signerId)))
+    }
+
+    /// Delivers the preview on the main queue.
+    public func previewSignerReplacement(
+        documentId: String, signerId: String, completion: @escaping (SignerReplacementPreview?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.previewSignerReplacement(documentId: documentId, signerId: signerId) },
+            completion: completion)
+    }
+
+    /// Mirrors `POST /documents/{documentId}/signers/{signerId}/replacement`. After a conflict, confirm a fresh preview.
+    public func replaceSigner(documentId: String, signerId: String, payload: ReplaceSignerPayload) async throws {
+        let path = try replacementPath(documentId, signerId)
+        try validateTransfer(documentIds: payload.documentIds, reason: payload.reason)
+        let newId = try requireId(payload.signerId, name: "Replacement signer ID")
+        guard newId != signerId else { throw ValidationError("Choose a different signer") }
+        var request = try APIRequest.post(path, body: payload)
+        request.followsRedirects = false
+        try await callVoid("Failed to replace signer", request: request)
+    }
+
+    /// Delivers the replacement result on the main queue.
+    public func replaceSigner(
+        documentId: String, signerId: String, payload: ReplaceSignerPayload, completion: @escaping (Error?) -> Void
+    ) {
+        withVoidCompletion(
+            { try await self.replaceSigner(documentId: documentId, signerId: signerId, payload: payload) },
+            completion: completion)
+    }
+
     /// Mirrors `POST /documents/{documentId}/scheduled-sends`. Saves an assignment for 1 hour–90 days ahead.
     /// Expiration must be at least two hours after sendAt. The server checks its clock and permissions.
     /// Nothing is sent or charged until execution; an uncertain creation must not be retried blindly.
@@ -317,7 +358,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     /// - Parameters:
     ///   - documentId: The document ID.
     ///   - assignmentId: The assignment ID.
-    ///   - signerAccessCode: The signer access code from the signing URL.
+    ///   - signerAccessCode: The access code issued for this signing session.
     ///   - fields: Array of signed field placements; pass an empty array for
     ///     virtual assignments without input fields.
     public func sign(
@@ -338,7 +379,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     ) async throws {
         let did = try requireId(documentId, name: "Document ID")
         let aid = try requireId(assignmentId, name: "Assignment ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode, scrolledToEnd: scrolledToEnd)
         for field in fields {
             _ = try requireId(field.itemId, name: "Assignment item ID")
             _ = try requireId(field.fieldId, name: "Field ID")
@@ -348,7 +389,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         let request = APIRequest(
             method: .post,
             path: "/documents/\(did)/assignments/\(aid)",
-            queryItems: signingQuery(code, scrolledToEnd: scrolledToEnd),
+            queryItems: query,
             body: body,
             credential: .withheld
         )
@@ -375,7 +416,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     /// - Parameters:
     ///   - documentId: The document ID.
     ///   - assignmentId: The assignment ID.
-    ///   - signerAccessCode: The signer access code from the signing URL.
+    ///   - signerAccessCode: The access code issued for this signing session.
     ///   - reason: Descriptive reason for declining the invitation.
     public func decline(
         documentId: String,
@@ -385,7 +426,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     ) async throws {
         let did = try requireId(documentId, name: "Document ID")
         let aid = try requireId(assignmentId, name: "Assignment ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ValidationError("Decline reason is required")
         }
@@ -394,7 +435,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         let request = APIRequest(
             method: .put,
             path: "/documents/\(did)/assignments/\(aid)/reject",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             body: body,
             credential: .withheld
         )

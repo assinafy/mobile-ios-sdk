@@ -720,6 +720,8 @@ extension SigningProgress: @unchecked Sendable {}
 /// Options for ``DocumentResource/upload(_:options:)``.
 @objcMembers
 public final class DocumentUploadOptions: NSObject {
+    /// Select the source file format before upload. DOC, DOCX and ODT are converted to PDF.
+    public var format: DocumentUploadFormat = .pdf
     /// File the document under this team at creation. Nil shares it with the workspace.
     public var teamId: String?
     /// Override the client's default account ID.

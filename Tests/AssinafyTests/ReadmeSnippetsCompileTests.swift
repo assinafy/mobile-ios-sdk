@@ -357,9 +357,8 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
         deleteSavedTokens: () throws -> Void
     ) async throws {
         let resource = try await client.oauth.protectedResourceMetadata()
-        let server = try await client.oauth.authorizationServerMetadata(
-            issuer: resource.authorizationServers[0]
-        )
+        guard let issuer = resource.authorizationServers.first else { throw URLError(.badServerResponse) }
+        let server = try await client.oauth.authorizationServerMetadata(issuer: issuer)
 
         let request = OAuthAuthorizationRequest(
             clientId: clientId,
@@ -368,11 +367,14 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
             resource: resource.resource
         )
         _ = request.nonce
-        _ = request.authorizationURL(endpoint: server.authorizationEndpoint)!
+        guard let authorizationURL = request.authorizationURL(endpoint: server.authorizationEndpoint) else {
+            throw URLError(.badURL)
+        }
+        _ = authorizationURL
         _ = client.oauth.authorizationURL(for: request)
 
-        let code = try OAuthCallback(callbackURL: callbackURL)!
-            .validate(against: request, issuer: server.issuer)
+        guard let callback = OAuthCallback(callbackURL: callbackURL) else { throw URLError(.badServerResponse) }
+        let code = try callback.validate(against: request, issuer: server.issuer)
 
         let token = try await client.oauth.exchangeAuthorizationCode(
             .authorizationCode(
@@ -385,9 +387,10 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
         )
 
         var userClient = AssinafyClient(token: token.accessToken)
-        let workspaceId = try await userClient.workspaces.list().data[0].id
-
         try saveTokens(token)
+        guard let workspaceId = try await userClient.workspaces.list().data.first?.id else {
+            throw URLError(.badServerResponse)
+        }
 
         let sent = try savedRefreshToken()
         let renewed = try await client.oauth.refreshAccessToken(
@@ -396,12 +399,10 @@ final class ReadmeSnippetsCompileTests: XCTestCase {
         try saveTokens(renewed)
         userClient = AssinafyClient(token: renewed.accessToken, defaultAccountId: workspaceId)
 
+        _ = try await userClient.oauth.userInfo()
         let latest = try savedRefreshToken()
         try await client.oauth.revoke(OAuthRevokePayload(token: latest, clientId: clientId))
         try deleteSavedTokens()
-
-        let claims = try await userClient.oauth.userInfo()
-        print(claims.sub, claims.name as Any, claims.email as Any)
     }
 
     @available(*, unavailable)

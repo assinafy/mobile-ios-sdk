@@ -254,6 +254,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
     public var embeddedSignerIds: [String] = []
     /// Each capacity applies to all documents signed by that contact.
     public var signerCapacities: [String: String] = [:]
+    /// Allow an eligible signer to transfer all their pending envelope documents once.
+    public var allowHandoff: Bool?
     /// One email reminder per signer across all outstanding documents.
     public var reminder: AutomaticReminder?
     public var documents: [EnvelopeDocumentPayload]
@@ -268,6 +270,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
     private struct Body: Codable {
         let name: String
         let message: String?
+        let allowHandoff: Bool?
         let reminder: AutomaticReminder?
         let signers: [AssignmentSignerBody]
         let documents: [EnvelopeDocumentBody]
@@ -275,6 +278,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
 
         enum CodingKeys: String, CodingKey {
             case name, message, reminder, signers, documents
+            case allowHandoff = "allow_handoff"
             case maxTotalCredits = "max_total_credits"
         }
     }
@@ -291,6 +295,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
                 signerCapacities[id] = capacity
             }
         }
+        allowHandoff = body.allowHandoff
         reminder = body.reminder
         embeddedSignerIds = body.signers.filter { $0.embedded == true }.compactMap(\.id)
         maxTotalCredits = body.maxTotalCredits
@@ -321,7 +326,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
             else { throw ValidationError("Certificate signers need virtual documents with no other signer") }
         }
         try Body(
-            name: name, message: message, reminder: reminder, signers: signerBodies,
+            name: name, message: message, allowHandoff: allowHandoff, reminder: reminder, signers: signerBodies,
             documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits
         ).encode(to: encoder)
     }

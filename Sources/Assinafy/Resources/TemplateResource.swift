@@ -53,7 +53,7 @@ public final class TemplateResource: BaseResource, @unchecked Sendable {
     ) async throws -> TemplateDetails {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ValidationError("Template name is required") }
-        try PDFValidation.validate(pdfData)
+        _ = try DocumentUploadFormat.pdf.fileInfo(for: pdfData)
         let id = try self.accountId(accountId)
         var form = MultipartFormData()
         form.addField(name: "name", value: trimmed)

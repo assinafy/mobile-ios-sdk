@@ -17,9 +17,8 @@ import Foundation
 /// ```swift
 /// // 1. Discover the authorization server (or use the compiled-in defaults).
 /// let resource = try await client.oauth.protectedResourceMetadata()
-/// let server = try await client.oauth.authorizationServerMetadata(
-///     issuer: resource.authorizationServers[0]
-/// )
+/// guard let issuer = resource.authorizationServers.first else { throw URLError(.badServerResponse) }
+/// let server = try await client.oauth.authorizationServerMetadata(issuer: issuer)
 ///
 /// // 2. Build the authorization URL. Keep `request` until the code is exchanged.
 /// let request = OAuthAuthorizationRequest(
@@ -28,11 +27,13 @@ import Foundation
 ///     scopes: [.documentsRead, .documentsWrite, .offlineAccess],
 ///     resource: resource.resource
 /// )
-/// let url = request.authorizationURL(endpoint: server.authorizationEndpoint)!
+/// guard let url = request.authorizationURL(endpoint: server.authorizationEndpoint) else {
+///     throw URLError(.badURL)
+/// }
 ///
 /// // 3. Open `url` in ASWebAuthenticationSession, receive the callback, verify it.
-/// let code = try OAuthCallback(callbackURL: callbackURL)!
-///     .validate(against: request, issuer: server.issuer)
+/// guard let callback = OAuthCallback(callbackURL: callbackURL) else { throw URLError(.badServerResponse) }
+/// let code = try callback.validate(against: request, issuer: server.issuer)
 ///
 /// // 4. Exchange the code for a token.
 /// let token = try await client.oauth.exchangeAuthorizationCode(

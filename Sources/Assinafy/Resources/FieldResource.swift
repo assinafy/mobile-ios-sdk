@@ -202,11 +202,11 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
         guard let signerAccessCode else {
             return APIRequest(method: .post, path: path, body: body)
         }
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         return APIRequest(
             method: .post,
             path: path,
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             body: body,
             credential: .withheld
         )

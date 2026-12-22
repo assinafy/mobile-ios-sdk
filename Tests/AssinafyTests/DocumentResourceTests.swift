@@ -975,4 +975,28 @@ final class DocumentResourceTests: XCTestCase {
         }
         XCTAssertEqual(mock.allRequests.count, requestCount)
     }
+
+    func testTextDocumentUploadsValidateFormatAndKeepTeam() async throws {
+        let zip = Data([0x50, 0x4B, 0x03, 0x04, 0])
+        let word = Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0])
+        for (format, data, ext, mime) in [
+            (DocumentUploadFormat.doc, word, "doc", "application/msword"),
+            (.docx, zip, "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            (.odt, zip, "odt", "application/vnd.oasis.opendocument.text"),
+        ] {
+            let options = DocumentUploadOptions()
+            options.format = format
+            options.teamId = "team"
+            await assertThrowsValidationError {
+                _ = try await self.resource.upload(Data("%PDF-1".utf8), options: options)
+            }
+            mock.stubEnvelope(uploadResponseDict())
+            _ = try await resource.upload(data, options: options)
+            let body = String(decoding: try XCTUnwrap(mock.lastRequest?.body), as: UTF8.self)
+            XCTAssertTrue(body.contains("filename=\"document.\(ext)\""))
+            XCTAssertTrue(body.contains("Content-Type: \(mime)"))
+            XCTAssertTrue(body.contains("name=\"team_id\"\r\n\r\nteam"))
+        }
+        XCTAssertEqual(mock.allRequests.count, 3)
+    }
 }

@@ -131,6 +131,22 @@ final class WebhookResourceTests: XCTestCase {
         XCTAssertFalse(legacy.willRetry)
     }
 
+    func testWorkflowAndDeliveryEventNames() {
+        XCTAssertEqual(
+            [
+                WebhookEventType.documentApproved, WebhookEventType.approvalRejected,
+                WebhookEventType.signerHandoff, WebhookEventType.signerReplaced,
+                WebhookEventType.signatureReminderSent, WebhookEventType.signatureRequestDeliveryFailed,
+                WebhookEventType.signatureRequestDelivered, WebhookEventType.signatureRequestOpened,
+                WebhookEventType.documentExpiring, WebhookEventType.documentExpired,
+            ],
+            [
+                "document_approved", "approval_rejected", "signer_handoff", "signer_replaced",
+                "signature_reminder_sent", "signature_request_delivery_failed", "signature_request_delivered",
+                "signature_request_opened", "document_expiring", "document_expired",
+            ])
+    }
+
     func testContractWebhookEventNames() {
         XCTAssertEqual(
             [

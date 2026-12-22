@@ -42,7 +42,7 @@ methods validate status and discard any returned data.
 | `PUT /v1/authentication/reset-password` | [JSON](#request-9) | [JSON](#response-4) |
 | `PUT /v1/authentication/change-password` | [JSON](#request-10) | [JSON](#response-5) |
 | `GET /v1/accounts/{accountId}/documents` | No body | Array of [Document](#document) |
-| `POST /v1/accounts/{accountId}/documents` | Multipart `file` and optional `team_id` | [Document](#document) |
+| `POST /v1/accounts/{accountId}/documents` | [Multipart file and team](#document-upload) | [Document](#document) |
 | `GET /v1/accounts/{accountId}/documents/search` | No body | Array of [Document](#document) |
 | `GET /v1/documents/statuses` | No body | Array of [DocumentStatus](#documentstatus) |
 | `GET /v1/documents/{documentId}` | No body | [Document](#document) |
@@ -133,6 +133,11 @@ methods validate status and discard any returned data.
 | `DELETE /v1/users/self/mfa/{customId}` | [JSON](#request-43) | [JSON](#response-19) |
 | `GET /.well-known/oauth-protected-resource` | No body | Flat [JSON](#response-18) |
 | `GET /v1/documents/{documentId}/assignments/{assignmentId}/whatsapp-notifications` | No body | Array of [WhatsappNotification](#whatsappnotification) |
+| `GET /v1/signers/workflow` | No body, signer code query | [SigningWorkflow](#signingworkflow) |
+| `POST /v1/signers/approve` | [Approval](#approvalrequest), signer code query | [Success](#transfersuccess) |
+| `POST /v1/signers/handoff` | [SignerHandoffPayload](#signerhandoffpayload), signer code query | [Success](#transfersuccess) |
+| `GET /v1/documents/{documentId}/signers/{signerId}/replacement` | No body | [SignerReplacementPreview](#signerreplacementpreview) |
+| `POST /v1/documents/{documentId}/signers/{signerId}/replacement` | [ReplaceSignerPayload](#replacesignerpayload) | [Success](#transfersuccess) |
 | `GET /v1/signers/identity-verification` | No body; signer access code query | [IdentityVerificationState](#identityverificationstate) |
 | `POST /v1/signers/identity-verification` | [Consent JSON](#startidentityverificationpayload); signer access code query | [IdentityVerificationSession](#identityverificationsession) |
 | `GET /v1/documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/identity-verification` | No body | [SignerIdentityReview](#signeridentityreview) |
@@ -212,6 +217,35 @@ Activity listing accepts `page`, `per-page`, and `sort=id|-id`; document search 
 `page`, `per-page`, and `sort=name|updated_at` with `-` for descending.
 Literal `+` query values are encoded as `%2B`.
 
+## Document upload
+
+`POST /v1/accounts/{accountId}/documents` takes `multipart/form-data`. The optional
+text part `team_id` files the document immediately. The required `file` part holds
+the original bytes. The SDK chooses its filename and media type from `format`.
+
+| Format | Filename | Content-Type |
+| --- | --- | --- |
+| `.pdf` | `document.pdf` | `application/pdf` |
+| `.doc` | `document.doc` | `application/msword` |
+| `.docx` | `document.docx` | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
+| `.odt` | `document.odt` | `application/vnd.oasis.opendocument.text` |
+
+```text
+--boundary
+Content-Disposition: form-data; name="team_id"
+
+team_001
+--boundary
+Content-Disposition: form-data; name="file"; filename="document.docx"
+Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+
+<binary DOCX bytes>
+--boundary--
+```
+
+Read the [Document](#document) response and wait for `metadata_ready` before
+using pages. The `original` artifact of a converted file contains PDF bytes.
+
 ## Request bodies
 
 ### request-1
@@ -254,6 +288,9 @@ Literal `+` query values are encoded as `%2B`.
 ```json
 {
   "require_scroll_to_end": true,
+  "allow_handoff": true,
+  "approvers": [{"id": "reviewer_001", "verification_method": "Email"}],
+  "max_total_credits": 0,
   "method": "collect",
   "signers": [
     {
@@ -302,8 +339,11 @@ Literal `+` query values are encoded as `%2B`.
 ```json
 {
   "method": "virtual",
+  "allow_handoff": true,
+  "approvers": [{"id": "reviewer_001", "verification_method": "Email"}],
   "signers": [
     {
+      "id": "id_example_001",
       "verification_method": "Email",
       "notification_methods": [
         "Email"
@@ -2929,6 +2969,7 @@ List responses put objects in `data: []` and use pagination headers.
 ```json
 {
   "reminder": "weekly",
+  "allow_handoff": false,
   "name": "Example envelope",
   "message": "Please sign both documents.",
   "signers": [
@@ -3766,4 +3807,105 @@ The contact signs once. [SignerCapacity](#signercapacity) returns one row per ca
     {"signer_id":"signer_001","field_id":"field_002","sign_as":"Witness"}
   ]}]
 }
+```
+
+## Approvals and signer transfers
+
+[Assignment creation](#request-4) and [estimation](#request-5) support
+`approvers` and `allow_handoff`. [Envelope creation](#createenvelopepayload)
+and estimates accept `allow_handoff`. See the [participant rules](API_REFERENCE.md#approvals-and-signer-transfers).
+Only the first three routes below use `?signer-access-code={code}`.
+The SDK withholds workspace credentials on all three.
+
+### SigningWorkflow
+
+`GET /v1/signers/workflow` has no request body. The response data for a signer
+who can transfer the remaining documents is shown below.
+
+```json
+{
+  "role": "signer",
+  "handoff": {
+    "documents": [
+      {"id": "doc_002", "name": "Agreement"},
+      {"id": "doc_001", "name": "Annex"}
+    ],
+    "channels": ["Email"],
+    "credits": 0
+  }
+}
+```
+
+### ApproverWorkflow
+
+An approver receives the following data from the same route. An ineligible
+signer receives `role: "signer"` and `handoff: null`.
+
+```json
+{"role": "approver", "handoff": null}
+```
+
+### ApprovalRequest
+
+`POST /v1/signers/approve` records a review. Send the Boolean in the JSON body.
+Confirm only after reading to the end when scrolling is required.
+
+```json
+{"scrolled_to_end": true}
+```
+
+### SignerHandoffPayload
+
+`POST /v1/signers/handoff` uses a new recipient on the original channel.
+For WhatsApp, supply `whatsapp_phone_number` in place of `email`.
+Keep every ID in the order returned by `handoff.documents`.
+
+```json
+{
+  "document_ids": ["doc_002", "doc_001"],
+  "full_name": "Example Representative",
+  "reason": "New representative",
+  "email": "representative@example.invalid"
+}
+```
+
+### SignerReplacementPreview
+
+`GET /v1/documents/doc_002/signers/signer_001/replacement` has no body.
+The sender receives the following data for a pending WhatsApp invitation.
+
+```json
+{
+  "documents": [
+    {"id": "doc_002", "name": "Agreement"},
+    {"id": "doc_001", "name": "Annex"}
+  ],
+  "channels": ["Whatsapp"],
+  "credits": 0.45
+}
+```
+
+### ReplaceSignerPayload
+
+`POST /v1/documents/doc_002/signers/signer_001/replacement` uses an existing
+workspace contact. `signer_id` identifies the incoming contact. Supply
+`max_total_credits` as a number, including zero to prevent spending.
+
+```json
+{
+  "document_ids": ["doc_002", "doc_001"],
+  "signer_id": "signer_002",
+  "reason": "New representative",
+  "max_total_credits": 0.45
+}
+```
+
+### TransferSuccess
+
+Approval, handoff and sender replacement return this envelope on success.
+The completion receives no error. A changed pending list requires a fresh
+preview and confirmation after HTTP 409.
+
+```json
+{"status": 200, "message": "", "data": []}
 ```

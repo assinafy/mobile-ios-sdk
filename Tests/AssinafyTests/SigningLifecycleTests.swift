@@ -102,4 +102,98 @@ final class SigningLifecycleTests: XCTestCase {
         XCTAssertEqual((body?["signers"] as? [[String: Any]])?.first?["embedded"] as? Bool, true)
         XCTAssertEqual(mock.lastRequest?.idempotencyKey, "key")
     }
+
+    func testReplacementPreservesPreviewOrderAndCreditCeilingAndDoesNotRetry() async throws {
+        let mock = MockHTTPClient()
+        let resource = AssignmentResource(http: mock)
+        let path = "/documents/z/signers/outgoing/replacement"
+        let response = """
+            {"status":200,"data":{"documents":[{"id":"z","name":"Agreement"},{"id":"a","name":"Annex"}],
+              "channels":["Whatsapp"],"credits":0.45}}
+            """
+        mock.stub(response: APIResponse(data: Data(response.utf8), statusCode: 200))
+        let preview = try await resource.previewSignerReplacement(documentId: "z", signerId: "outgoing")
+        try mock.assertWorkspaceRequest(.get, path)
+        XCTAssertEqual(preview.documentIds, ["z", "a"])
+        XCTAssertEqual(preview.documents.last?.name, "Annex")
+        XCTAssertEqual(preview.credits, NSDecimalNumber(string: "0.45"))
+        let payload = ReplaceSignerPayload(
+            documentIds: preview.documentIds, signerId: "incoming", reason: "New representative",
+            maxTotalCredits: preview.credits)
+        mock.stubJSON(["status": 409, "message": "Changed"])
+        do {
+            try await resource.replaceSigner(documentId: "z", signerId: "outgoing", payload: payload)
+            XCTFail("Must surface stale previews")
+        } catch let error as APIError { XCTAssertEqual(error.statusCode, 409) }
+        XCTAssertEqual(mock.allRequests.count, 2)
+        try mock.assertWorkspaceRequest(
+            .post, path,
+            [
+                "document_ids": ["z", "a"], "signer_id": "incoming", "reason": "New representative",
+                "max_total_credits": 0.45,
+            ])
+        XCTAssertEqual(mock.lastRequest?.followsRedirects, false)
+        mock.stubEnvelopeList([])
+        let done = expectation(description: "replacement")
+        resource.replaceSigner(
+            documentId: "z", signerId: "outgoing",
+            payload: .init(documentIds: ["z"], signerId: "incoming", reason: "Transfer", maxTotalCredits: 0)
+        ) { error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 3)
+        try mock.assertWorkspaceRequest(
+            .post, path, ["document_ids": ["z"], "signer_id": "incoming", "reason": "Transfer", "max_total_credits": 0])
+    }
+
+    func testInvalidTransfersStayLocal() async {
+        let mock = MockHTTPClient()
+        let resource = AssignmentResource(http: mock)
+        for invalid in [
+            ReplaceSignerPayload(documentIds: [], signerId: "new", reason: "Transfer"),
+            ReplaceSignerPayload(documentIds: ["d", "d"], signerId: "new", reason: "Transfer"),
+            ReplaceSignerPayload(documentIds: [" "], signerId: "new", reason: "Transfer"),
+            ReplaceSignerPayload(documentIds: ["d"], signerId: "new", reason: " "),
+            ReplaceSignerPayload(documentIds: ["d"], signerId: "new", reason: String(repeating: "a", count: 256)),
+            ReplaceSignerPayload(documentIds: ["d"], signerId: "old", reason: "Transfer"),
+            ReplaceSignerPayload(documentIds: ["d"], signerId: "new", reason: "Transfer", maxTotalCredits: -1),
+        ] {
+            await assertThrowsValidationError {
+                try await resource.replaceSigner(documentId: "d", signerId: "old", payload: invalid)
+            }
+        }
+        XCTAssertTrue(mock.allRequests.isEmpty)
+    }
+
+    func testAssignmentReviewsPreserveSignerIdsDuringEstimation() async throws {
+        let mock = MockHTTPClient()
+        let client = AssinafyClient(http: mock)
+        let input: [String: Any] = [
+            "method": "virtual", "signers": [["id": "s", "notification_methods": []]],
+            "approvers": [["id": "r"], ["id": "t", "verification_method": "Whatsapp"]], "allow_handoff": true,
+        ]
+        var payload = try CreateAssignmentPayload(jsonData: JSONSerialization.data(withJSONObject: input))
+        payload.message = "Read first"
+        mock.stubEnvelope(["total_credits": 0.45])
+        _ = try await client.assignments.estimateCost(documentId: "d", payload: payload)
+        try mock.assertWorkspaceRequest(.post, "/documents/d/assignments/estimate-cost", input)
+        mock.stubEnvelope(["id": "a", "method": "virtual", "signers": []])
+        _ = try await client.assignments.create(documentId: "d", payload: payload)
+        var creation = input
+        creation["message"] = "Read first"
+        try mock.assertWorkspaceRequest(.post, "/documents/d/assignments", creation)
+        for invalid: [AssignmentApprover] in [
+            [.init(id: "s")], [.init(id: " ")], [.init(id: "r"), .init(id: "r")],
+            [.init(id: "r", verificationMethod: "DigitalCertificate")],
+        ] {
+            payload.approvers = invalid
+            XCTAssertThrowsError(try buildAssignmentBody(payload))
+            XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
+        }
+        payload.approvers = [.init(id: "r")]
+        payload.signers = [.descriptor(verificationMethod: "Email")]
+        XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
+    }
 }

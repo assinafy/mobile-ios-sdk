@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.21.0] - 2026-12-22
+
+### Added
+
+- Approver review before signing, signer handoff and sender replacement with an ordered document preview and credit ceiling.
+- DOC, DOCX and ODT uploads with server-side PDF conversion.
+- Webhook event constants for approval, signer changes, invitation delivery, reminders and document expiry.
+
+### Fixed
+
+- Empty notification lists allow the API to infer the delivery channel from the verification method.
+
 ## [1.20.0] - 2026-12-18
 
 ### Added

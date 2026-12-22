@@ -19,10 +19,10 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `GET /sign/theme`. Uses only the signer code; available before verification and after access closes.
     public func theme(signerAccessCode: String) async throws -> AccountTheme {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         return try await call(
             "Failed to fetch signer branding",
-            request: APIRequest.get("/sign/theme", queryItems: [URLQueryItem(name: "signer-access-code", value: code)])
+            request: APIRequest.get("/sign/theme", queryItems: query)
                 .withoutWorkspaceCredential())
     }
 
@@ -33,10 +33,10 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `GET /sign/logo`. Uses only the signer code; available before verification and after access closes.
     public func downloadLogo(signerAccessCode: String) async throws -> Data {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         return try await callData(
             "Failed to fetch signer branding",
-            request: APIRequest.get("/sign/logo", queryItems: [URLQueryItem(name: "signer-access-code", value: code)])
+            request: APIRequest.get("/sign/logo", queryItems: query)
                 .withoutWorkspaceCredential())
     }
 
@@ -47,12 +47,12 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `POST /sign/certified-copy`. Sends only to the original contact. documentId selects another document of the code’s envelope.
     public func resendCertifiedCopy(signerAccessCode: String, documentId: String? = nil) async throws -> CertifiedCopy {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         var body: [String: String] = [:]
         if let documentId { body["document_id"] = try requireId(documentId, name: "Document ID") }
         let request = APIRequest(
             method: .post, path: "/sign/certified-copy",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             body: try JSONEncoder.assinafy.encode(body), credential: .withheld)
         return try await call("Failed to resend certified copy", request: request)
     }
@@ -228,15 +228,66 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     // MARK: - Signer Self-Service (signer-facing flows)
 
+    /// Mirrors `GET /signers/workflow`. Read the participant's role and available handoff after verification.
+    public func workflow(signerAccessCode: String) async throws -> SigningWorkflow {
+        let query = try signingQuery(signerAccessCode)
+        return try await call(
+            "Failed to read signing workflow",
+            request: APIRequest.get("/signers/workflow", queryItems: query)
+                .withoutWorkspaceCredential())
+    }
+
+    /// Delivers the workflow on the main queue.
+    public func workflow(signerAccessCode: String, completion: @escaping (SigningWorkflow?, Error?) -> Void) {
+        withCompletion({ try await self.workflow(signerAccessCode: signerAccessCode) }, completion: completion)
+    }
+
+    /// Mirrors `POST /signers/approve`. Only an approver can approve. Confirm scrolling only after reading.
+    public func approve(signerAccessCode: String, scrolledToEnd: Bool = false) async throws {
+        try await submitWorkflowAction(
+            "/signers/approve", code: signerAccessCode, body: ["scrolled_to_end": scrolledToEnd])
+    }
+
+    /// Delivers the approval result on the main queue.
+    public func approve(signerAccessCode: String, scrolledToEnd: Bool, completion: @escaping (Error?) -> Void) {
+        withVoidCompletion(
+            { try await self.approve(signerAccessCode: signerAccessCode, scrolledToEnd: scrolledToEnd) },
+            completion: completion)
+    }
+
+    /// Mirrors `POST /signers/handoff`. Transfers the previewed documents once and expires their old links.
+    public func handoff(signerAccessCode: String, payload: SignerHandoffPayload) async throws {
+        try validateTransfer(documentIds: payload.documentIds, reason: payload.reason)
+        guard !payload.fullName.isBlank, payload.email != nil || payload.whatsappPhoneNumber?.isBlank == false else {
+            throw ValidationError("A handoff requires a name and contact details for the invitation channel")
+        }
+        if let email = payload.email { try validateEmail(email) }
+        try await submitWorkflowAction("/signers/handoff", code: signerAccessCode, body: payload)
+    }
+
+    /// Delivers the handoff result on the main queue.
+    public func handoff(signerAccessCode: String, payload: SignerHandoffPayload, completion: @escaping (Error?) -> Void)
+    {
+        withVoidCompletion(
+            { try await self.handoff(signerAccessCode: signerAccessCode, payload: payload) }, completion: completion)
+    }
+
+    private func submitWorkflowAction(_ path: String, code: String, body: some Encodable & Sendable) async throws {
+        var request = APIRequest(
+            method: .post, path: path, queryItems: try signingQuery(code),
+            body: try JSONEncoder.assinafy.encode(body)
+        ).withoutWorkspaceCredential()
+        request.followsRedirects = false
+        try await callVoid("Failed to submit signing workflow action", request: request)
+    }
+
     /// Mirrors `GET /signers/identity-verification`, using only the signer access code.
     /// `InReview` permits signing; certification waits for the workspace's decision.
     public func identityVerification(signerAccessCode: String) async throws -> IdentityVerificationState {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         let request = APIRequest.get(
             "/signers/identity-verification",
-            queryItems: [
-                URLQueryItem(name: "signer-access-code", value: code)
-            ]
+            queryItems: query
         ).withoutWorkspaceCredential()
         return try await call("Failed to fetch identity verification", request: request)
     }
@@ -247,12 +298,12 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         signerAccessCode: String,
         payload: StartIdentityVerificationPayload
     ) async throws -> IdentityVerificationSession {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         guard payload.consent else { throw ValidationError("Explicit biometric consent is required") }
         let request = APIRequest(
             method: .post,
             path: "/signers/identity-verification",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             body: try JSONEncoder.assinafy.encode(payload),
             credential: .withheld
         )
@@ -261,11 +312,10 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Fetches the signer's own information using a signer access code.
     ///
-    /// - Parameter signerAccessCode: The signer access code from the signing URL.
+    /// - Parameter signerAccessCode: The access code issued for this signing session.
     /// - Returns: ``SignerSelfInfo`` with additional fields like `hasSignature` and `hasInitial`.
     public func getSelf(signerAccessCode: String) async throws -> SignerSelfInfo {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        let items = [URLQueryItem(name: "signer-access-code", value: code)]
+        let items = try signingQuery(signerAccessCode)
         return try await call(
             "Failed to fetch signer self info",
             request: APIRequest.get("/signers/self", queryItems: items)
@@ -274,7 +324,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Allows a signer to accept the terms of use.
     ///
-    /// - Parameter signerAccessCode: The signer access code from the signing URL.
+    /// - Parameter signerAccessCode: The access code issued for this signing session.
     /// - Returns: ``AcceptTermsResponse`` confirming acceptance. The current
     ///   API returns no profile data, so legacy `fullName` and `email` values
     ///   are empty unless an older server includes them.
@@ -310,11 +360,11 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `PUT /signers/language`. Returns the saved language for this and future requests in this workspace.
     public func setLanguage(_ language: String, signerAccessCode: String) async throws -> String {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         guard !language.isBlank else { throw ValidationError("Language is required") }
         let request = try APIRequest.put(
             "/signers/language", body: ["language": language],
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)]
+            queryItems: query
         )
         .withoutWorkspaceCredential()
         struct SavedLanguage: Decodable { let language: String }
@@ -333,11 +383,11 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `PUT /signers/stop-reminders`. Stops automatic reminders for the current signing request.
     public func stopReminders(signerAccessCode: String) async throws {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         let request = APIRequest(
             method: .put,
             path: "/signers/stop-reminders",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             credential: .withheld
         )
         try await callVoid("Failed to stop signer reminders", request: request)
@@ -349,11 +399,11 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     /// - Throws: ``APIError`` if verification fails.
     public func verifyEmail(payload: VerifyEmailPayload) async throws {
         guard !payload.verificationCode.isBlank else { throw ValidationError("Verification code is required") }
-        let code = try requireId(payload.signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(payload.signerAccessCode)
         let request = APIRequest(
             method: .post,
             path: "/verify",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             body: try JSONEncoder.assinafy.encode(payload),
             credential: .withheld
         )
@@ -363,7 +413,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     /// Uploads a signature or initial image for a signer.
     ///
     /// - Parameters:
-    ///   - signerAccessCode: The signer access code from the signing URL.
+    ///   - signerAccessCode: The access code issued for this signing session.
     ///   - type: The type of image to upload (signature or initial).
     ///   - imageData: PNG or JPEG image data.
     ///   - reuse: When `true`, marks the uploaded image to be reused for future
@@ -388,7 +438,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         imageData: Data,
         reusePreference: Bool?
     ) async throws {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        var items = try signingQuery(signerAccessCode)
         let contentType: String
         if imageData.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
             contentType = "image/png"
@@ -397,10 +447,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         } else {
             throw ValidationError("Signature image must be PNG or JPEG data")
         }
-        var items = [
-            URLQueryItem(name: "signer-access-code", value: code),
-            URLQueryItem(name: "type", value: type.stringValue),
-        ]
+        items.append(.init(name: "type", value: type.stringValue))
         if let reusePreference { items.append(.init(name: "reuse", value: reusePreference ? "true" : "false")) }
         let request = APIRequest(
             method: .post,
@@ -416,15 +463,14 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     /// Downloads a signer's signature or initial image.
     ///
     /// - Parameters:
-    ///   - signerAccessCode: The signer access code from the signing URL.
+    ///   - signerAccessCode: The access code issued for this signing session.
     ///   - type: The type of image to download (signature or initial).
     /// - Returns: The raw image data (PNG or JPEG).
     public func downloadSignature(
         signerAccessCode: String,
         type: SignatureType
     ) async throws -> Data {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        let items = [URLQueryItem(name: "signer-access-code", value: code)]
+        let items = try signingQuery(signerAccessCode)
         return try await callData(
             "Failed to download signature",
             request: APIRequest.get("/signature/\(type.stringValue)", queryItems: items)
@@ -451,8 +497,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         -> DocumentDetails
     {
         let sid = try requireId(signerId, name: "Signer ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        var items = [URLQueryItem(name: "signer-access-code", value: code)]
+        var items = try signingQuery(signerAccessCode)
         if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
         return try await call(
             "Failed to fetch signer's current document",
@@ -485,9 +530,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         params: SignerDocumentListParams = SignerDocumentListParams()
     ) async throws -> PaginatedResult<DocumentDetails> {
         let sid = try requireId(signerId, name: "Signer ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        var items = params.toQueryItems()
-        items.append(URLQueryItem(name: "signer-access-code", value: code))
+        let items = try params.toQueryItems() + signingQuery(signerAccessCode)
         return try await callList(
             "Failed to list signer documents",
             request: APIRequest.get("/signers/\(sid)/documents", queryItems: items)
@@ -501,7 +544,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - signerId: The signer identifier.
-    ///   - signerAccessCode: The signer access code from the signing URL.
+    ///   - signerAccessCode: The access code issued for this signing session.
     ///   - search: Free-text search term.
     ///   - status: Legacy server extension retained for compatibility.
     public func searchSignerDocuments(
@@ -511,8 +554,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         status: String? = nil
     ) async throws -> PaginatedResult<DocumentDetails> {
         let sid = try requireId(signerId, name: "Signer ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        var items = [URLQueryItem(name: "signer-access-code", value: code)]
+        var items = try signingQuery(signerAccessCode)
         if let search, !search.isEmpty { items.append(.init(name: "search", value: search)) }
         if let status, !status.isEmpty { items.append(.init(name: "status", value: status)) }
         return try await callList(
@@ -574,7 +616,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     /// Set scrolledToEnd only after the signer reaches the end of every submitted document.
     public func signMultipleDocuments(signerAccessCode: String, documentIds: [String], scrolledToEnd: Bool) async throws
     {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode, scrolledToEnd: scrolledToEnd)
         guard !documentIds.isEmpty else {
             throw ValidationError("documentIds must not be empty")
         }
@@ -586,7 +628,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         let request = APIRequest(
             method: .put,
             path: "/signers/documents/sign-multiple",
-            queryItems: signingQuery(code, scrolledToEnd: scrolledToEnd),
+            queryItems: query,
             body: body,
             credential: .withheld
         )
@@ -612,7 +654,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         documentIds: [String],
         reason: String
     ) async throws {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         guard !documentIds.isEmpty else {
             throw ValidationError("documentIds must not be empty")
         }
@@ -627,7 +669,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         let request = APIRequest(
             method: .put,
             path: "/signers/documents/decline-multiple",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             body: body,
             credential: .withheld
         )
@@ -656,12 +698,12 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     ) async throws -> Data {
         let sid = try requireId(signerId, name: "Signer ID")
         let did = try requireId(documentId, name: "Document ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         return try await callData(
             "Failed to download signer document artifact",
             request: APIRequest.get(
                 "/signers/\(sid)/documents/\(did)/download/\(artifact.pathValue)",
-                queryItems: [URLQueryItem(name: "signer-access-code", value: code)]
+                queryItems: query
             ).withoutWorkspaceCredential())
     }
 
@@ -680,8 +722,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     public func getSigningDocument(
         signerAccessCode: String, hasAcceptedTerms: Bool? = nil, expand: [String], documentId: String? = nil
     ) async throws -> DocumentDetails {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        var items = [URLQueryItem(name: "signer-access-code", value: code)]
+        var items = try signingQuery(signerAccessCode)
         if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
         if let documentId {
             items.append(.init(name: "document_id", value: try requireId(documentId, name: "Document ID")))
@@ -796,11 +837,11 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     // MARK: - Private
 
     private func acceptTermsRequest(signerAccessCode: String) throws -> APIRequest {
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         return APIRequest(
             method: .put,
             path: "/signers/accept-terms",
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)],
+            queryItems: query,
             credential: .withheld
         )
     }

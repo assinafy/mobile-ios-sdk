@@ -352,9 +352,8 @@ public enum SignerReference: Sendable {
     ///
     /// - Parameters:
     ///   - id: The signer's ID.
-    ///   - verification: How the signer proves their identity. Omit for
-    ///     ``SignerVerificationMethod/email``.
-    ///   - notifications: Channels used to notify the signer. Omit for email only.
+    ///   - verification: Inferred from the notification channel. Both default to email.
+    ///   - notifications: One matching channel. Omit or pass an empty list to infer it.
     ///   - step: The 1-based signing order for sequential assignments; `nil`
     ///     for parallel signing. A ``SignerVerificationMethod/digitalCertificate``
     ///     signer must be alone in their step.
@@ -454,6 +453,10 @@ public struct CreateAssignmentPayload: Sendable {
     public var message: String?
     public var expiresAt: String?
     public var copyReceivers: [String]?
+    /// All listed contacts must approve before the first signing step.
+    public var approvers: [AssignmentApprover]?
+    /// Permit eligible verified signers to transfer their pending documents once.
+    public var allowHandoff: Bool?
     /// Email reminders start with each signer's invitation.
     public var reminder: AutomaticReminder?
     /// Require each signer to reach the end of the document before signing.
@@ -518,6 +521,8 @@ public struct CreateAssignmentPayload: Sendable {
             message: body.message, expiresAt: body.expiresAt,
             copyReceivers: body.copyReceivers ?? body.legacyCopyReceivers
         )
+        approvers = body.approvers
+        allowHandoff = body.allowHandoff
         reminder = body.reminder
         requireScrollToEnd = body.requireScrollToEnd
         embeddedSignerIds = signers.filter { $0.embedded == true }.compactMap(\.id)
@@ -624,16 +629,19 @@ struct AssignmentPayloadBody: Codable {
     let method: String
     let signers: [AssignmentSignerBody]?
     let entries: [AssignmentEntryBody]?
-    let message: String?
-    let expiresAt: String?
-    let copyReceivers: [String]?
+    var approvers: [AssignmentApprover]?
+    var allowHandoff: Bool?
+    var message: String?
+    var expiresAt: String?
+    var copyReceivers: [String]?
     var legacyCopyReceivers: [String]?
     var requireScrollToEnd: Bool?
     var reminder: AutomaticReminder?
     var maxTotalCredits: Decimal?
 
     enum CodingKeys: String, CodingKey {
-        case method, signers, entries, message
+        case method, signers, entries, message, approvers
+        case allowHandoff = "allow_handoff"
         case expiresAt = "expires_at"
         case copyReceivers = "copy_receiver_ids"
         case legacyCopyReceivers = "copy_receivers"
@@ -641,12 +649,6 @@ struct AssignmentPayloadBody: Codable {
         case reminder
         case maxTotalCredits = "max_total_credits"
     }
-}
-
-struct AssignmentEstimateBody: Encodable {
-    let method: String
-    let signers: [AssignmentSignerBody]?
-    let entries: [AssignmentEntryBody]?
 }
 
 func validateSigningSteps(_ signers: [(step: Int?, verification: String?)]) throws {
@@ -687,10 +689,10 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
     guard !payload.signers.isEmpty || payload.method == .collect else {
         throw ValidationError("At least one signer is required")
     }
-    try validateDigitalCertificateAssignmentMethod(payload)
     try validateCreditCeiling(payload.maxTotalCredits)
     var signerBodies = try buildSignerBodies(
         payload.signers, embeddedSignerIds: payload.embeddedSignerIds, capacities: payload.signerCapacities)
+    try validateAssignmentParticipants(payload, signers: signerBodies)
     try validateSigningSteps(signerBodies.map { ($0.step, $0.verificationMethod) })
     if payload.copyReceivers?.contains(where: { $0.isBlank }) == true {
         throw ValidationError("Copy receiver IDs cannot be empty")
@@ -710,6 +712,8 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
         method: payload.method.stringValue,
         signers: signerBodies.isEmpty ? nil : signerBodies,
         entries: entryBodies,
+        approvers: payload.approvers,
+        allowHandoff: payload.allowHandoff,
         message: payload.message,
         expiresAt: payload.expiresAt,
         copyReceivers: payload.copyReceivers,
@@ -719,29 +723,33 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
     )
 }
 
-func buildAssignmentEstimateBody(_ payload: CreateAssignmentPayload) throws -> AssignmentEstimateBody {
+func buildAssignmentEstimateBody(_ payload: CreateAssignmentPayload) throws -> AssignmentPayloadBody {
     // The contract marks `signers` required only for `virtual`, but the API prices per signer in
     // both modes and answers a signer-less body with
     // 400 "Pelo menos um signatários precisa ser informado."
     if payload.signers.isEmpty {
         throw ValidationError("Assignment estimates require at least one signer")
     }
-    try validateDigitalCertificateAssignmentMethod(payload)
     var signers = try payload.signers.map { try buildSignerBody($0, estimating: true) }
+    try validateAssignmentParticipants(payload, signers: signers)
     try applyCapacities(payload.signerCapacities, to: &signers)
     try addSecondCapacities(payload, to: &signers)
-    // Only a two-capacity estimate needs contact IDs to price the signer once.
-    for index in signers.indices where payload.secondSignerCapacities[signers[index].id ?? ""] == nil {
-        signers[index].id = nil
+    // Reviews require named signers. Two capacities share a single invitation.
+    if payload.approvers?.isEmpty != false {
+        for index in signers.indices where payload.secondSignerCapacities[signers[index].id ?? ""] == nil {
+            signers[index].id = nil
+        }
     }
     let entries = try payload.entries?.map(buildEntryBody)
     if payload.method == .collect, entries?.isEmpty != false {
         throw ValidationError("Collect assignment estimates require at least one entry")
     }
-    return AssignmentEstimateBody(
+    return AssignmentPayloadBody(
         method: payload.method.stringValue,
         signers: signers,
-        entries: entries
+        entries: entries,
+        approvers: payload.approvers,
+        allowHandoff: payload.allowHandoff
     )
 }
 
@@ -772,10 +780,22 @@ private func addSecondCapacities(_ payload: CreateAssignmentPayload, to signers:
     }
 }
 
-private func validateDigitalCertificateAssignmentMethod(_ payload: CreateAssignmentPayload) throws {
-    let hasDigitalCertificateSigner = payload.signers.contains { reference in
-        guard case .descriptor(_, let verificationMethod, _, _) = reference else { return false }
-        return verificationMethod == SignerVerificationMethod.digitalCertificate.rawValue
+private func validateAssignmentParticipants(_ payload: CreateAssignmentPayload, signers: [AssignmentSignerBody]) throws
+{
+    if let approvers = payload.approvers, !approvers.isEmpty {
+        guard !signers.isEmpty, signers.allSatisfy({ $0.id?.isBlank == false }) else {
+            throw ValidationError("Approvals require signer IDs")
+        }
+        var ids = Set(signers.compactMap(\.id))
+        for field in (payload.entries ?? []).flatMap(\.fields) { ids.insert(field.signerId) }
+        for approver in approvers {
+            guard !approver.id.isBlank, ids.insert(approver.id).inserted,
+                SignerNotificationMethod(rawValue: approver.verificationMethod ?? "Email") != nil
+            else { throw ValidationError("Use distinct approvers with Email or Whatsapp verification") }
+        }
+    }
+    let hasDigitalCertificateSigner = signers.contains {
+        $0.verificationMethod == SignerVerificationMethod.digitalCertificate.rawValue
     }
     guard payload.method == .virtual || !hasDigitalCertificateSigner else {
         throw ValidationError(
@@ -811,7 +831,7 @@ func validateSignerDelivery(
     if let verificationMethod, !supportedVerificationMethods.contains(verificationMethod) {
         throw ValidationError("Unsupported signer verification method")
     }
-    guard let notificationMethods else { return }
+    guard let notificationMethods, !notificationMethods.isEmpty else { return }
     guard notificationMethods.count == 1,
         let notification = notificationMethods.first.flatMap(SignerNotificationMethod.init(rawValue:))
     else {

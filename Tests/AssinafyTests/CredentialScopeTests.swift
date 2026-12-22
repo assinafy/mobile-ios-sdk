@@ -644,4 +644,79 @@ extension CredentialScopeTests {
             try await c.signers.signMultipleDocuments(signerAccessCode: "", documentIds: ["d"], scrolledToEnd: true)
         }
     }
+
+    func testParticipantWorkflowUsesOnlyTheSignerCode() async throws {
+        let client = AssinafyClient(http: mock)
+        let query = [URLQueryItem(name: "signer-access-code", value: "verified")]
+        mock.stubEnvelope(["role": "approver", "handoff": NSNull()])
+        let review = try await client.signers.workflow(signerAccessCode: "verified")
+        XCTAssertEqual(review.role, "approver")
+        XCTAssertNil(review.handoff)
+        assertNoCredential("/signers/workflow")
+        XCTAssertEqual(mock.lastRequest?.method, .get)
+        XCTAssertNil(mock.lastRequest?.body)
+        XCTAssertEqual(mock.lastRequest?.queryItems, query)
+
+        mock.stubEnvelopeList([])
+        try await client.signers.approve(signerAccessCode: "verified", scrolledToEnd: true)
+        assertNoCredential("/signers/approve")
+        XCTAssertEqual(mock.lastRequest?.method, .post)
+        XCTAssertEqual(mock.lastRequest?.queryItems, query)
+        XCTAssertEqual(mock.lastRequest?.followsRedirects, false)
+        XCTAssertEqual(
+            try JSONDecoder().decode([String: Bool].self, from: XCTUnwrap(mock.lastRequest?.body)),
+            ["scrolled_to_end": true])
+
+        mock.stubEnvelope([
+            "role": "signer",
+            "handoff": [
+                "documents": [["id": "b", "name": "Second"], ["id": "a", "name": "First"]],
+                "channels": ["Email"], "credits": 0,
+            ],
+        ])
+        let workflow = try await client.signers.workflow(signerAccessCode: "verified")
+        let scope = try XCTUnwrap(workflow.handoff)
+        XCTAssertEqual(scope.channels, ["Email"])
+        let done = expectation(description: "handoff")
+        mock.stubEnvelopeList([])
+        client.signers.handoff(
+            signerAccessCode: "verified",
+            payload: .init(
+                documentIds: scope.documentIds, fullName: "New Contact", reason: "New representative",
+                email: "new@example.invalid")
+        ) { error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 3)
+        assertNoCredential("/signers/handoff")
+        XCTAssertEqual(mock.lastRequest?.method, .post)
+        XCTAssertEqual(mock.lastRequest?.queryItems, query)
+        XCTAssertEqual(mock.lastRequest?.followsRedirects, false)
+        let body = try JSONSerialization.jsonObject(with: XCTUnwrap(mock.lastRequest?.body)) as? NSDictionary
+        XCTAssertEqual(
+            body,
+            [
+                "document_ids": ["b", "a"], "full_name": "New Contact", "email": "new@example.invalid",
+                "reason": "New representative",
+            ])
+    }
+
+    func testWorkflowRejectsBlankCodeOrIncompleteRecipientBeforeIO() async {
+        let signers = SignerResource(http: mock)
+        let valid = SignerHandoffPayload(
+            documentIds: ["a"], fullName: "New Contact", reason: "Transfer", email: "new@example.invalid")
+        await assertThrowsValidationError { _ = try await signers.workflow(signerAccessCode: " ") }
+        await assertThrowsValidationError { try await signers.approve(signerAccessCode: "") }
+        await assertThrowsValidationError { try await signers.handoff(signerAccessCode: "", payload: valid) }
+        for invalid in [
+            SignerHandoffPayload(documentIds: ["a"], fullName: "Name", reason: "Transfer"),
+            SignerHandoffPayload(documentIds: ["a"], fullName: "Name", reason: "Transfer", email: "bad"),
+            SignerHandoffPayload(documentIds: ["a"], fullName: " ", reason: "Transfer", email: "new@example.invalid"),
+        ] {
+            await assertThrowsValidationError { try await signers.handoff(signerAccessCode: "code", payload: invalid) }
+        }
+        XCTAssertTrue(mock.allRequests.isEmpty)
+    }
 }

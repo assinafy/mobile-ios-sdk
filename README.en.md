@@ -9,7 +9,7 @@ A dependency-free Swift 6.3+ SDK (language mode 6) for the Assinafy v1 API. It s
 Add this repository as a Swift Package in Xcode, or declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.20.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.21.0")
 ```
 
 The product is `Assinafy`. Import it with `import Assinafy`.
@@ -39,23 +39,22 @@ Marketplace apps are public clients: exact HTTPS callback, PKCE S256, and no `cl
 ```swift
 let publicClient = AssinafyClient(configuration: AssinafyClientConfiguration())
 let resource = try await publicClient.oauth.protectedResourceMetadata()
-let server = try await publicClient.oauth.authorizationServerMetadata(
-    issuer: resource.authorizationServers[0]
-)
+guard let issuer = resource.authorizationServers.first else { throw URLError(.badServerResponse) }
+let server = try await publicClient.oauth.authorizationServerMetadata(issuer: issuer)
 let request = OAuthAuthorizationRequest(
     clientId: clientId,
     redirectURI: "https://app.example.invalid/oauth/callback",
     scopes: [.documentsRead, .documentsWrite, .accountRead, .openID, .offlineAccess],
     resource: resource.resource
 )
-let authorizationURL = request.authorizationURL(endpoint: server.authorizationEndpoint)!
+guard let authorizationURL = request.authorizationURL(endpoint: server.authorizationEndpoint) else { throw URLError(.badURL) }
 ```
 
 Open `authorizationURL` with `ASWebAuthenticationSession` and retain `request` until the callback. The SDK generates fresh PKCE, `state`, and `nonce` values. Validate `state` and `iss` before exchanging the code:
 
 ```swift
-let code = try OAuthCallback(callbackURL: callbackURL)!
-    .validate(against: request, issuer: server.issuer)
+guard let callback = OAuthCallback(callbackURL: callbackURL) else { throw URLError(.badServerResponse) }
+let code = try callback.validate(against: request, issuer: server.issuer)
 let token = try await publicClient.oauth.exchangeAuthorizationCode(
     .authorizationCode(
         code: code,
@@ -87,7 +86,7 @@ To restrict access from the start, set `teamId` on upload or template creation o
 
 ## Complete signing flow
 
-The flow is upload → processing → signers → estimate → assignment → confirmation/verification → signing → certification and download.
+PDF is the default. For Word or OpenDocument files, set `options.format` to `.doc`, `.docx` or `.odt` before upload. Wait for conversion before placing fields. The limit is 25 MB and 2,000 pages.
 
 ```swift
 let options = AssinafyClient.UploadOptions(signers: [
@@ -103,6 +102,10 @@ The helper creates a virtual email assignment. For full control, call `documents
 
 To require scrolling, set `requireScrollToEnd = true` on the assignment. Call `signers.getSigningDocument` with `expand: ["require_scroll_to_end"]`. Pass `scrolledToEnd: true` to `assignments.sign` or `signers.signMultipleDocuments` only after the signer reaches the end of every document.
 
+On paid plans, set `approvers` on the assignment before estimating. After verification, read `signers.workflow`. Each approver calls `signers.approve` or `assignments.decline`. Signing begins only after all approvals. A rejection stops the document.
+
+Set `allowHandoff` on an assignment or envelope to let an eligible signer transfer once. Review `workflow.handoff` before `signers.handoff`. Senders use `assignments.previewSignerReplacement` and `assignments.replaceSigner`. Keep the [preview order](docs/API_REFERENCE.md#approvals-and-signer-transfers) and confirm again after HTTP 409.
+
 ### Verification and notification methods
 
 | Verification | Requirements | Experience |
@@ -112,11 +115,11 @@ To require scrolling, set `requireScrollToEnd = true` on the assignment. Call `s
 | `IdDocumentFaceMatchBasic` | Enabled feature, CPF, and Email or Whatsapp | Explicit consent, ID capture, and selfie; workspace review may be required |
 | `DigitalCertificate` | Enabled feature, CPF/CNPJ, virtual assignment, and signer alone in the step | ICP-Brasil A1 or A3 certificate through the web page and Web PKI |
 
-Call `assignments.estimateCost` before creating the assignment. Whatsapp, biometric, and certificate verification may consume credits. A1/A3 never uploads a private key to this SDK: open the signing URL in the browser.
+Omit the channel or pass `[]` to infer it. Both methods default to Email. Estimate with `assignments.estimateCost` before sending. Whatsapp, biometric, and certificate verification may consume credits. A1/A3 never uploads a private key to this SDK: open the signing URL in the browser.
 
 In the biometric flow, the signer reads `signers.identityVerification` and calls `startIdentityVerification` only after consent and `canStart`. Preserve the URL fragment and treat the URL as a secret. `pending_identity_review` permits signing but holds certification. The workspace reads `assignments.identityReview`; evidence images and review decisions require a direct workspace credential.
 
-With the signer code, use `documents.confirmSignerData`, `signers.acceptTerms`, `signers.verifyEmail` for OTP, and `assignments.sign`. These calls omit the workspace credential. Signers can stop automatic reminders with `signers.stopReminders`. Track certification with `documents.search(expand: ["awaiting_certification"])`. Exact calls are in the [reference](docs/API_REFERENCE.md#signers) and [payload catalog](docs/PAYLOADS.md).
+With the signer code, use `documents.confirmSignerData`, `signers.acceptTerms`, `signers.verifyEmail` for OTP, and `assignments.sign`. These calls omit the workspace credential. Signers can stop automatic reminders with `signers.stopReminders`. Watch `signer_signed_document` and `document_ready`. After certification, call `documents.downloadArtifact(documentId: id, artifact: .certificated)` with the workspace client. Exact calls are in the [reference](docs/API_REFERENCE.md#signers) and [payload catalog](docs/PAYLOADS.md).
 
 For ordered signing, assign every signer a step starting at 1 without gaps. Signers on the same step work in parallel. In `collect`, each listed signer needs a field. Use `copyReceivers` for contacts who should receive a completed copy.
 

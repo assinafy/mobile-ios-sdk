@@ -94,8 +94,13 @@ final class EnvelopeResourceTests: XCTestCase {
                 .signer(id: "a", verification: .digitalCertificate), .id("b"),
             ], documents: [.init(id: "d1", signerIds: ["a"]), .init(id: "d2", signerIds: ["b"])])
         group.reminder = .weekly
+        group.allowHandoff = true
         let wire = try JSONEncoder.assinafy.encode(group)
-        XCTAssertEqual(try CreateEnvelopePayload(jsonData: wire).reminder, .weekly)
+        let decoded = try CreateEnvelopePayload(jsonData: wire)
+        XCTAssertEqual(decoded.reminder, .weekly)
+        XCTAssertEqual(decoded.allowHandoff, true)
+        let body = try JSONSerialization.jsonObject(with: wire) as? [String: Any]
+        XCTAssertEqual(body?["allow_handoff"] as? Bool, true)
         group.documents[0].signerIds.append("b")
         XCTAssertThrowsError(try JSONEncoder.assinafy.encode(group))
     }

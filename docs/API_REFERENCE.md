@@ -196,6 +196,10 @@ build a URL locally and send no request.
 
 ### Authorization request
 
+`OAuthPKCE()` generates a fresh verifier and S256 challenge.
+`OAuthPKCE.init(codeVerifier:)` restores the verifier of one pending attempt.
+`OAuthPKCE.randomURLSafeToken()` returns 43 URL-safe characters for a single use.
+
 `OAuthAuthorizationRequest` produces this query against the authorization
 endpoint (`https://auth.assinafy.com.br/oauth/authorize`):
 
@@ -220,16 +224,18 @@ forms expose `clientId`, `redirectURI`, `scopes`, `pkce`,
 
 The standard initializer generates a fresh nonce. The explicit-`nonce` overload
 restores a retained in-flight request. The `code_verifier` is **never** sent here.
-`OAuthCallback.validate(against:issuer:)`
-then checks the callback, `state` and `iss` first on approvals and error
-redirects alike: it throws `ValidationError` on a `state` mismatch (compared in
-constant time) on duplicate security parameters or conflicting `code`/`error`, or on a missing `iss` or one other than the expected issuer
-(`OAuthResource.defaultIssuer` when none is passed); then `APIError` carrying
-the server's `error`; then `ValidationError` when no code is present.
+`OAuthCallback(callbackURL:)` returns nil for an unparseable URL or duplicate
+response parameters. Handle nil before calling `validate(against:issuer:)`.
+Validation checks `state` and `iss` before processing a code or refusal.
+Mismatches, conflicting `code` and `error`, and missing codes raise `ValidationError`.
+A refusal raises `APIError` with the OAuth error. The issuer defaults to `OAuthResource.defaultIssuer`.
 Callback queries use form decoding: `+` means a space and `%2B` means a literal
 plus. Authorization URLs and API queries encode literal plus signs as `%2B`.
 
 ### Token request
+
+Build `OAuthTokenPayload` with `authorizationCode(code:redirectURI:codeVerifier:clientId:clientSecret:resource:)`
+or `refreshToken(_:clientId:clientSecret:resource:)`. Keep `clientSecret` nil.
 
 A PKCE verifier contains 43–128 unreserved ASCII characters (`A-Z`, `a-z`,
 `0-9`, `-`, `.`, `_`, `~`). The exchange method accepts only the authorization-code
@@ -292,12 +298,13 @@ A refresh that fails without an OAuth error — a timeout, lost connection,
 cancellation, `3xx`, `5xx`, or a response without a new refresh token — may
 still have retired the token sent. Continue only with a different refresh token
 saved since; if the stored one is still the token sent, never send it again and
-ask the user to connect again. Only a `NetworkError` whose underlying `URLError`
-code is `cannotFindHost`, `dnsLookupFailed`, `cannotConnectToHost`,
-`secureConnectionFailed`, or a `serverCertificate…` code shows that the request
-never left, so only that failure is safe to retry.
+ask the user to connect again.
 
 ### Revocation request
+
+Use `OAuthRevokePayload(token:clientId:tokenTypeHint:clientSecret:)`. An optional
+`OAuthTokenTypeHint.refreshToken.rawValue` or `.accessToken.rawValue` identifies
+the token type. Leave `clientSecret` nil.
 
 ```text
 client_id=cli_2b9e44d1&token=rt_6a2f08c5e1b74d39&token_type_hint=refresh_token
@@ -519,7 +526,7 @@ Unless marked public, document operations require account auth.
 
 | Async SDK method | Auth | Exact request | Wire response and SDK result |
 | --- | --- | --- | --- |
-| `upload(_:options:)` | Account | `POST /accounts/{accountId}/documents`; multipart required `file` containing a PDF and optional `team_id` | `Document` -> `DocumentUploadResponse`. The SDK validates PDF magic bytes and the 25 MB limit first. |
+| `upload(_:options:)` | Account | `POST /accounts/{accountId}/documents`; multipart `file` containing PDF, DOC, DOCX or ODT and optional `team_id` | `Document` -> `DocumentUploadResponse`. The SDK validates PDF magic bytes and the 25 MB limit first. |
 | `list(params: ListParams, accountId:)` | Account | `GET /accounts/{accountId}/documents`; optional `page`, `per-page`, `search`, `sort`, plus caller-defined compatibility `extra` queries | `PaginatedResult<DocumentListItem>` |
 | `list(params: DocumentListParams, accountId:)` | Account | Same path; optional `status`, `method=virtual\|collect`, `search`, `tags` (comma-separated tag IDs), `sort`, `page`, `per-page` | `PaginatedResult<DocumentListItem>` |
 | `search(search:status:accountId:)` | Account | `GET /accounts/{accountId}/documents/search`; optional `search`, `status` | Lightweight `PaginatedResult<DocumentListItem>`; preserved source-compatible overload |
@@ -563,7 +570,7 @@ Other optional signer keys are `verification_method=Email|Whatsapp|DigitalCertif
 keys are `editor_fields: [{field_id, value}]`, `name`, `message`, `expires_at`,
 and `tags`. Here, and only here, `tags` are tag **names** that the API may create;
 the document-tag attachment endpoints use tag IDs. When supplied,
-`notification_methods` contains exactly one value. Email and Whatsapp
+`notification_methods` accepts one value. An empty list or omitted channel lets the API infer delivery. Email and Whatsapp
 verification require their matching notification; certificate and biometric
 verification accept either notification channel.
 
@@ -622,6 +629,10 @@ The full creation body is:
 ```json
 {
   "method": "collect",
+  "allow_handoff": true,
+  "approvers": [{"id":"reviewer_001","verification_method":"Email"}],
+  "require_scroll_to_end": true,
+  "max_total_credits": 0,
   "signers": [
     {
       "id": "signer_example_001",
@@ -688,7 +699,7 @@ for the completed copy. Requests encode `copy_receiver_ids`, responses contain
 `copy_receivers` objects. JSON input also accepts the legacy `copy_receivers`
 array of IDs and rejects conflicting lists.
 
-Assignment estimation omits IDs except for two-capacity signers. It omits steps,
+Assignment estimation preserves signer IDs for approvals and two-capacity signers. It omits steps,
 message, expiry, and copy receivers. A virtual estimate requires a nonempty
 `signers` array whose entries contain optional `verification_method`,
 `notification_methods`, and `sign_as`; `{}` means the Email defaults. A collect estimate
@@ -708,6 +719,60 @@ The assignment list operation accepts `page`, `per-page` and `sort`; leave gener
 The workspace query key is camelCase `accountId` on both production and sandbox.
 The SDK uses the explicit argument before `defaultAccountId`; OAuth may derive the
 workspace from the access token when both are absent.
+
+### Approvals and signer transfers
+
+[Complete requests and response data](PAYLOADS.md#approvals-and-signer-transfers)
+
+On paid plans, set `CreateAssignmentPayload.approvers` to a list of
+`AssignmentApprover(id:verificationMethod:)`. Each contact must be distinct from
+every signer and other approver. The method is `Email` by default or `Whatsapp`.
+Supply at least one named signer, including in estimates. The API invites signers
+only after all reviews pass. An approver can reject with `assignments.decline`
+(`DeclineAssignmentPayload.declineReason` maps to `decline_reason`), which stops the document.
+An approval records a decision and contributes no signature. A signing capacity
+of `Approve` still requires a signature.
+
+Set `allowHandoff: Bool?` on `CreateAssignmentPayload` or `CreateEnvelopePayload`
+to permit a one-time transfer by an eligible verified signer. Nil omits the flag
+and the server defaults to false. Estimates, creation, schedules and their JSON
+adapters use `allow_handoff`. Approvers are available on individual assignments.
+Embedded, certificate and biometric signers cannot transfer. A transfer covers
+every eligible pending document for that signer in the envelope.
+
+| Swift call | HTTP request | Result |
+| --- | --- | --- |
+| `signers.workflow(signerAccessCode:)` | `GET /signers/workflow`, no body | `SigningWorkflow` with `role` (`signer` or `approver`) and optional `handoff: SignerReplacementPreview?` |
+| `signers.approve(signerAccessCode:scrolledToEnd:)` | `POST /signers/approve` with `{"scrolled_to_end":true}` after reading, default false | `Void` |
+| `signers.handoff(signerAccessCode:payload:)` | `POST /signers/handoff` with `SignerHandoffPayload` | `Void`, old pending links expire |
+| `assignments.previewSignerReplacement(documentId:signerId:)` | `GET /documents/{documentId}/signers/{signerId}/replacement`, no body | `SignerReplacementPreview` |
+| `assignments.replaceSigner(documentId:signerId:payload:)` | `POST` to the same path with `ReplaceSignerPayload` | `Void`, existing signatures and placements remain |
+
+The first three calls use only the `signer-access-code` query value. Read
+`workflow` after verifying the participant. A null `handoff` means transfer is
+unavailable. The last two calls require the sender's workspace credential.
+The path identifies the outgoing signer. Preview `documents` contains ordered
+`PendingSignatureDocument` values with `id` and `name`. Show the document list,
+`channels` and immediate invitation `credits` (`NSDecimalNumber`) before confirmation.
+A future signing step has no immediate charge. A signer handoff reports zero in
+the preview and may still charge the workspace for the original invitation channel.
+
+For either transfer, pass `preview.documentIds` unchanged and a nonblank plain-text
+`reason` of up to 255 characters. Use `SignerHandoffPayload(documentIds:fullName:reason:email:whatsappPhoneNumber:)`
+with the new recipient's contact detail for the original channel. The recipient
+must verify independently. A sender uses `ReplaceSignerPayload(documentIds:signerId:reason:maxTotalCredits:)`
+with an existing workspace contact. An omitted ceiling allows the calculated cost.
+Zero forbids credit spending. For HTTP 409 refresh the preview and ask for confirmation
+again. A missing pending participant returns 404. Closed signer access returns 410.
+
+Objective-C completion selectors deliver on the main queue. Reads return the
+model and error, and writes return only an error.
+
+- `workflowWithSignerAccessCode:completion:`
+- `approveWithSignerAccessCode:scrolledToEnd:completion:`
+- `handoffWithSignerAccessCode:payload:completion:`
+- `previewSignerReplacementWithDocumentId:signerId:completion:`
+- `replaceSignerWithDocumentId:signerId:payload:completion:`
 
 ### Scroll confirmation and signer access
 
@@ -926,9 +991,12 @@ complete encoded shape for public request models and query containers.
   "decline_reason": string }`.
 - `SendTokenPayload`: `{ "channel": "email", "recipient": string }`; both keys
   are required by the API and the recipient must be the signer's email.
-- `DocumentUploadOptions`: optional account-ID override; it does not create a
-  JSON body. Uploads use multipart field `file` with filename `document.pdf` and
-  media type `application/pdf`.
+- `DocumentUploadOptions(accountId:)` accepts an account override, `teamId` and
+  `format: DocumentUploadFormat`. Uploads use [multipart file parts](PAYLOADS.md#document-upload).
+  Use `.pdf` (default), `.doc`, `.docx` or `.odt`. The SDK checks the file header
+  and 25 MB limit. The API validates the contents and converts text documents
+  to PDF. Wait for processing before using page IDs or downloading the PDF.
+  Template files still require PDF.
 - `DocumentListParams`: optional `status`, `method`, `search`, comma-separated
   tag IDs as `tags`, `sort`; positive `page` and `perPage` become `page` and
   `per-page`.
@@ -942,7 +1010,7 @@ complete encoded shape for public request models and query containers.
 
 - `CreateAssignmentPayload`: `method` (`virtual` or `collect`),
   `signers`, optional `entries`, `message`, `expires_at`, and
-  `copy_receiver_ids`, plus optional `reminder`. `SignerReference.id` encodes only `id`;
+  `copy_receiver_ids`, `reminder`, `require_scroll_to_end`, `approvers` and `allow_handoff`. `SignerReference.id` encodes only `id`;
   `SignerReference.signer(...)` and descriptor values
   may also encode `verification_method`, `notification_methods`, and positive
   `step`. Creation requires an ID for every signer. `embeddedSignerIds` adds
@@ -1354,6 +1422,10 @@ The contract event constants on `WebhookEventType` are:
 - `WebhookEventType` provides constants for `document_uploaded`,
   `document_metadata_ready`, `document_prepared`, `assignment_created`,
   `document_ready`, `signature_requested`, `signer_created`,
+  `signature_reminder_sent`, `signature_request_delivery_failed`,
+  `signature_request_delivered`, `signature_request_opened`, `document_expiring`,
+  `document_expired`, `document_approved`, `approval_rejected`,
+  `signer_handoff`, `signer_replaced`,
   `signer_email_verified`, `signer_whatsapp_verified`,
   `signer_data_confirmed`, `signer_viewed_document`,
   `signer_signed_document`, `signer_rejected_document`,
@@ -1381,7 +1453,7 @@ is no rollback endpoint: a failure after upload can leave a document or signer
 that the caller may choose to clean up.
 
 `AssinafyClient.UploadOptions(signers:)` requires the signer array and exposes
-mutable `message`, `expiresAt`, and `accountId` overrides.
+mutable `format`, `teamId`, `message`, `expiresAt` and `accountId` overrides.
 `AssinafyClient.SignerInput(name:email:)` requires both values and exposes an
 optional mutable `whatsappPhoneNumber`. The workflow rejects an empty signer
 array, invalid names/emails, and duplicate case-insensitive emails before the
@@ -2060,8 +2132,8 @@ response objects are in [the envelope payloads](PAYLOADS.md#envelopes).
 | `download(envelopeId:artifact:accountId:)` | `GET E/{id}/download/{artifact}`; default `.original`; also `.certificated`, `.certificatePage`, `.pades`, `.bundle` | ZIP `Data`; certified files include only completed documents, bundle uses a folder per document |
 
 `CreateEnvelopePayload(name:signers:documents:)` has mutable `message: String?`, `reminder: AutomaticReminder?`,
-`embeddedSignerIds: [String] = []`, `maxTotalCredits: Decimal?`. Its full body is
-`{name, message?, reminder?, signers: [{id, verification_method?, notification_methods?, embedded?}], documents: [EnvelopeDocumentPayload], max_total_credits?}`.
+`allowHandoff: Bool?`, `signerCapacities: [String: String]`, `embeddedSignerIds: [String] = []` and `maxTotalCredits: Decimal?`. Its full body is
+`{name, message?, reminder?, allow_handoff?, signers: [{id, verification_method?, notification_methods?, embedded?, sign_as?}], documents: [EnvelopeDocumentPayload], max_total_credits?}`.
 The SDK rejects blank or over-255-character names, `<`, duplicate IDs, unused or
 unknown signers, ordered steps, or counts outside 1–20. Every document must be
 processed and have no assignment. Certificate signers must be alone on each of
@@ -2384,6 +2456,10 @@ async `completionHandler:` bridges do not provide that guarantee. `payloadJSON` 
 | webhooks | `rotateWebhookSigningSecretWithEndpointId:keepPrevious:accountId:completion:` |
 
 ## Teams and workspace identity
+
+`AccountIdentityAddress` has optional `line1`, `line2`, `houseNumber`, `neighborhood`,
+`city`, `state` and `postalCode`. The wire keys for the two compound names are
+`house_number` and `postal_code`.
 
 All methods in this section use account authentication. An optional `accountId`
 overrides the client default. [Complete JSON bodies and responses](PAYLOADS.md#teams-and-workspace-identity)

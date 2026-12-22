@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.20.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.21.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -39,23 +39,22 @@ Apps de marketplace são clientes públicos: callback HTTPS exato, PKCE S256, se
 ```swift
 let publicClient = AssinafyClient(configuration: AssinafyClientConfiguration())
 let resource = try await publicClient.oauth.protectedResourceMetadata()
-let server = try await publicClient.oauth.authorizationServerMetadata(
-    issuer: resource.authorizationServers[0]
-)
+guard let issuer = resource.authorizationServers.first else { throw URLError(.badServerResponse) }
+let server = try await publicClient.oauth.authorizationServerMetadata(issuer: issuer)
 let request = OAuthAuthorizationRequest(
     clientId: clientId,
     redirectURI: "https://app.example.invalid/oauth/callback",
     scopes: [.documentsRead, .documentsWrite, .accountRead, .openID, .offlineAccess],
     resource: resource.resource
 )
-let authorizationURL = request.authorizationURL(endpoint: server.authorizationEndpoint)!
+guard let authorizationURL = request.authorizationURL(endpoint: server.authorizationEndpoint) else { throw URLError(.badURL) }
 ```
 
 Abra `authorizationURL` com `ASWebAuthenticationSession` e mantenha `request` até o retorno. O SDK gera PKCE, `state` e `nonce` novos. Valide `state` e `iss` antes de trocar o código:
 
 ```swift
-let code = try OAuthCallback(callbackURL: callbackURL)!
-    .validate(against: request, issuer: server.issuer)
+guard let callback = OAuthCallback(callbackURL: callbackURL) else { throw URLError(.badServerResponse) }
+let code = try callback.validate(against: request, issuer: server.issuer)
 let token = try await publicClient.oauth.exchangeAuthorizationCode(
     .authorizationCode(
         code: code,
@@ -87,7 +86,7 @@ Para restringir o acesso desde o início, defina `teamId` nas opções de upload
 
 ## Fluxo completo de assinatura
 
-O fluxo é: upload → processamento → signatários → estimativa → atribuição → confirmação/verificação → assinatura → certificação e download.
+O formato padrão é PDF. Para Word ou OpenDocument, defina `options.format` como `.doc`, `.docx` ou `.odt` antes do upload. Aguarde a conversão antes de posicionar os campos. O limite é de 25 MB e 2.000 páginas.
 
 ```swift
 let options = AssinafyClient.UploadOptions(signers: [
@@ -103,6 +102,10 @@ O helper cria uma atribuição virtual por email. Para controle completo, use `d
 
 Para exigir a leitura até o fim, defina `requireScrollToEnd = true` na atribuição. Consulte `signers.getSigningDocument` com `expand: ["require_scroll_to_end"]`. Só passe `scrolledToEnd: true` para `assignments.sign` ou `signers.signMultipleDocuments` após o signatário chegar ao fim de cada documento.
 
+Nos planos pagos, defina `approvers` na atribuição antes da estimativa. Após a verificação, consulte `signers.workflow`. Cada aprovador usa `signers.approve` ou `assignments.decline`. A assinatura começa quando todos aprovam. Uma recusa encerra o processo.
+
+Defina `allowHandoff` na atribuição ou no envelope para permitir uma transferência por signatário elegível. Confira `workflow.handoff` antes de chamar `signers.handoff`. O remetente usa `assignments.previewSignerReplacement` e `assignments.replaceSigner`. Preserve a [ordem dos documentos](docs/API_REFERENCE.md#approvals-and-signer-transfers) e confirme de novo após HTTP 409.
+
 ### Métodos de verificação e notificação
 
 | Verificação | Requisitos | Experiência |
@@ -112,11 +115,11 @@ Para exigir a leitura até o fim, defina `requireScrollToEnd = true` na atribui�
 | `IdDocumentFaceMatchBasic` | Recurso habilitado, CPF e Email ou Whatsapp | Consentimento explícito, documento e selfie; pode exigir revisão do workspace |
 | `DigitalCertificate` | Recurso habilitado, CPF/CNPJ, atribuição virtual e signatário sozinho na etapa | Certificado ICP-Brasil A1 ou A3 via página web e Web PKI |
 
-Faça `assignments.estimateCost` antes de criar a atribuição. Whatsapp, biometria e certificado podem consumir créditos. A1/A3 nunca envia chave privada ao SDK: abra a URL de assinatura no navegador.
+Omita o canal ou passe `[]` para que a API o deduza. Sem os dois métodos, a API usa Email. Calcule o custo com `assignments.estimateCost` antes do envio. Whatsapp, biometria e certificado podem consumir créditos. A1/A3 nunca envia chave privada ao SDK: abra a URL de assinatura no navegador.
 
 No fluxo biométrico, o signatário consulta `signers.identityVerification` e só chama `startIdentityVerification` após consentimento e `canStart`. Preserve o fragmento da URL e trate-a como segredo. `pending_identity_review` permite assinar, mas retém a certificação. O workspace consulta `assignments.identityReview`; imagem e decisão exigem credencial direta do workspace.
 
-Com o código de acesso, use `documents.confirmSignerData`, `signers.acceptTerms`, `signers.verifyEmail` para o OTP e `assignments.sign`. Essas chamadas omitem a credencial do workspace. O signatário pode interromper lembretes automáticos com `signers.stopReminders`. Para acompanhar a certificação, consulte `documents.search(expand: ["awaiting_certification"])`. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
+Com o código de acesso, use `documents.confirmSignerData`, `signers.acceptTerms`, `signers.verifyEmail` para o OTP e `assignments.sign`. Essas chamadas omitem a credencial do workspace. O signatário pode interromper lembretes automáticos com `signers.stopReminders`. Acompanhe `signer_signed_document` e `document_ready`. Após a certificação, chame `documents.downloadArtifact(documentId: id, artifact: .certificated)` com o cliente do workspace. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
 
 Para assinar em ordem, numere as etapas de todos a partir de 1, sem lacunas. A mesma etapa permite assinaturas em paralelo. Em `collect`, cada signatário listado precisa ter um campo. Use `copyReceivers` para enviar a cópia final a outros contatos.
 

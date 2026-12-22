@@ -60,27 +60,35 @@ private func safeContentType(_ value: String) -> String {
         : "application/octet-stream"
 }
 
-// MARK: - PDFValidation
+/// Document formats accepted by the upload endpoint. The service converts text documents to PDF.
+@objc public enum DocumentUploadFormat: Int, Sendable {
+    case pdf, doc, docx, odt
 
-/// Shared client-side validation for PDF uploads (document and template).
-enum PDFValidation {
-    /// Maximum accepted upload size, matching the platform limit (25 MB).
-    static let maxFileSizeBytes = 25 * 1024 * 1024
-
-    private static let magicBytes: [UInt8] = [0x25, 0x50, 0x44, 0x46]  // "%PDF"
-
-    /// Validates that `data` is a non-empty PDF within the size limit.
-    ///
-    /// - Throws: ``ValidationError`` when the data is too small, not a PDF, or too large.
-    static func validate(_ data: Data) throws {
-        guard data.count > 4 else {
-            throw ValidationError("File data is empty or too small to be a PDF")
+    func fileInfo(for data: Data) throws -> (name: String, contentType: String) {
+        guard data.count <= 25 * 1024 * 1024 else { throw ValidationError("File size must not exceed 25 MB") }
+        let header: [UInt8]
+        let name: String
+        let contentType: String
+        switch self {
+        case .pdf:
+            header = Array("%PDF".utf8)
+            name = "document.pdf"
+            contentType = "application/pdf"
+        case .doc:
+            header = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]
+            name = "document.doc"
+            contentType = "application/msword"
+        case .docx, .odt:
+            header = [0x50, 0x4B, 0x03, 0x04]
+            name = self == .docx ? "document.docx" : "document.odt"
+            contentType =
+                self == .docx
+                ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                : "application/vnd.oasis.opendocument.text"
         }
-        guard [UInt8](data.prefix(4)) == magicBytes else {
-            throw ValidationError("File must be a valid PDF document")
+        guard data.count > header.count, data.starts(with: header) else {
+            throw ValidationError("File header does not match the selected document format")
         }
-        guard data.count <= maxFileSizeBytes else {
-            throw ValidationError("File size must not exceed 25 MB")
-        }
+        return (name, contentType)
     }
 }

@@ -5,7 +5,7 @@ import Foundation
 /// Access this resource through ``AssinafyClient/documents``.
 ///
 /// ## Upload flow
-/// 1. Upload a PDF with ``upload(_:options:)``
+/// 1. Upload a document with ``upload(_:options:)``
 /// 2. Wait for processing with ``waitUntilReady(documentId:options:)``
 /// 3. Create an assignment with ``AssinafyClient/assignments``
 ///
@@ -110,25 +110,16 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
 
     // MARK: - Swift async API
 
-    /// Uploads a PDF document for signature processing.
-    ///
-    /// Local validations are applied before the upload:
-    /// - Must be a valid PDF (magic bytes).
-    /// - Must not exceed 25 MB.
-    ///
-    /// - Parameters:
-    ///   - data: The raw PDF `Data`.
-    ///   - options: Optional account ID override.
-    /// - Returns: The upload result containing the document ID and initial status.
-    /// - Throws: ``ValidationError`` if file validation fails, ``APIError`` on HTTP failure.
+    /// Mirrors `POST /accounts/{accountId}/documents`. Upload up to 25 MB, then wait for processing.
+    /// Set the source format in the options for DOC, DOCX or ODT. The server validates the converted document.
     public func upload(_ data: Data, options: DocumentUploadOptions? = nil) async throws -> DocumentUploadResponse {
-        try PDFValidation.validate(data)
+        let file = try (options?.format ?? .pdf).fileInfo(for: data)
         let id = try self.accountId(options?.accountId)
         var form = MultipartFormData()
         if let teamId = options?.teamId {
             form.addField(name: "team_id", value: try requireId(teamId, name: "Team ID"))
         }
-        form.addFile(name: "file", filename: "document.pdf", contentType: "application/pdf", data: data)
+        form.addFile(name: "file", filename: file.name, contentType: file.contentType, data: data)
 
         let request = APIRequest(
             method: .post,
@@ -275,7 +266,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     public func get(documentId: String, signerAccessCode: String) async throws -> DocumentDetails {
         let did = try requireId(documentId, name: "Document ID")
         let request = APIRequest.get(
-            "/documents/\(did)", queryItems: try signerCodeQuery(signerAccessCode)
+            "/documents/\(did)", queryItems: try signingQuery(signerAccessCode)
         ).withoutWorkspaceCredential()
         return try await call("Failed to fetch document", request: request)
     }
@@ -401,7 +392,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let did = try requireId(documentId, name: "Document ID")
         let request = APIRequest.get(
             "/documents/\(did)/download/\(artifact.pathValue)",
-            queryItems: try signerCodeQuery(signerAccessCode)
+            queryItems: try signingQuery(signerAccessCode)
         ).withoutWorkspaceCredential()
         return try await callData("Failed to download artifact", request: request)
     }
@@ -434,7 +425,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     public func downloadThumbnail(documentId: String, signerAccessCode: String) async throws -> Data {
         let did = try requireId(documentId, name: "Document ID")
         let request = APIRequest.get(
-            "/documents/\(did)/thumbnail", queryItems: try signerCodeQuery(signerAccessCode)
+            "/documents/\(did)/thumbnail", queryItems: try signingQuery(signerAccessCode)
         ).withoutWorkspaceCredential()
         return try await callData("Failed to download thumbnail", request: request)
     }
@@ -477,13 +468,9 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let pid = try requireId(pageId, name: "Page ID")
         let request = APIRequest.get(
             "/documents/\(did)/pages/\(pid)/download",
-            queryItems: try signerCodeQuery(signerAccessCode)
+            queryItems: try signingQuery(signerAccessCode)
         ).withoutWorkspaceCredential()
         return try await callData("Failed to download page", request: request)
-    }
-
-    private func signerCodeQuery(_ value: String) throws -> [URLQueryItem] {
-        [URLQueryItem(name: "signer-access-code", value: try requireId(value, name: "Signer access code"))]
     }
 
     /// Fetches the first page of document activities, newest first (20 by default).
@@ -727,7 +714,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - documentId: The document ID.
-    ///   - signerAccessCode: The signer access code from the signing URL.
+    ///   - signerAccessCode: The access code issued for this signing session.
     ///   - payload: The data to confirm (email and/or WhatsApp phone number).
     public func confirmSignerData(
         documentId: String,
@@ -735,8 +722,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         payload: ConfirmSignerDataPayload
     ) async throws {
         let did = try requireId(documentId, name: "Document ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
-        let items = [URLQueryItem(name: "signer-access-code", value: code)]
+        let items = try signingQuery(signerAccessCode)
         let request = try APIRequest.put(
             "/documents/\(did)/signers/confirm-data",
             body: payload,
@@ -752,11 +738,11 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         payload: ConfirmSignerDataPayload
     ) async throws -> Signer {
         let did = try requireId(documentId, name: "Document ID")
-        let code = try requireId(signerAccessCode, name: "Signer access code")
+        let query = try signingQuery(signerAccessCode)
         let request = try APIRequest.put(
             "/documents/\(did)/signers/confirm-data",
             body: payload,
-            queryItems: [URLQueryItem(name: "signer-access-code", value: code)]
+            queryItems: query
         ).withoutWorkspaceCredential()
         return try await call("Failed to confirm signer data", request: request)
     }

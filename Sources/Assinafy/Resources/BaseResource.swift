@@ -45,7 +45,8 @@ open class BaseResource: NSObject {
         return try AssinafyClientConfiguration.validateIdentifier(value, name: name)
     }
 
-    func signingQuery(_ code: String, scrolledToEnd: Bool) -> [URLQueryItem] {
+    func signingQuery(_ signerAccessCode: String, scrolledToEnd: Bool = false) throws -> [URLQueryItem] {
+        let code = try requireId(signerAccessCode, name: "Signer access code")
         var items = [URLQueryItem(name: "signer-access-code", value: code)]
         if scrolledToEnd { items.append(.init(name: "scrolled_to_end", value: "true")) }
         return items

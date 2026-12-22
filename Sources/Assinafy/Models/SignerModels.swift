@@ -653,7 +653,7 @@ extension DeclineMultipleDocumentsPayload: @unchecked Sendable {}
 /// Set per signer when an assignment is created — see
 /// ``SignerReference/signer(id:verification:notifications:step:)`` and
 /// ``TemplateSigner/init(roleId:id:verification:notifications:step:)``.
-/// Omit it to default to ``email``.
+/// When omitted, the API uses the notification channel or defaults to ``email``.
 ///
 /// | Method | How it works | Cost per signer |
 /// | --- | --- | --- |
@@ -695,7 +695,7 @@ public enum SignerVerificationMethod: String, Sendable, CaseIterable {
 
 /// The channels used to tell a signer a document is waiting for them.
 ///
-/// Omit to default to ``email`` alone.
+/// Omit or pass an empty list to infer the channel from the verification method.
 public enum SignerNotificationMethod: String, Sendable, CaseIterable {
     /// Notify by email. The default, and always free.
     case email = "Email"

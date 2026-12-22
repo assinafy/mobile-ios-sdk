@@ -241,7 +241,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 public final class AssinafyClient: NSObject {
 
     /// The SDK version string included in the `User-Agent` header.
-    public static let sdkVersion = "1.20.0"
+    public static let sdkVersion = "1.21.0"
 
     // MARK: Resources
 
@@ -432,6 +432,8 @@ public final class AssinafyClient: NSObject {
         public var expiresAt: String?
         /// Override the client's default account ID.
         public var accountId: String?
+        /// Select the source file format before upload.
+        public var format: DocumentUploadFormat = .pdf
         /// File the document under this team at upload.
         public var teamId: String?
 
@@ -463,13 +465,13 @@ public final class AssinafyClient: NSObject {
     /// assignment in a single call.
     ///
     /// The workflow is:
-    /// 1. Upload the PDF.
+    /// 1. Upload the document.
     /// 2. Wait for the document to reach `metadataReady` status.
     /// 3. Create (or reuse) each signer by email.
     /// 4. Create the assignment with all signers.
     ///
     /// - Parameters:
-    ///   - documentData: The raw PDF bytes to upload.
+    ///   - documentData: The file bytes in the selected format.
     ///   - options: Signer list, message, expiry, and account ID.
     ///   - accountId: Override the client's default account ID.
     /// - Returns: A tuple of the ``DocumentUploadResponse`` and the created ``Assignment``.
@@ -503,6 +505,7 @@ public final class AssinafyClient: NSObject {
 
         let uploadOpts = DocumentUploadOptions(accountId: acct)
         uploadOpts.teamId = options.teamId
+        uploadOpts.format = options.format
         let document = try await documents.upload(documentData, options: uploadOpts)
         _ = try await documents.waitUntilReady(documentId: document.id)
 

@@ -49,7 +49,24 @@ final class PayloadDocumentationTests: XCTestCase {
         XCTAssertEqual(scheduledAssignment.signerCapacities["signer_example_001"], "Witness")
         let scheduledEnvelope = try CreateEnvelopePayload(jsonData: XCTUnwrap(examples["ScheduledEnvelopeRequest"]))
         let sendAt = try XCTUnwrap(ISO8601DateFormatter().date(from: "2099-01-02T12:00:00Z"))
-        let scheduledBodies = [
+        try decode("SigningWorkflow", as: SigningWorkflow.self)
+        try decode("ApproverWorkflow", as: SigningWorkflow.self)
+        let preview = try JSONDecoder.assinafy.decode(
+            SignerReplacementPreview.self, from: XCTUnwrap(examples["SignerReplacementPreview"]))
+        let replacement = ReplaceSignerPayload(
+            documentIds: preview.documentIds, signerId: "signer_002", reason: "New representative",
+            maxTotalCredits: preview.credits)
+        let handoff = SignerHandoffPayload(
+            documentIds: preview.documentIds, fullName: "Example Representative", reason: "New representative",
+            email: "representative@example.invalid")
+        let creation = try CreateAssignmentPayload(jsonData: XCTUnwrap(examples["request-4"]))
+        let estimate = try CreateAssignmentPayload(jsonData: XCTUnwrap(examples["request-5"]))
+        let requestBodies = [
+            ("request-4", try JSONEncoder.assinafy.encode(buildAssignmentBody(creation))),
+            ("request-5", try JSONEncoder.assinafy.encode(buildAssignmentEstimateBody(estimate))),
+            ("ReplaceSignerPayload", try JSONEncoder.assinafy.encode(replacement)),
+            ("SignerHandoffPayload", try JSONEncoder.assinafy.encode(handoff)),
+            ("ApprovalRequest", try JSONEncoder.assinafy.encode(["scrolled_to_end": true])),
             (
                 "ScheduledAssignmentRequest",
                 try JSONEncoder.assinafy.encode(
@@ -60,7 +77,7 @@ final class PayloadDocumentationTests: XCTestCase {
                 try JSONEncoder.assinafy.encode(ScheduledSendBody(payload: scheduledEnvelope, sendAt: sendAt))
             ),
         ]
-        for (name, body) in scheduledBodies {
+        for (name, body) in requestBodies {
             let encoded = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? NSDictionary)
             let documented = try XCTUnwrap(
                 JSONSerialization.jsonObject(with: XCTUnwrap(examples[name])) as? NSDictionary)
@@ -80,6 +97,7 @@ final class PayloadDocumentationTests: XCTestCase {
         try decode("CertifiedCopy", as: CertifiedCopy.self)
         try decode("ClosedSigningDocument", as: DocumentDetails.self)
         let envelopePayload = try CreateEnvelopePayload(jsonData: XCTUnwrap(examples["CreateEnvelopePayload"]))
+        XCTAssertEqual(envelopePayload.allowHandoff, false)
         XCTAssertNoThrow(try JSONEncoder.assinafy.encode(envelopePayload))
         XCTAssertEqual(envelopePayload.documents[1].entries?.first?.pageId, "page_example_001")
         let addedDocument = try EnvelopeDocumentPayload(jsonData: XCTUnwrap(examples["EnvelopeDocumentPayload"]))

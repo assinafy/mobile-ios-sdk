@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.21.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.22.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -50,7 +50,7 @@ let request = OAuthAuthorizationRequest(
 guard let authorizationURL = request.authorizationURL(endpoint: server.authorizationEndpoint) else { throw URLError(.badURL) }
 ```
 
-Abra `authorizationURL` com `ASWebAuthenticationSession` e mantenha `request` até o retorno. O SDK gera PKCE, `state` e `nonce` novos. Valide `state` e `iss` antes de trocar o código:
+Abra `authorizationURL` com `ASWebAuthenticationSession` e guarde `request` com o verificador PKCE, o estado e o nonce. A descoberta verifica o emissor. Antes de trocar o código, valide `state`, `iss` e a URL exata de retorno, incluindo os parâmetros fixos da consulta.
 
 ```swift
 guard let callback = OAuthCallback(callbackURL: callbackURL) else { throw URLError(.badServerResponse) }
@@ -119,7 +119,11 @@ Omita o canal ou passe `[]` para que a API o deduza. Sem os dois métodos, a API
 
 No fluxo biométrico, o signatário consulta `signers.identityVerification` e só chama `startIdentityVerification` após consentimento e `canStart`. Preserve o fragmento da URL e trate-a como segredo. `pending_identity_review` permite assinar, mas retém a certificação. O workspace consulta `assignments.identityReview`; imagem e decisão exigem credencial direta do workspace.
 
-Com o código de acesso, use `documents.confirmSignerData`, `signers.acceptTerms`, `signers.verifyEmail` para o OTP e `assignments.sign`. Essas chamadas omitem a credencial do workspace. O signatário pode interromper lembretes automáticos com `signers.stopReminders`. Acompanhe `signer_signed_document` e `document_ready`. Após a certificação, chame `documents.downloadArtifact(documentId: id, artifact: .certificated)` com o cliente do workspace. As formas exatas estão na [referência](docs/API_REFERENCE.md#signers) e no [catálogo de payloads](docs/PAYLOADS.md).
+Com o código de acesso, consulte `signers.getSelf` para conferir o método de verificação e as imagens salvas. Quando necessário, valide o OTP com `signers.verifyEmail`. Confirme os dados com `documents.confirmSignerData` e chame `signers.acceptTerms` só após o aceite. Essas chamadas omitem a credencial do workspace.
+
+Defina `requireSignatureImage = true` na atribuição, no envelope ou nas opções de template ou de upload para exigir uma imagem na assinatura virtual. Em caso de `SignatureMissing` ou `InitialsMissing`, envie o PNG ou JPEG escolhido pelo signatário com `signers.uploadSignature` e peça nova confirmação. As [regras de imagem](docs/API_REFERENCE.md#signature-images) também valem para envios agendados.
+
+Após a confirmação, chame `assignments.sign`. O signatário pode interromper lembretes com `signers.stopReminders`. Acompanhe `signer_signed_document` e `document_ready`. Depois da certificação, chame `documents.downloadArtifact(documentId: id, artifact: .certificated)` com o cliente do workspace.
 
 Para assinar em ordem, numere as etapas de todos a partir de 1, sem lacunas. A mesma etapa permite assinaturas em paralelo. Em `collect`, cada signatário listado precisa ter um campo. Use `copyReceivers` para enviar a cópia final a outros contatos.
 
@@ -135,7 +139,7 @@ Para um signer incorporado, marque seu ID em `embeddedSignerIds` (ou `TemplateSi
 
 Use `getSigningDocument(..., expand: ["envelope"], documentId: ...)` para navegar pelo grupo e `signMultipleDocuments` para assinatura em lote. Quando `isSignerAccessClosed` for verdadeiro, mostre somente status e `certifiedCopy`; `resendCertifiedCopy` envia ao contato original. `downloadCertifiedCopy` usa o token do novo link; links expirados retornam erro 302. O download por código de signatário fornece somente `original`; certificados usam o token de download.
 
-`workspaces.notificationPolicy` controla eventos da equipe; `auth.getPushPreferences` e preferências de email controlam o usuário. Cada proprietário controla os alertas `planLimitNear` e `planLimitReached` e pode exigir autenticação em dois fatores com `UpdateWorkspacePayload.requireMFA`. `workspaces.get(..., expand: ["signing_features"])` informa recursos habilitados; `usage` exige credencial direta e não aceita OAuth.
+A política do workspace pode suprimir alertas pessoais. Use `auth.getNotificationPreferences` e `auth.updateNotificationPreferences` com `signerEmailFailed` para configurar alertas de falha na entrega do convite por email. Consulte `auth.getPushPreferences` para notificações push. Proprietários controlam `planLimitNear` e `planLimitReached` e podem exigir MFA com `UpdateWorkspacePayload.requireMFA`. Consulte `workspaces.get(..., expand: ["signing_features"])` antes de oferecer um método de assinatura. O consumo exige credencial direta.
 
 ## Agendamento e acompanhamento
 
@@ -176,23 +180,18 @@ A verificação usa HMAC-SHA256 e janela de 300 segundos. Deduplicate entregas j
 
 Todos os métodos públicos assíncronos têm uma forma explícita com completion handler entregue na fila principal. Tipos Swift sem representação Objective-C oferecem overloads por string ou JSON.
 
-Erros são `ValidationError`, `APIError`, `NetworkError`, `MFARequiredError` ou `AssinafySDKError`. `APIError` preserva `X-Rate-Limit-Limit`, `X-Rate-Limit-Remaining`, `X-Rate-Limit-Reset`, `Retry-After`, erros OAuth e o escopo insuficiente. O SDK nunca decide quando repetir: respeite o contexto da operação.
+Use `APIError.statusCode` e `code` para escolher a próxima ação. Exiba `fieldErrors` junto aos campos afetados. Em caso de `429 FreePlanEmailLimit`, aguarde o prazo de `retryAfter` antes de oferecer novo envio. A estimativa não reserva a cota. Veja [erros e recuperação](docs/API_REFERENCE.md#errors).
 
-## Ambientes e validação
-
-- Produção: `https://api.assinafy.com.br/v1`
-- Sandbox: `https://sandbox.assinafy.com.br/v1`
-- OAuth, MFA e biometria podem existir somente em produção; consulte a referência antes de planejar testes.
+## Validação
 
 ```bash
 swift test -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
 swift build -c release -Xswiftc -warnings-as-errors
 ```
 
-Testes locais não acessam a rede. Testes ao vivo exigem variáveis de ambiente e ficam restritos ao sandbox; descoberta OAuth pública tem uma flag separada. Nunca grave credenciais, callbacks privados ou destinatários reais no repositório.
+Os testes unitários rodam sem rede. Confira os [requisitos dos testes ao vivo](docs/API_REFERENCE.md#live-test-safety-gates) antes de ativá-los. Mantenha credenciais, callbacks privados e destinatários fora do repositório.
 
 ## Documentação
-
 - [API_REFERENCE.md](docs/API_REFERENCE.md): todos os métodos, parâmetros, modelos, seletores Objective-C e regras de credencial.
 - [PAYLOADS.md](docs/PAYLOADS.md): corpos completos e exemplos sintéticos de resposta.
 - [CHANGELOG.md](CHANGELOG.md): histórico de versões.

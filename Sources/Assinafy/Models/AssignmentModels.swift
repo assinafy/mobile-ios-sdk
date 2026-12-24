@@ -461,6 +461,8 @@ public struct CreateAssignmentPayload: Sendable {
     public var reminder: AutomaticReminder?
     /// Require each signer to reach the end of the document before signing.
     public var requireScrollToEnd: Bool?
+    /// Require a saved signature image for virtual signing. Certificate signers are exempt.
+    public var requireSignatureImage: Bool?
     /// Signer IDs that must use an embed session; requires the workspace Embed feature.
     public var embeddedSignerIds: [String] = []
     /// Signer ID to exact sign_as code. Omitted signers use Sign; capacities print only on the certificate.
@@ -525,6 +527,7 @@ public struct CreateAssignmentPayload: Sendable {
         allowHandoff = body.allowHandoff
         reminder = body.reminder
         requireScrollToEnd = body.requireScrollToEnd
+        requireSignatureImage = body.requireSignatureImage
         embeddedSignerIds = signers.filter { $0.embedded == true }.compactMap(\.id)
         var seen: [String: AssignmentSignerBody] = [:]
         for signer in signers {
@@ -636,6 +639,7 @@ struct AssignmentPayloadBody: Codable {
     var copyReceivers: [String]?
     var legacyCopyReceivers: [String]?
     var requireScrollToEnd: Bool?
+    var requireSignatureImage: Bool?
     var reminder: AutomaticReminder?
     var maxTotalCredits: Decimal?
 
@@ -646,6 +650,7 @@ struct AssignmentPayloadBody: Codable {
         case copyReceivers = "copy_receiver_ids"
         case legacyCopyReceivers = "copy_receivers"
         case requireScrollToEnd = "require_scroll_to_end"
+        case requireSignatureImage = "require_signature_image"
         case reminder
         case maxTotalCredits = "max_total_credits"
     }
@@ -664,10 +669,10 @@ func validateSigningSteps(_ signers: [(step: Int?, verification: String?)]) thro
     }
 }
 
-func buildSignerBodies(_ signers: [SignerReference], embeddedSignerIds: [String], capacities: [String: String]) throws
-    -> [AssignmentSignerBody]
-{
-    var signerBodies = try signers.map { try buildSignerBody($0, estimating: false) }
+func buildSignerBodies(
+    _ signers: [SignerReference], embeddedSignerIds: [String], capacities: [String: String], estimating: Bool = false
+) throws -> [AssignmentSignerBody] {
+    var signerBodies = try signers.map { try buildSignerBody($0, estimating: estimating) }
     try applyCapacities(capacities, to: &signerBodies)
     let embeddedIds = Set(embeddedSignerIds)
     guard embeddedIds.isSubset(of: Set(signerBodies.compactMap(\.id))) else {
@@ -718,6 +723,7 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
         expiresAt: payload.expiresAt,
         copyReceivers: payload.copyReceivers,
         requireScrollToEnd: payload.requireScrollToEnd,
+        requireSignatureImage: payload.requireSignatureImage,
         reminder: payload.reminder,
         maxTotalCredits: payload.maxTotalCredits
     )
@@ -730,9 +736,10 @@ func buildAssignmentEstimateBody(_ payload: CreateAssignmentPayload) throws -> A
     if payload.signers.isEmpty {
         throw ValidationError("Assignment estimates require at least one signer")
     }
-    var signers = try payload.signers.map { try buildSignerBody($0, estimating: true) }
+    var signers = try buildSignerBodies(
+        payload.signers, embeddedSignerIds: payload.embeddedSignerIds, capacities: payload.signerCapacities,
+        estimating: true)
     try validateAssignmentParticipants(payload, signers: signers)
-    try applyCapacities(payload.signerCapacities, to: &signers)
     try addSecondCapacities(payload, to: &signers)
     // Reviews require named signers. Two capacities share a single invitation.
     if payload.approvers?.isEmpty != false {
@@ -815,7 +822,7 @@ private func buildSignerBody(_ ref: SignerReference, estimating: Bool) throws ->
         guard estimating || hasId else { throw ValidationError("Signer ID is required when creating an assignment") }
         try validateSignerDelivery(verificationMethod: vm, notificationMethods: nm)
         return AssignmentSignerBody(
-            id: hasId ? id : nil, verificationMethod: vm, notificationMethods: nm, step: estimating ? nil : step)
+            id: hasId ? id : nil, verificationMethod: vm, notificationMethods: nm, step: step)
     }
 }
 

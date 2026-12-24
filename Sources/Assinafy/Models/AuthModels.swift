@@ -6,6 +6,10 @@ import Foundation
 @objcMembers
 public final class Account: NSObject {
     public private(set) var requireMFA: NSNumber?
+    public private(set) var primaryColor: String?
+    public private(set) var secondaryColor: String?
+    /// Whether invitations identify the user or the workspace as the sender.
+    public private(set) var notificationSenderType: String?
     public let id: String
     public let name: String
     public let roles: [String]
@@ -26,6 +30,9 @@ extension Account: @unchecked Sendable {}
 extension Account: Decodable {
     enum CodingKeys: String, CodingKey {
         case requireMFA = "require_mfa"
+        case primaryColor = "primary_color"
+        case secondaryColor = "secondary_color"
+        case notificationSenderType = "notification_sender_type"
         case id, name, roles
         case isDeleteAllowed = "is_delete_allowed"
         case createdAt = "created_at"
@@ -41,6 +48,9 @@ extension Account: Decodable {
             createdAt: try c.decode(String.self, forKey: .createdAt)
         )
         requireMFA = try c.decodeIfPresent(Bool.self, forKey: .requireMFA).map { NSNumber(value: $0) }
+        primaryColor = try c.decodeIfPresent(String.self, forKey: .primaryColor)
+        secondaryColor = try c.decodeIfPresent(String.self, forKey: .secondaryColor)
+        notificationSenderType = try c.decodeIfPresent(String.self, forKey: .notificationSenderType)
     }
 }
 
@@ -171,8 +181,7 @@ extension LoginResponse: Decodable {
 
 /// The authenticated user's profile returned by `GET /users/self`.
 ///
-/// The current API returns the user directly. ``accounts`` is retained for
-/// source compatibility with older responses that wrapped `{ user, accounts }`.
+/// Direct user responses without the account list decode with an empty ``accounts`` array.
 @objcMembers
 public final class SelfResponse: NSObject {
     public let user: User
@@ -243,6 +252,7 @@ private enum NotificationPreferenceCodingKeys: String, CodingKey {
     case documentProcessingFailed = "DocumentProcessingFailed"
     case templateProcessingFailed = "TemplateProcessingFailed"
     case signerWhatsappFailed = "SignerWhatsappFailed"
+    case signerEmailFailed = "SignerEmailFailed"
     case contractRenewalNotice = "ContractRenewalNotice"
     case contractExpiring = "ContractExpiring"
     case contractExpired = "ContractExpired"
@@ -265,6 +275,8 @@ public final class NotificationPreferences: NSObject, Decodable {
     public let documentProcessingFailed: Bool
     public let templateProcessingFailed: Bool
     public let signerWhatsappFailed: Bool
+    /// Notify the owner when a signature invitation cannot be delivered by email.
+    public private(set) var signerEmailFailed = true
     /// Notify when a tracked contract enters its notice period.
     public let contractRenewalNotice: Bool
     /// Notify when a tracked contract ends in 45 or 30 days.
@@ -356,6 +368,7 @@ public final class NotificationPreferences: NSObject, Decodable {
             contractExpired: try c.decodeIfPresent(Bool.self, forKey: .contractExpired) ?? true,
             contractRenewed: try c.decodeIfPresent(Bool.self, forKey: .contractRenewed) ?? true
         )
+        signerEmailFailed = try c.decodeIfPresent(Bool.self, forKey: .signerEmailFailed) ?? true
         planLimitNear = try c.decodeIfPresent(Bool.self, forKey: .planLimitNear) ?? true
         planLimitReached = try c.decodeIfPresent(Bool.self, forKey: .planLimitReached) ?? true
     }
@@ -377,6 +390,8 @@ public final class UpdateNotificationPreferencesPayload: NSObject, Encodable {
     public let documentProcessingFailed: NSNumber?
     public let templateProcessingFailed: NSNumber?
     public let signerWhatsappFailed: NSNumber?
+    /// Set to false to disable email delivery failure alerts. Nil preserves the current preference.
+    public var signerEmailFailed: NSNumber?
     public let contractRenewalNotice: NSNumber?
     public let contractExpiring: NSNumber?
     public let contractExpired: NSNumber?
@@ -441,7 +456,7 @@ public final class UpdateNotificationPreferencesPayload: NSObject, Encodable {
         documentCompleted == nil && signerDeclined == nil && documentCancelled == nil
             && documentAboutToExpire == nil && documentExpired == nil
             && documentExpirationReset == nil && documentProcessingFailed == nil
-            && templateProcessingFailed == nil && signerWhatsappFailed == nil
+            && templateProcessingFailed == nil && signerWhatsappFailed == nil && signerEmailFailed == nil
             && contractRenewalNotice == nil && contractExpiring == nil
             && contractExpired == nil && contractRenewed == nil && planLimitNear == nil && planLimitReached == nil
     }
@@ -457,6 +472,7 @@ public final class UpdateNotificationPreferencesPayload: NSObject, Encodable {
         if let value = documentProcessingFailed { try c.encode(value.boolValue, forKey: .documentProcessingFailed) }
         if let value = templateProcessingFailed { try c.encode(value.boolValue, forKey: .templateProcessingFailed) }
         if let value = signerWhatsappFailed { try c.encode(value.boolValue, forKey: .signerWhatsappFailed) }
+        try c.encodeIfPresent(signerEmailFailed?.boolValue, forKey: .signerEmailFailed)
         if let value = contractRenewalNotice { try c.encode(value.boolValue, forKey: .contractRenewalNotice) }
         if let value = contractExpiring { try c.encode(value.boolValue, forKey: .contractExpiring) }
         if let value = contractExpired { try c.encode(value.boolValue, forKey: .contractExpired) }

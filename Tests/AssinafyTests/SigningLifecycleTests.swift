@@ -3,6 +3,28 @@ import XCTest
 @testable import Assinafy
 
 final class SigningLifecycleTests: XCTestCase {
+    func testMissingSignatureRequiresSignerActionBeforeResubmission() async throws {
+        let mock = MockHTTPClient()
+        let client = AssinafyClient(http: mock)
+        mock.stubJSON(["status": 400, "code": "SignatureMissing", "message": "Assinatura obrigatória"])
+        do {
+            try await client.assignments.sign(documentId: "d", assignmentId: "a", signerAccessCode: "signer")
+            XCTFail("Expected a missing signature")
+        } catch let error as APIError {
+            XCTAssertEqual(error.code, "SignatureMissing")
+            XCTAssertTrue(error.fieldErrors.isEmpty)
+        }
+        XCTAssertEqual(mock.allRequests.count, 1)
+        mock.stubEnvelope([:])
+        try await client.signers.uploadSignature(
+            signerAccessCode: "signer", type: .signature, imageData: Data([0xFF, 0xD8, 0xFF, 0xD9]))
+        mock.stubEnvelope([:])
+        try await client.assignments.sign(documentId: "d", assignmentId: "a", signerAccessCode: "signer")
+        let path = "/documents/d/assignments/a"
+        XCTAssertEqual(mock.allRequests.map(\.path), [path, "/signature", path])
+        XCTAssertTrue(mock.allRequests.allSatisfy { $0.credential == .withheld })
+    }
+
     func testSignerEnvelopeNavigationPreservesCredentialScope() async throws {
         let mock = MockHTTPClient()
         let resource = SignerResource(http: mock)
@@ -75,6 +97,18 @@ final class SigningLifecycleTests: XCTestCase {
         XCTAssertThrowsError(try buildAssignmentBody(invalid))
     }
 
+    func testSignatureImageRequirementPreservesExplicitFalseAndRejectsNonBooleans() throws {
+        let json = #"{"method":"virtual","signers":[{"id":"s"}],"require_signature_image":false}"#
+        let payload = try CreateAssignmentPayload(jsonData: Data(json.utf8))
+        XCTAssertEqual(try buildAssignmentBody(payload).requireSignatureImage, false)
+        XCTAssertNil(try buildAssignmentEstimateBody(payload).requireSignatureImage)
+        XCTAssertNil(try buildAssignmentBody(.withSignerIds(["s"])).requireSignatureImage)
+        for invalid in ["1", #""false""#] {
+            let data = Data(json.replacingOccurrences(of: "false", with: invalid).utf8)
+            XCTAssertThrowsError(try CreateAssignmentPayload(jsonData: data))
+        }
+    }
+
     func testIdempotencyHeaderIsValidatedAndPreservedByCredentialWithholding() throws {
         let transport = URLSessionHTTPClient(baseURL: URL(string: "https://example.invalid/v1")!)
         let request = try APIRequest.post("/envelopes").withIdempotencyKey("same-key").withoutWorkspaceCredential()
@@ -92,6 +126,7 @@ final class SigningLifecycleTests: XCTestCase {
         ])
         let options = CreateDocumentFromTemplateOptions()
         options.idempotencyKey = "key"
+        options.requireSignatureImage = true
         options.maxTotalCredits = NSDecimalNumber(string: "0.45")
         let signer = TemplateSigner(roleId: "r", id: "s")
         signer.embedded = true
@@ -101,6 +136,27 @@ final class SigningLifecycleTests: XCTestCase {
         XCTAssertEqual(body?["max_total_credits"] as? Double, 0.45)
         XCTAssertEqual((body?["signers"] as? [[String: Any]])?.first?["embedded"] as? Bool, true)
         XCTAssertEqual(mock.lastRequest?.idempotencyKey, "key")
+        XCTAssertEqual(body?["require_signature_image"] as? Bool, true)
+    }
+
+    func testTemplateEstimateForwardsExplicitImagePreferenceOnMainQueue() async throws {
+        let mock = MockHTTPClient()
+        mock.stubEnvelope(["total_credits": 0])
+        let done = expectation(description: "template estimate")
+        let documents = DocumentResource(http: mock, defaultAccountId: "a")
+        documents.estimateCostFromTemplate(
+            templateId: "t", signers: [TemplateSigner(roleId: "r", id: "s")],
+            requireSignatureImage: false, accountId: nil
+        ) { estimate, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            XCTAssertEqual(estimate?.totalCredits, 0)
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 5)
+        try mock.assertWorkspaceRequest(
+            .post, "/accounts/a/templates/t/documents/estimate-cost",
+            ["signers": [["role_id": "r"]], "require_signature_image": false])
     }
 
     func testReplacementPreservesPreviewOrderAndCreditCeilingAndDoesNotRetry() async throws {

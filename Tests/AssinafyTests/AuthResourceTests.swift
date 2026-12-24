@@ -86,7 +86,7 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .post)
     }
 
-    func testCurrentUserDecodesDocumentedDirectUser() async throws {
+    func testCurrentUserStillDecodesDirectUser() async throws {
         mock.stubEnvelope([
             "id": "user-1",
             "name": "Test User",
@@ -101,7 +101,7 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.path, "/users/self")
     }
 
-    func testCurrentUserStillDecodesLegacyWrapper() async throws {
+    func testCurrentUserIncludesAccountDeliverySettings() async throws {
         mock.stubEnvelope([
             "user": [
                 "id": "user-1",
@@ -113,6 +113,9 @@ final class AuthResourceTests: XCTestCase {
                 [
                     "id": "account-1",
                     "name": "Test Account",
+                    "primary_color": "2072b9",
+                    "secondary_color": NSNull(),
+                    "notification_sender_type": "Account",
                     "created_at": "2026-01-01T00:00:00Z",
                 ]
             ],
@@ -122,9 +125,12 @@ final class AuthResourceTests: XCTestCase {
 
         XCTAssertEqual(result.user.id, "user-1")
         XCTAssertEqual(result.accounts.first?.id, "account-1")
+        XCTAssertEqual(result.accounts.first?.primaryColor, "2072b9")
+        XCTAssertNil(result.accounts.first?.secondaryColor)
+        XCTAssertEqual(result.accounts.first?.notificationSenderType, "Account")
     }
 
-    func testCurrentUserProfileAcceptsCompatibilityWrapper() async throws {
+    func testCurrentUserProfileReturnsJustTheUser() async throws {
         mock.stubEnvelope([
             "user": [
                 "id": "user-1",
@@ -154,6 +160,7 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertTrue(result.documentProcessingFailed)
         XCTAssertFalse(result.templateProcessingFailed)
         XCTAssertTrue(result.signerWhatsappFailed)
+        XCTAssertTrue(result.signerEmailFailed)
         XCTAssertFalse(result.contractRenewalNotice)
         XCTAssertTrue(result.contractExpiring)
         XCTAssertFalse(result.contractExpired)
@@ -179,6 +186,15 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertEqual(body["SignerWhatsappFailed"] as? Bool, true)
         XCTAssertEqual(mock.lastRequest?.method, .put)
         XCTAssertEqual(mock.lastRequest?.path, "/users/self/notification-preferences")
+    }
+
+    func testEmailFailurePreferenceUpdatesOnlyTheSelectedEvent() async throws {
+        mock.stubEnvelope(["SignerEmailFailed": false])
+        let changes = UpdateNotificationPreferencesPayload()
+        changes.signerEmailFailed = false
+        let result = try await resource.updateNotificationPreferences(changes)
+        XCTAssertFalse(result.signerEmailFailed)
+        try mock.assertWorkspaceRequest(.put, "/users/self/notification-preferences", ["SignerEmailFailed": false])
     }
 
     func testUpdateNotificationPreferencesRejectsEmptyPayload() async {

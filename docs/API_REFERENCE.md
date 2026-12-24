@@ -114,8 +114,8 @@ All methods in this section are available through `client.auth`.
 | `regenerateRecoveryCodes(_:)` | Account | `POST /users/self/mfa/recovery-codes`; `password` and/or `code`, at least one required by the SDK | `data.recovery_codes: [string]` -> `[String]` |
 | `removeMFAMethod(id:_:)` | Account | `DELETE /users/self/mfa/{id}`; JSON body `password` and/or `code`, at least one required by the SDK | `data.is_mfa_enabled: boolean` -> `Bool` |
 | `linkSocialLogin(_:)` | Account | `POST /auth/link-social-login`; JSON `provider` (`google`) and `token`, both required | Bare envelope; returns `Void` |
-| `currentUser()` | Account | `GET /users/self` | `data` is a direct `AuthUser`, normalized to `SelfResponse(user: data, accounts: [])`. The decoder also accepts the former `{user, accounts}` data wrapper. |
-| `currentUserProfile()` | Account | `GET /users/self` | Returns `User`; accepts both documented direct `data: User` and the sandbox compatibility `{user, accounts}` wrapper. |
+| `currentUser()` | Account | `GET /users/self` | [UserWithAccounts](PAYLOADS.md#userwithaccounts) → `SelfResponse` with the user and account summaries |
+| `currentUserProfile()` | Account | `GET /users/self` | Returns only the `User` from the same response |
 | `getNotificationPreferences()` | Account | `GET /users/self/notification-preferences` | `data: NotificationPreferences` |
 | `updateNotificationPreferences(_:)` | Account | `PUT /users/self/notification-preferences`; partial `NotificationPreferences` JSON; at least one key is required by the SDK | The complete updated `NotificationPreferences` |
 | `stats(params:)` | Account | `GET /users/self/stats`; optional `granularity=monthly\|daily`, `month=YYYY-MM` | `[DocumentStatsRow]` |
@@ -133,16 +133,24 @@ receives `NSError` in `ASFErrorDomain.mfaRequired` (code `401`) with
 `userInfo["mfaToken"]` and `userInfo["methods"]`. The Swift error exposes `methods` as a list of strings. `TOTPEnrollment.secret` and the recovery codes from
 `confirmTOTP(_:)` and `regenerateRecoveryCodes(_:)` are returned only once.
 
-`NotificationPreferences` exposes fifteen Boolean wire keys. Updates accept any
+`NotificationPreferences` exposes sixteen Boolean wire keys. Updates accept any
 nonempty subset. A missing response key defaults to `true`, matching the API's
 enabled-by-default preferences. Each owner controls `planLimitNear` and
 `planLimitReached` independently of workspace policy. They cover approaching and
 reaching the monthly document limit on a free plan.
 
+Read `auth.getNotificationPreferences().signerEmailFailed` for failed invitation emails.
+To change only this alert, set `UpdateNotificationPreferencesPayload.signerEmailFailed`
+to an `NSNumber` Boolean and pass the payload to `auth.updateNotificationPreferences(_:)`.
+The same `SignerEmailFailed` key in `NotificationPolicy.events` controls delivery across the
+workspace. It is an email preference, separate from push alerts.
+
 The deprecated `getAPIKey()`, `createAPIKey(_:)`, and `deleteAPIKey()` symbols
 remain source compatible but throw `ValidationError` without sending a request.
 Their completion forms behave the same and deliver the error on the main queue;
 `CreateAPIKeyPayload` remains only as the deprecated method's parameter type.
+The corresponding Objective-C selectors are `getAPIKeyWithCompletion:`,
+`createAPIKeyWithPayload:completion:` and `deleteAPIKeyWithCompletion:`.
 API-key lifecycle is not part of the mobile API contract.
 
 ```json
@@ -156,6 +164,7 @@ API-key lifecycle is not part of the mobile API contract.
   "DocumentProcessingFailed": true,
   "TemplateProcessingFailed": true,
   "SignerWhatsappFailed": true,
+  "SignerEmailFailed": false,
   "ContractRenewalNotice": true,
   "ContractExpiring": true,
   "ContractExpired": true,
@@ -226,7 +235,10 @@ The standard initializer generates a fresh nonce. The explicit-`nonce` overload
 restores a retained in-flight request. The `code_verifier` is **never** sent here.
 `OAuthCallback(callbackURL:)` returns nil for an unparseable URL or duplicate
 response parameters. Handle nil before calling `validate(against:issuer:)`.
-Validation checks `state` and `iss` before processing a code or refusal.
+Discovery rejects metadata whose `issuer` differs from the requested issuer.
+Validation checks `state`, then `iss`, then the registered HTTPS destination before
+processing a code or refusal. Preserve the exact path and any fixed query parameters
+in front of the OAuth response parameters. A fragment is invalid.
 Mismatches, conflicting `code` and `error`, and missing codes raise `ValidationError`.
 A refusal raises `APIError` with the OAuth error. The issuer defaults to `OAuthResource.defaultIssuer`.
 Callback queries use form decoding: `+` means a space and `%2B` means a literal
@@ -551,6 +563,7 @@ Unless marked public, document operations require account auth.
 | `delete(documentId:)` | Account | `DELETE /documents/{documentId}` | Returns `Void` on `data: []`. Deleting an open request cancels it and notifies the signers. |
 | `createFromTemplate(templateId:signers:options:accountId:)` | Account | `POST /accounts/{accountId}/templates/{templateId}/documents`; body below | `Document` -> `DocumentUploadResponse` |
 | `estimateCostFromTemplate(templateId:signers:accountId:)` | Account | `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`; exact estimate body below | `CostEstimate` |
+| `estimateCostFromTemplate(templateId:signers:requireSignatureImage:accountId:)` | Account | [Same POST with optional image requirement](PAYLOADS.md#request-35) | [CostEstimate](PAYLOADS.md#costestimate) |
 | `verify(signatureHash:)` | Public | `GET /documents/{signatureHash}/verify` | Projects `DocumentVerification.is_valid` to `Bool` |
 | `verifyDetails(signatureHash:)` | Public | Same request | Full `DocumentVerification` |
 | `isFullySigned(documentId:)` | Account | Local helper over `GET /documents/{documentId}` | `summary.completed_count >= summary.signer_count && signer_count > 0` |
@@ -568,6 +581,7 @@ optional `name` and `whatsapp_phone_number` apply only to a newly created signer
 Other optional signer keys are `verification_method=Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic`,
 `notification_methods: [Email|Whatsapp]`, and positive `step`. Optional top-level
 keys are `editor_fields: [{field_id, value}]`, `name`, `message`, `expires_at`,
+`team_id`, `require_signature_image`, `max_total_credits`,
 and `tags`. Here, and only here, `tags` are tag **names** that the API may create;
 the document-tag attachment endpoints use tag IDs. When supplied,
 `notification_methods` accepts one value. An empty list or omitted channel lets the API infer delivery. Email and Whatsapp
@@ -583,10 +597,12 @@ its assignment or signing links.
 signer fields. The API derives a `collect` assignment from any such placement,
 and certificate signers require the generated assignment to be `virtual`.
 
-Template cost estimation intentionally sends a narrower body:
+The template estimate accepts role and delivery settings. Its optional
+`requireSignatureImage: Bool?` matches the creation setting without affecting cost.
 
 ```json
 {
+  "require_signature_image": true,
   "signers": [
     {
       "role_id": "role_example_001",
@@ -699,11 +715,13 @@ for the completed copy. Requests encode `copy_receiver_ids`, responses contain
 `copy_receivers` objects. JSON input also accepts the legacy `copy_receivers`
 array of IDs and rejects conflicting lists.
 
-Assignment estimation preserves signer IDs for approvals and two-capacity signers. It omits steps,
-message, expiry, and copy receivers. A virtual estimate requires a nonempty
+Assignment estimates preserve `step` and `embedded` so the service checks certificate
+isolation and embedding eligibility. IDs are included for approvals and two-capacity
+signers. Estimates omit the message, expiry, reminder, image and scroll requirements,
+spending ceiling and copy recipients. A virtual estimate requires a nonempty
 `signers` array whose entries contain optional `verification_method`,
 `notification_methods`, and `sign_as`; `{}` means the Email defaults. A collect estimate
-requires the same page/field-placement `entries` objects used for creation:
+requires the same page/field-placement `entries` objects used for creation.
 
 ```json
 {
@@ -773,6 +791,27 @@ model and error, and writes return only an error.
 - `handoffWithSignerAccessCode:payload:completion:`
 - `previewSignerReplacementWithDocumentId:signerId:completion:`
 - `replaceSignerWithDocumentId:signerId:payload:completion:`
+
+### Signature images
+
+Set `requireSignatureImage` before sending a virtual assignment. The [assignment](PAYLOADS.md#request-4)
+and [envelope](PAYLOADS.md#createenvelopepayload) payloads take `Bool?`.
+`AssinafyClient.UploadOptions` and `CreateDocumentFromTemplateOptions` take an
+`NSNumber?` Boolean. Nil omits `require_signature_image`. Explicit false stays false.
+The setting carries through the JSON adapters and scheduled sends. Each document
+added to an envelope inherits the envelope setting. A digital certificate needs no
+drawn signature. Collect assignments already require an image.
+
+Check the signer's `hasSignature` and `hasInitial` before signing. A previously saved
+image counts. If needed, call `signers.uploadSignature` with the signer code, type
+`.signature` or `.initial` and the chosen PNG or JPEG bytes. Uploading an image
+replaces that type for future signatures across the signer's documents.
+Use `reusePreference` to set or preserve their reuse choice. Never upload a certificate key.
+
+On HTTP 400, handle `SignatureMissing` or `InitialsMissing` by collecting the missing
+image. For `SignatureImageBlank` or `SignatureImageInvalid`, ask for a new image.
+A missing required signature prevents the whole batch from signing. After the
+upload, let the signer confirm the action again. See [the refusal and upload](PAYLOADS.md#signaturemissing).
 
 ### Scroll confirmation and signer access
 
@@ -959,7 +998,7 @@ complete encoded shape for public request models and query containers.
 - `ChangePasswordPayload`: required `email`, `password`, `new_password`.
 - `RequestPasswordResetPayload`: required `email`.
 - `ResetPasswordPayload`: required `email`, `new_password`; optional `token`.
-- `UpdateNotificationPreferencesPayload`: any nonempty subset of the fifteen
+- `UpdateNotificationPreferencesPayload`: any nonempty subset of the sixteen
   case-sensitive Boolean notification keys shown above. `nil` values are
   omitted and explicit `false` values are encoded.
 - `CreateWorkspacePayload`: required `name`; optional
@@ -1010,7 +1049,7 @@ complete encoded shape for public request models and query containers.
 
 - `CreateAssignmentPayload`: `method` (`virtual` or `collect`),
   `signers`, optional `entries`, `message`, `expires_at`, and
-  `copy_receiver_ids`, `reminder`, `require_scroll_to_end`, `approvers` and `allow_handoff`. `SignerReference.id` encodes only `id`;
+  `copy_receiver_ids`, `reminder`, `require_scroll_to_end`, `require_signature_image`, `approvers` and `allow_handoff`. `SignerReference.id` encodes only `id`;
   `SignerReference.signer(...)` and descriptor values
   may also encode `verification_method`, `notification_methods`, and positive
   `step`. Creation requires an ID for every signer. `embeddedSignerIds` adds
@@ -1031,10 +1070,8 @@ complete encoded shape for public request models and query containers.
   adapter delivers it as an error on the main queue.
 - `CreateAssignmentPayload.withSignerIds(...)`: local convenience constructor
   for virtual assignments using signer IDs. It performs no request itself.
-- Assignment estimation derives a narrower body from
-  `CreateAssignmentPayload`: single-capacity signer IDs, steps, message, expiry, and copy
-  receivers are removed. Virtual estimates require signers; collect estimates
-  require entries.
+- [Assignment estimates](PAYLOADS.md#request-5) retain steps, delivery, embedding,
+  capacities and approval settings. Both methods require signers. Collect also requires entries.
 - Expiration reset always sends `expires_at`; a date sets it and the `expiresAt:`
   overload sends explicit `null` to clear it.
 - `TemplateSigner`: required `role_id`; document creation also requires an existing
@@ -1047,7 +1084,7 @@ complete encoded shape for public request models and query containers.
   Use `TemplateSigner(roleId:email:name:whatsappPhoneNumber:verificationMethod:notificationMethods:step:)`
   for email lookup/creation; existing `id:` initializers remain available.
 - `CreateDocumentFromTemplateOptions`: optional `team_id`, `name`, `message`,
-  `expires_at`, nonempty `editor_fields`, and nonempty `tags`. Empty arrays are
+  `expires_at`, `require_signature_image`, `max_total_credits`, nonempty `editor_fields`, and nonempty `tags`. Empty arrays are
   omitted. Each `TemplateEditorField` contains `field_id` and string `value`.
 - `UpdateTemplatePayload`: partial `name`, `document_name`, and `message`.
 - `TemplateListParams`: optional `status`, `search`, comma-separated tag IDs as
@@ -1136,9 +1173,11 @@ wire names; `?` means nullable or conditionally present.
   `has_accepted_terms: boolean`, `created_at: date-time`,
   `language?: string` (email and push preference), `to_be_deleted_at?: date-time`. The SDK also tolerates the legacy optional
   `is_password_set` field.
-- `AuthAccount`: `id: string`, `name: string`, `roles: [string]`,
+- `AuthAccount` maps to `Account` with `id: string`, `name: string`, `roles: [string]`,
+  `primary_color?: string` (primaryColor), `secondary_color?: string` (secondaryColor),
+  `notification_sender_type?: User|Account` (notificationSenderType),
   `is_delete_allowed: boolean`, `require_mfa?: boolean`, `created_at: date-time`.
-- `NotificationPreferences`: the fifteen Boolean keys listed in the authentication
+- `NotificationPreferences`: the sixteen Boolean keys listed in the authentication
   section. Missing keys default to `true`. Swift property names use lower camel case.
 - MFA challenge: `{mfa_required: true, mfa_token: string, methods: [string]}` in place of `AuthSession`; surfaced as
   `MFARequiredError.mfaToken`.
@@ -1148,9 +1187,8 @@ wire names; `?` means nullable or conditionally present.
 - `TOTPEnrollment`: `id: string`, `secret: string` (base32),
   `provisioning_uri: string` (`otpauth://`).
 - `EmailResponse`: `email: string`.
-- `SelfResponse` is the compatibility view containing `user: User` and
-  `accounts: [Account]`; the direct v1 user response is exposed by
-  `currentUserProfile()`.
+- `SelfResponse` contains `user: User` and `accounts: [Account]`. The decoder also
+  accepts a direct user response, returning an empty accounts array.
 
 ### Account and statistics schemas
 
@@ -1453,7 +1491,22 @@ is no rollback endpoint: a failure after upload can leave a document or signer
 that the caller may choose to clean up.
 
 `AssinafyClient.UploadOptions(signers:)` requires the signer array and exposes
-mutable `format`, `teamId`, `message`, `expiresAt` and `accountId` overrides.
+mutable `format`, `teamId`, `message`, `expiresAt`, `requireSignatureImage` and `accountId` overrides.
+Objective-C uses `SignerInput` and `UploadOptions` directly. The completion receives the
+[uploaded document](PAYLOADS.md#document) and [assignment](PAYLOADS.md#assignment)
+on success, or an error on failure.
+
+```objc
+SignerInput *input = [[SignerInput alloc] initWithName:@"Signer" email:@"signer@example.invalid"];
+UploadOptions *options = [[UploadOptions alloc] initWithSigners:@[input]];
+options.requireSignatureImage = @YES;
+[client uploadAndRequestSignaturesWithDocumentData:pdf options:options accountId:nil
+    completion:^(DocumentUploadResponse *document, Assignment *assignment, NSError *error) {
+        if (error) { NSLog(@"%@", error.localizedDescription); return; }
+        NSLog(@"%@", assignment.methodString);
+    }];
+```
+
 `AssinafyClient.SignerInput(name:email:)` requires both values and exposes an
 optional mutable `whatsappPhoneNumber`. The workflow rejects an empty signer
 array, invalid names/emails, and duplicate case-insensitive emails before the
@@ -1543,12 +1596,25 @@ becomes the response and is thrown as `APIError`.
 
 ### API error payload
 
-The v1 error envelope is:
+Use `APIError.code` for a stable, optional refusal code and `message` for display.
+`fieldErrors: [APIFieldError]` preserves the order of valid `errors` entries.
+Each has `field: String?`, `code: String` and `message: String`. A nil field refers to
+the request as a whole. Nested fields use paths such as `address.line1` or `user_ids[0]`.
+Missing details yield an empty array. The raw payload remains in `responseData`.
+See [validation errors](PAYLOADS.md#errorenvelope) and [multiple fields](PAYLOADS.md#contractinputerror).
+
+On `429 FreePlanEmailLimit`, use `retryAfter` to show when the daily allowance resets.
+A request exceeding the entire daily limit can return 429 without a code and needs
+fewer recipients. A successful estimate does not reserve email capacity.
+For `403 PlanRestricted`, check the workspace plan before offering the action again.
+
+A refusal can include a code without field errors.
 
 ```json
 {
   "status": 400,
-  "message": "Human-readable error message.",
+  "message": "A signature image is required.",
+  "code": "SignatureMissing",
   "data": null
 }
 ```
@@ -1628,7 +1694,7 @@ surfaced as `APIError`.
 
 | Swift error | When thrown | Important properties | `NSError` bridge |
 | --- | --- | --- | --- |
-| `APIError` | Non-2xx HTTP, or a response envelope whose `status` is outside 200...299 | `statusCode`, `message`, raw `responseData`, `context`, `workspaceDeletionRestrictions`, `oauthError`, `insufficientScope`, `rateLimitLimit`, `rateLimitRemaining`, `rateLimitReset`, `retryAfter` (from `X-Rate-Limit-Limit`, `X-Rate-Limit-Remaining`, `X-Rate-Limit-Reset`, and `Retry-After` on `429`) | Domain `ASFErrorDomain.api`; code is HTTP status; `userInfo["responseData"]`, the raw `WWW-Authenticate` challenge as `userInfo["wwwAuthenticate"]`, the scope a `403` `insufficient_scope` challenge names as `userInfo["insufficientScope"]`, and integer `rateLimitLimit`, `rateLimitRemaining`, `rateLimitReset`, `retryAfter`, each when present. |
+| `APIError` | Non-2xx HTTP, or a response envelope whose `status` is outside 200...299 | `statusCode`, `code`, `fieldErrors`, `message`, raw `responseData`, `context`, `workspaceDeletionRestrictions`, `oauthError`, `insufficientScope`, `rateLimitLimit`, `rateLimitRemaining`, `rateLimitReset`, `retryAfter` (from `X-Rate-Limit-Limit`, `X-Rate-Limit-Remaining`, `X-Rate-Limit-Reset`, and `Retry-After` on `429`) | Domain `ASFErrorDomain.api`; code is HTTP status; `userInfo["code"]`, `userInfo["fieldErrors"]`, `userInfo["responseData"]`, the raw `WWW-Authenticate` challenge as `userInfo["wwwAuthenticate"]`, the scope a `403` `insufficient_scope` challenge names as `userInfo["insufficientScope"]`, and integer `rateLimitLimit`, `rateLimitRemaining`, `rateLimitReset`, `retryAfter`, each when present. |
 | `ValidationError` | Invalid local configuration, identifier, account resolution, payload, PDF/signature-image bytes, or helper option | `message`, field-level `errors`, `context` | Domain `ASFErrorDomain.validation`; code `422`; `userInfo["errors"]`. |
 | `NetworkError` | URL loading failed before a valid HTTP response, or response was not HTTP | `message`, `underlyingError` | Domain `ASFErrorDomain.network`; code is the underlying `URLError.Code`, otherwise `notConnectedToInternet`; includes `NSUnderlyingErrorKey`. |
 | `AssinafySDKError` | Missing/undecodable success data, polling timeout/terminal state, failed post-delivery lookup, or another SDK contract failure | `message`, structured `context`, `underlyingError` | Domain `ASFErrorDomain.sdk`; code `-1`; context is merged into `userInfo`; includes `NSUnderlyingErrorKey` when present. |
@@ -1660,7 +1726,7 @@ These are the explicit resource selectors:
 | --- | --- |
 | Assignment | `listAssignmentsWithAccountId:completion:`, `createAssignmentForDocument:signerIds:completion:`, `resendNotificationForDocument:assignmentId:signerId:completion:`, `resetExpirationWithDocumentId:assignmentId:expiresAt:completion:`, `resetExpirationWithDocumentId:assignmentId:newExpiresAt:completion:`, `estimateResendCostWithDocumentId:assignmentId:signerId:completion:`, `signWithDocumentId:assignmentId:signerAccessCode:fields:completion:`, `declineWithDocumentId:assignmentId:signerAccessCode:reason:completion:`, `listWhatsappNotificationsWithDocumentId:assignmentId:completion:`, `createAssignmentForDocument:payloadJSON:completion:`, `estimateAssignmentCostForDocument:payloadJSON:completion:`, `listWithQuery:accountId:completion:` |
 | Auth | `loginWithPayload:completion:`, `currentUserWithCompletion:`, `getNotificationPreferencesWithCompletion:`, `updateNotificationPreferences:completion:`, `statsWithParams:completion:`, `linkSocialLogin:completion:`, `socialLoginWithPayload:completion:`, `currentUserProfileWithCompletion:`, `changePasswordWithPayload:completion:`, `changePasswordAndReturnResponseWithPayload:completion:`, `requestPasswordResetWithPayload:completion:`, `requestPasswordResetAndReturnResponseWithPayload:completion:`, `resetPasswordWithPayload:completion:`, `resetPasswordAndReturnResponseWithPayload:completion:`, `verifyMFAWithPayload:completion:`, `mfaStatusWithCompletion:`, `enrollTOTPWithLabel:completion:`, `confirmTOTPWithPayload:completion:`, `regenerateRecoveryCodesWithProof:completion:`, `removeMFAMethodWithId:proof:completion:` |
-| Document | `uploadDocument:accountId:completion:`, `listDocumentsWithAccountId:completion:`, `getDocumentWithId:completion:`, `getDocumentWithId:signerAccessCode:completion:`, `cancelDocumentWithId:completion:`, `deleteDocumentWithId:completion:`, `renameDocumentWithId:name:completion:`, `searchDocumentsWithTerm:status:accountId:completion:`, `uploadWithData:options:completion:`, `listWithDocumentListParams:accountId:completion:`, `searchWithSearch:status:page:perPage:accountId:completion:`, `searchWithSearch:status:sort:page:perPage:accountId:completion:`, `waitUntilReadyWithDocumentId:options:completion:`, `downloadArtifactWithDocumentId:artifact:completion:`, `downloadArtifactWithDocumentId:artifact:signerAccessCode:completion:`, `downloadThumbnailWithDocumentId:completion:`, `downloadCertificatedThumbnailWithDocumentId:completion:`, `downloadThumbnailWithDocumentId:signerAccessCode:completion:`, `downloadPageWithDocumentId:pageId:completion:`, `downloadCertificatedPageWithDocumentId:pageId:completion:`, `downloadPageWithDocumentId:pageId:signerAccessCode:completion:`, `activitiesWithDocumentId:completion:`, `activitiesWithDocumentId:query:completion:`, `createFromTemplateWithTemplateId:signers:options:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:accountId:completion:`, `verifyWithSignatureHash:completion:`, `verifyDetailsWithSignatureHash:completion:`, `isFullySignedWithDocumentId:completion:`, `getSigningProgressWithDocumentId:completion:`, `listStatusesWithCompletion:`, `getPublicInfoWithDocumentId:completion:`, `sendPublicSignTokenWithDocumentId:payload:completion:`, `sendPublicSignTokenWithDocumentId:email:completion:`, `confirmSignerDataWithDocumentId:signerAccessCode:payload:completion:`, `confirmSignerDataAndReturnSignerWithDocumentId:signerAccessCode:payload:completion:`, `listWithQuery:accountId:completion:` |
+| Document | `uploadDocument:accountId:completion:`, `listDocumentsWithAccountId:completion:`, `getDocumentWithId:completion:`, `getDocumentWithId:signerAccessCode:completion:`, `cancelDocumentWithId:completion:`, `deleteDocumentWithId:completion:`, `renameDocumentWithId:name:completion:`, `searchDocumentsWithTerm:status:accountId:completion:`, `uploadWithData:options:completion:`, `listWithDocumentListParams:accountId:completion:`, `searchWithSearch:status:page:perPage:accountId:completion:`, `searchWithSearch:status:sort:page:perPage:accountId:completion:`, `waitUntilReadyWithDocumentId:options:completion:`, `downloadArtifactWithDocumentId:artifact:completion:`, `downloadArtifactWithDocumentId:artifact:signerAccessCode:completion:`, `downloadThumbnailWithDocumentId:completion:`, `downloadCertificatedThumbnailWithDocumentId:completion:`, `downloadThumbnailWithDocumentId:signerAccessCode:completion:`, `downloadPageWithDocumentId:pageId:completion:`, `downloadCertificatedPageWithDocumentId:pageId:completion:`, `downloadPageWithDocumentId:pageId:signerAccessCode:completion:`, `activitiesWithDocumentId:completion:`, `activitiesWithDocumentId:query:completion:`, `createFromTemplateWithTemplateId:signers:options:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:accountId:completion:`, `estimateCostFromTemplateWithTemplateId:signers:requireSignatureImage:accountId:completion:`, `verifyWithSignatureHash:completion:`, `verifyDetailsWithSignatureHash:completion:`, `isFullySignedWithDocumentId:completion:`, `getSigningProgressWithDocumentId:completion:`, `listStatusesWithCompletion:`, `getPublicInfoWithDocumentId:completion:`, `sendPublicSignTokenWithDocumentId:payload:completion:`, `sendPublicSignTokenWithDocumentId:email:completion:`, `confirmSignerDataWithDocumentId:signerAccessCode:payload:completion:`, `confirmSignerDataAndReturnSignerWithDocumentId:signerAccessCode:payload:completion:`, `listWithQuery:accountId:completion:` |
 | Field | `createField:accountId:completion:`, `listFieldsWithAccountId:completion:`, `getFieldWithId:accountId:completion:`, `deleteFieldWithId:accountId:completion:`, `listWithFieldListParams:accountId:completion:`, `updateWithFieldId:payload:accountId:completion:`, `validateWithFieldId:value:signerAccessCode:accountId:completion:`, `validateMultipleWithItems:signerAccessCode:accountId:completion:`, `listFieldTypesWithCompletion:` |
 | OAuth | `protectedResourceMetadataWithCompletion:`, `authorizationServerMetadataWithIssuer:completion:`, `exchangeAuthorizationCode:completion:`, `refreshAccessToken:completion:`, `revokeToken:completion:`, `userInfoWithCompletion:` |
 | Signer | `createSigner:accountId:completion:`, `getSignerWithId:accountId:completion:`, `updateSignerWithId:payload:accountId:completion:`, `deleteSignerWithId:accountId:completion:`, `findSignerByEmail:accountId:completion:`, `getSelfWithSignerAccessCode:completion:`, `acceptTermsWithSignerAccessCode:completion:`, `acceptTermsWithoutResponseWithSignerAccessCode:completion:`, `stopRemindersWithSignerAccessCode:completion:`, `verifyEmailWithPayload:completion:`, `uploadSignatureWithSignerAccessCode:type:imageData:reuse:completion:`, `uploadSignatureWithSignerAccessCode:type:imageData:reusePreference:completion:`, `downloadSignatureWithSignerAccessCode:type:completion:`, `getCurrentDocumentWithSignerId:signerAccessCode:completion:`, `listSignerDocumentsWithSignerId:signerAccessCode:params:completion:`, `searchSignerDocumentsWithSignerId:signerAccessCode:search:status:completion:`, `signMultipleDocumentsWithSignerAccessCode:documentIds:completion:`, `declineMultipleDocumentsWithSignerAccessCode:documentIds:reason:completion:`, `downloadSignerDocumentArtifactWithSignerId:documentId:artifact:completion:`, `downloadSignerDocumentArtifactWithSignerId:documentId:artifact:signerAccessCode:completion:`, `getSigningDocumentWithSignerAccessCode:hasAcceptedTerms:completion:`, `listDocumentsAsWorkspaceWithSignerId:params:completion:`, `searchDocumentsAsWorkspaceWithSignerId:search:completion:`, `listWithQuery:accountId:completion:` |
@@ -2132,8 +2198,8 @@ response objects are in [the envelope payloads](PAYLOADS.md#envelopes).
 | `download(envelopeId:artifact:accountId:)` | `GET E/{id}/download/{artifact}`; default `.original`; also `.certificated`, `.certificatePage`, `.pades`, `.bundle` | ZIP `Data`; certified files include only completed documents, bundle uses a folder per document |
 
 `CreateEnvelopePayload(name:signers:documents:)` has mutable `message: String?`, `reminder: AutomaticReminder?`,
-`allowHandoff: Bool?`, `signerCapacities: [String: String]`, `embeddedSignerIds: [String] = []` and `maxTotalCredits: Decimal?`. Its full body is
-`{name, message?, reminder?, allow_handoff?, signers: [{id, verification_method?, notification_methods?, embedded?, sign_as?}], documents: [EnvelopeDocumentPayload], max_total_credits?}`.
+`allowHandoff: Bool?`, `requireSignatureImage: Bool?`, `signerCapacities: [String: String]`, `embeddedSignerIds: [String] = []` and `maxTotalCredits: Decimal?`. Its full body is
+`{name, message?, reminder?, allow_handoff?, require_signature_image?, signers: [{id, verification_method?, notification_methods?, embedded?, sign_as?}], documents: [EnvelopeDocumentPayload], max_total_credits?}`.
 The SDK rejects blank or over-255-character names, `<`, duplicate IDs, unused or
 unknown signers, ordered steps, or counts outside 1–20. Every document must be
 processed and have no assignment. Certificate signers must be alone on each of

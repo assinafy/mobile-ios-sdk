@@ -69,16 +69,9 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
         return try await call("Failed to fetch current user", request: .get("/users/self"))
     }
 
-    /// Fetches the user documented for `GET /users/self`.
-    ///
-    /// Both direct `data: User` and compatibility `{ user, accounts }` payloads
-    /// are accepted. OAuth applications use ``OAuthResource/userInfo()`` instead.
+    /// Returns just the user from `GET /users/self`. OAuth apps use ``OAuthResource/userInfo()``.
     public func currentUserProfile() async throws -> User {
-        let response: SelfResponse = try await call(
-            "Failed to fetch current user",
-            request: .get("/users/self")
-        )
-        return response.user
+        try await currentUser().user
     }
 
     /// Fetches all owner-notification preferences for the authenticated user.

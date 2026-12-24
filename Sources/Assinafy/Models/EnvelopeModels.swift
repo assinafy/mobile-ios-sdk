@@ -256,6 +256,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
     public var signerCapacities: [String: String] = [:]
     /// Allow an eligible signer to transfer all their pending envelope documents once.
     public var allowHandoff: Bool?
+    /// Applies to all documents, including those added after sending.
+    public var requireSignatureImage: Bool?
     /// One email reminder per signer across all outstanding documents.
     public var reminder: AutomaticReminder?
     public var documents: [EnvelopeDocumentPayload]
@@ -271,6 +273,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         let name: String
         let message: String?
         let allowHandoff: Bool?
+        let requireSignatureImage: Bool?
         let reminder: AutomaticReminder?
         let signers: [AssignmentSignerBody]
         let documents: [EnvelopeDocumentBody]
@@ -279,6 +282,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         enum CodingKeys: String, CodingKey {
             case name, message, reminder, signers, documents
             case allowHandoff = "allow_handoff"
+            case requireSignatureImage = "require_signature_image"
             case maxTotalCredits = "max_total_credits"
         }
     }
@@ -296,6 +300,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
             }
         }
         allowHandoff = body.allowHandoff
+        requireSignatureImage = body.requireSignatureImage
         reminder = body.reminder
         embeddedSignerIds = body.signers.filter { $0.embedded == true }.compactMap(\.id)
         maxTotalCredits = body.maxTotalCredits
@@ -326,7 +331,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
             else { throw ValidationError("Certificate signers need virtual documents with no other signer") }
         }
         try Body(
-            name: name, message: message, allowHandoff: allowHandoff, reminder: reminder, signers: signerBodies,
+            name: name, message: message, allowHandoff: allowHandoff, requireSignatureImage: requireSignatureImage,
+            reminder: reminder, signers: signerBodies,
             documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits
         ).encode(to: encoder)
     }

@@ -293,6 +293,7 @@ extension OAuthAuthorizationRequest: @unchecked Sendable {}
 /// ``validate(against:issuer:)`` before touching any of its values.
 @objcMembers
 public final class OAuthCallback: NSObject {
+    private let callbackURL: URL
     /// The single-use authorization code, when the user approved the request.
     public let code: String?
     /// The `state` echoed by the server.
@@ -308,7 +309,7 @@ public final class OAuthCallback: NSObject {
     ///
     /// - Parameter callbackURL: The URL delivered to the app's redirect handler.
     /// - Returns: `nil` when the URL cannot be parsed or a response parameter is repeated.
-    @objc public convenience init?(callbackURL: URL) {
+    @objc public init?(callbackURL: URL) {
         guard var components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false) else {
             return nil
         }
@@ -321,21 +322,12 @@ public final class OAuthCallback: NSObject {
         func value(_ name: String) -> String? {
             items.first { $0.name == name }?.value.flatMap { $0.isBlank ? nil : $0 }
         }
-        self.init(
-            code: value("code"),
-            state: value("state"),
-            issuer: value("iss"),
-            error: value("error"),
-            errorDescription: value("error_description")
-        )
-    }
-
-    init(code: String?, state: String?, issuer: String?, error: String?, errorDescription: String?) {
-        self.code = code
-        self.state = state
-        self.issuer = issuer
-        self.error = error
-        self.errorDescription = errorDescription
+        self.callbackURL = callbackURL
+        code = value("code")
+        state = value("state")
+        issuer = value("iss")
+        error = value("error")
+        errorDescription = value("error_description")
     }
 
     /// Verifies the callback against the request that produced it and returns
@@ -344,9 +336,8 @@ public final class OAuthCallback: NSObject {
     /// Checks `state` against ``OAuthAuthorizationRequest/state`` in constant
     /// time and the RFC 9207 `iss` parameter against the issuer **before
     /// anything else**, on an approval and an error redirect alike. A callback
-    /// failing either check did not come from the flow this app started, so
-    /// nothing in it is used. Only then does it surface the server's error or
-    /// return the code.
+    /// must also match the exact registered redirect URI, including its fixed
+    /// query, before the SDK returns a code or surfaces the server's error.
     ///
     /// - Parameters:
     ///   - request: The request whose ``OAuthAuthorizationRequest/state`` must match.
@@ -369,6 +360,13 @@ public final class OAuthCallback: NSObject {
         let expectedIssuer = issuer.flatMap { $0.isBlank ? nil : $0 } ?? OAuthResource.defaultIssuer
         guard let received = self.issuer, constantTimeEquals(received, expectedIssuer) else {
             throw ValidationError("OAuth callback issuer does not match the authorization server")
+        }
+        let redirect = request.redirectURI
+        let separator = redirect.contains("?") ? "&" : "?"
+        guard OAuthAuthorizationRequest.isValidRedirectURI(redirect), callbackURL.fragment == nil,
+            callbackURL.absoluteString.utf8.starts(with: (redirect + separator).utf8)
+        else {
+            throw ValidationError("OAuth callback does not match the registered redirect URI")
         }
         guard code == nil || error == nil else {
             throw ValidationError("OAuth callback contained both a code and an error")

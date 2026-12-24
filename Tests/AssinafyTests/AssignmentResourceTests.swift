@@ -468,33 +468,34 @@ final class AssignmentResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .post)
     }
 
-    func testEstimateCostSendsOnlyEstimateContractFields() async throws {
+    func testEstimatePreservesCertificateStepsAndEmbeddingWithoutCreationFields() async throws {
         mock.stubEnvelope(["total_credits": 0])
-        let payload = CreateAssignmentPayload(
+        var payload = CreateAssignmentPayload(
             method: .virtual,
             signers: [
+                .descriptor(id: "certificate", verificationMethod: "DigitalCertificate", step: 1),
                 .descriptor(
-                    id: "signer-id-must-not-be-sent",
+                    id: "embedded",
                     verificationMethod: "Whatsapp",
                     notificationMethods: ["Whatsapp"],
                     step: 2
-                )
+                ),
             ],
             message: "creation-only",
             expiresAt: "2027-01-01T00:00:00Z",
             copyReceivers: ["copy-id"]
         )
+        payload.embeddedSignerIds = ["embedded"]
         _ = try await resource.estimateCost(documentId: "doc1", payload: payload)
         let body = try XCTUnwrap(mock.lastRequest?.body)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(Set(json.keys), ["method", "signers"])
-        let signer = try XCTUnwrap((json["signers"] as? [[String: Any]])?.first)
-        XCTAssertEqual(Set(signer.keys), ["verification_method", "notification_methods"])
-        XCTAssertNil(signer["id"])
-        XCTAssertNil(signer["step"])
-        XCTAssertNil(json["message"])
-        XCTAssertNil(json["expires_at"])
-        XCTAssertNil(json["copy_receivers"])
+        let signers = try XCTUnwrap(json["signers"] as? [[String: Any]])
+        XCTAssertEqual(signers.compactMap { $0["step"] as? Int }, [1, 2])
+        XCTAssertEqual(signers.last?["embedded"] as? Bool, true)
+        XCTAssertTrue(signers.allSatisfy { $0["id"] == nil })
+        payload.embeddedSignerIds = ["certificate"]
+        XCTAssertThrowsError(try buildAssignmentEstimateBody(payload))
     }
 
     func testEstimateCostReturnsTypedCostEstimate() async throws {

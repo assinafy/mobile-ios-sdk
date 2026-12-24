@@ -547,6 +547,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         struct Body: Encodable {
             let teamId: String?
             let maxTotalCredits: Decimal?
+            let requireSignatureImage: Bool?
             let signers: [TemplateSigner]
             let name: String?
             let message: String?
@@ -556,6 +557,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
             enum CodingKeys: String, CodingKey {
                 case teamId = "team_id"
                 case maxTotalCredits = "max_total_credits"
+                case requireSignatureImage = "require_signature_image"
                 case signers, name, message
                 case expiresAt = "expires_at"
                 case editorFields = "editor_fields"
@@ -564,7 +566,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         }
         let teamId = try options?.teamId.map { try requireId($0, name: "Team ID") }
         let body = Body(
-            teamId: teamId, maxTotalCredits: ceiling, signers: signers, name: options?.name,
+            teamId: teamId, maxTotalCredits: ceiling, requireSignatureImage: options?.requireSignatureImage?.boolValue,
+            signers: signers, name: options?.name,
             message: options?.message, expiresAt: options?.expiresAt,
             editorFields: options?.editorFields.isEmpty == false ? options?.editorFields : nil,
             tags: options?.tags.isEmpty == false ? options?.tags : nil)
@@ -586,11 +589,27 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         signers: [TemplateSigner],
         accountId: String? = nil
     ) async throws -> CostEstimate {
+        try await estimateCostFromTemplate(
+            templateId: templateId, signers: signers, requireSignatureImage: nil, accountId: accountId)
+    }
+
+    /// Mirrors `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`.
+    /// The image requirement can match creation but does not change the price.
+    @nonobjc public func estimateCostFromTemplate(
+        templateId: String, signers: [TemplateSigner], requireSignatureImage: Bool?, accountId: String? = nil
+    ) async throws -> CostEstimate {
         let id = try self.accountId(accountId)
         let tid = try requireId(templateId, name: "Template ID")
-        let estimateSigners = try signers.map { try $0.costEstimatePayload() }
-        struct Body: Encodable { let signers: [TemplateSignerCostEstimatePayload] }
-        let body = Body(signers: estimateSigners)
+        struct Body: Encodable {
+            let signers: [TemplateSignerCostEstimatePayload]
+            let requireSignatureImage: Bool?
+            enum CodingKeys: String, CodingKey {
+                case signers
+                case requireSignatureImage = "require_signature_image"
+            }
+        }
+        let body = try Body(
+            signers: signers.map { try $0.costEstimatePayload() }, requireSignatureImage: requireSignatureImage)
         let request = try APIRequest.post(
             "/accounts/\(id)/templates/\(tid)/documents/estimate-cost", body: body
         )
@@ -1086,9 +1105,23 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         accountId: String?,
         completion: @escaping (CostEstimate?, Error?) -> Void
     ) {
-        withCompletion(
-            { try await self.estimateCostFromTemplate(templateId: templateId, signers: signers, accountId: accountId) },
+        estimateCostFromTemplate(
+            templateId: templateId, signers: signers, requireSignatureImage: nil, accountId: accountId,
             completion: completion)
+    }
+
+    /// Delivers the template estimate on the main queue. Pass nil to omit the image requirement.
+    @objc(estimateCostFromTemplateWithTemplateId:signers:requireSignatureImage:accountId:completion:)
+    public func estimateCostFromTemplate(
+        templateId: String, signers: [TemplateSigner], requireSignatureImage: NSNumber?, accountId: String?,
+        completion: @escaping (CostEstimate?, Error?) -> Void
+    ) {
+        withCompletion(
+            {
+                try await self.estimateCostFromTemplate(
+                    templateId: templateId, signers: signers, requireSignatureImage: requireSignatureImage?.boolValue,
+                    accountId: accountId)
+            }, completion: completion)
     }
 
     /// Completion form of `verify`; delivers the result on the main queue.

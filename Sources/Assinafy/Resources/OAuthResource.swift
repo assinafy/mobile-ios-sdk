@@ -116,7 +116,12 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
             APIRequest
             .get(base.absoluteString + "/.well-known/oauth-authorization-server")
             .withoutWorkspaceCredential()
-        return try await call("Failed to fetch authorization server metadata", request: request)
+        let metadata: OAuthAuthorizationServerMetadata = try await call(
+            "Failed to fetch authorization server metadata", request: request)
+        guard metadata.issuer.utf8.elementsEqual(issuer.utf8) else {
+            throw ValidationError("OAuth metadata issuer does not match the requested issuer")
+        }
+        return metadata
     }
 
     // MARK: - Authorization

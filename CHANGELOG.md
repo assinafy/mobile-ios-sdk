@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.22.0] - 2026-12-24
+
+### Added
+
+- Senders can require a signature image on virtual assignments, envelopes, scheduled sends and documents created from templates.
+- Owners can read and update email alerts for undeliverable signing invitations.
+- Login and profile account summaries include workspace colors and the invitation sender type.
+- API errors expose stable refusal codes and field details in Swift and Objective-C.
+
+### Fixed
+
+- Assignment estimates preserve signing steps and embedded signing settings.
+- Objective-C callers can construct `SignerInput` and `UploadOptions` for the upload and signing workflow.
+- OAuth discovery verifies the requested issuer. Callback validation checks the registered HTTPS destination and its fixed query parameters.
+
 ## [1.21.0] - 2026-12-22
 
 ### Added

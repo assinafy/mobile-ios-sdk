@@ -283,6 +283,21 @@ final class OAuthResourceTests: XCTestCase {
 
     // MARK: - Token exchange
 
+    func testCallbackRequiresTheRegisteredDestinationIncludingFixedQuery() throws {
+        let redirect = "https://app.example.invalid/callback?tenant=one"
+        let request = OAuthAuthorizationRequest(clientId: "client", redirectURI: redirect, scopes: [.documentsRead])
+        let response = "&code=ok&state=\(request.state)&iss=https://auth.assinafy.com.br"
+        let valid = try XCTUnwrap(OAuthCallback(callbackURL: URL(string: redirect + response)!))
+        XCTAssertEqual(try valid.validate(against: request), "ok")
+        for destination in [
+            "https://other.example.invalid/callback?tenant=one", "https://app.example.invalid/callback/?tenant=one",
+            "https://app.example.invalid/callback?tenant=one-more", "http://app.example.invalid/callback?tenant=one",
+        ] {
+            let callback = try XCTUnwrap(OAuthCallback(callbackURL: URL(string: destination + response)!))
+            XCTAssertThrowsError(try callback.validate(against: request))
+        }
+    }
+
     func testCallbackRejectsDuplicateParametersAndConflictingOutcome() throws {
         let request = makeRequest()
         let query = "code=abc&state=\(request.state)&iss=https://auth.assinafy.com.br"
@@ -682,6 +697,15 @@ final class OAuthResourceTests: XCTestCase {
             OAuthResource.defaultAuthorizationEndpoint,
             "the compiled-in default must match what production publishes"
         )
+    }
+
+    func testAuthorizationServerMetadataRejectsDifferentIssuer() async {
+        mock.stubJSON([
+            "issuer": "https://other.example.invalid",
+            "authorization_endpoint": "https://other.example.invalid/authorize",
+            "token_endpoint": "https://other.example.invalid/token",
+        ])
+        await assertThrowsValidationError { _ = try await self.oauth.authorizationServerMetadata() }
     }
 
     func testAuthorizationServerMetadataRejectsNonHTTPSIssuer() async {

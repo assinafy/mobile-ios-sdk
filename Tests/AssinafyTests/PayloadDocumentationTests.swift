@@ -20,6 +20,14 @@ final class PayloadDocumentationTests: XCTestCase {
             let data = try XCTUnwrap(examples[name], "Missing \(name) payload")
             XCTAssertNoThrow(try JSONDecoder.assinafy.decode(type, from: data), "\(name) payload")
         }
+        func refusal(_ name: String) throws -> APIError {
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(examples[name])) as? [String: Any])
+            return APIError.from(statusCode: try XCTUnwrap(body["status"] as? Int), responseData: body)
+        }
+        XCTAssertEqual(try refusal("ErrorEnvelope").fieldErrors.first?.field, "full_name")
+        XCTAssertEqual(try refusal("ContractInputError").fieldErrors.map(\.code), ["TooSmall", "Invalid"])
+        XCTAssertEqual(try refusal("SignatureMissing").code, "SignatureMissing")
+        XCTAssertEqual(try refusal("FreePlanEmailLimit").code, "FreePlanEmailLimit")
         try decode("DocumentRetentionSetting", as: DocumentRetentionSetting.self)
         try decode("DocumentRetention", as: DocumentRetention.self)
         try decode("HiddenDocument", as: HiddenDocument.self)
@@ -148,6 +156,9 @@ final class PayloadDocumentationTests: XCTestCase {
         let user = try JSONDecoder.assinafy.decode(User.self, from: XCTUnwrap(examples["AuthUser"]))
         XCTAssertEqual(user.language, "en")
         try decode("AuthAccount", as: Account.self)
+        let profile = try JSONDecoder.assinafy.decode(SelfResponse.self, from: XCTUnwrap(examples["UserWithAccounts"]))
+        XCTAssertEqual(profile.accounts.first?.secondaryColor, "2064ab")
+        XCTAssertEqual(profile.accounts.first?.notificationSenderType, "User")
         try decode("AuthSession", as: LoginResponse.self)
         try decode("DocumentPage", as: DocumentPage.self)
         try decode("DisplaySettings", as: DisplaySettings.self)
@@ -216,9 +227,9 @@ final class PayloadDocumentationTests: XCTestCase {
         XCTAssertEqual(notification.sentAtString, "2099-01-01T12:00:00Z")
         XCTAssertGreaterThan(notification.sentAt, 0)
         try decode("DocumentStatsRow", as: DocumentStatsRow.self)
-        try decode("NotificationPreferences", as: NotificationPreferences.self)
         let preferences = try JSONDecoder.assinafy.decode(
             NotificationPreferences.self, from: XCTUnwrap(examples["NotificationPreferences"]))
+        XCTAssertFalse(preferences.signerEmailFailed)
         XCTAssertTrue(preferences.contractRenewalNotice)
         XCTAssertTrue(preferences.contractExpiring)
         XCTAssertTrue(preferences.contractExpired)

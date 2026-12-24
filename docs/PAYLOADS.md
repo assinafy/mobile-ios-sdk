@@ -37,7 +37,7 @@ methods validate status and discard any returned data.
 | `PUT /v1/documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/resend` | No body | [JSON](#response-2) |
 | `POST /v1/documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/estimate-resend-cost` | No body | [ResendCostEstimate](#resendcostestimate) |
 | `PUT /v1/documents/{documentId}/assignments/{assignmentId}/reset-expiration` | [JSON](#request-6) | [Assignment](#assignment) |
-| `POST /v1/login` | [JSON](#request-7) | [AuthSession](#authsession) |
+| `POST /v1/login` | [JSON](#request-7) | [AuthSession](#authsession) or [MFAChallenge](#mfachallenge) |
 | `PUT /v1/authentication/request-password-reset` | [JSON](#request-8) | [JSON](#response-3) |
 | `PUT /v1/authentication/reset-password` | [JSON](#request-9) | [JSON](#response-4) |
 | `PUT /v1/authentication/change-password` | [JSON](#request-10) | [JSON](#response-5) |
@@ -99,7 +99,7 @@ methods validate status and discard any returned data.
 | `GET /v1/signers/{signerId}/documents` | No body | Array of [Document](#document) |
 | `GET /v1/signers/{signerId}/documents/search` | No body | Array of [Document](#document) |
 | `GET /v1/signers/{signerId}/documents/{documentId}/download/{artifactName}` | No body | application/pdf bytes |
-| `POST /v1/authentication/social-login` | [JSON](#request-30) | [AuthSession](#authsession) |
+| `POST /v1/authentication/social-login` | [JSON](#request-30) | [AuthSession](#authsession) or [MFAChallenge](#mfachallenge) |
 | `POST /v1/auth/link-social-login` | [JSON](#request-31) | Envelope without data |
 | `GET /v1/accounts/{accountId}/stats` | No body | Array of [DocumentStatsRow](#documentstatsrow) |
 | `GET /v1/users/self/stats` | No body | Array of [DocumentStatsRow](#documentstatsrow) |
@@ -111,7 +111,7 @@ methods validate status and discard any returned data.
 | `GET /v1/accounts/{accountId}/templates` | No body | Array of [Template](#template) |
 | `POST /v1/accounts/{accountId}/templates/{templateId}/documents` | [JSON](#request-34) | [Document](#document) |
 | `POST /v1/accounts/{accountId}/templates/{templateId}/documents/estimate-cost` | [JSON](#request-35) | [CostEstimate](#costestimate) |
-| `GET /v1/users/self` | No body | [AuthUser](#authuser) |
+| `GET /v1/users/self` | No body | [UserWithAccounts](#userwithaccounts) |
 | `GET /v1/accounts/{accountId}/webhooks/subscriptions` | No body | [WebhookSubscription](#webhooksubscription) |
 | `PUT /v1/accounts/{accountId}/webhooks/subscriptions` | [JSON](#request-37) | [WebhookSubscription](#webhooksubscription) |
 | `PUT /v1/accounts/{accountId}/webhooks/inactivate` | No body | [WebhookSubscription](#webhooksubscription) |
@@ -288,6 +288,7 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
 ```json
 {
   "require_scroll_to_end": true,
+  "require_signature_image": true,
   "allow_handoff": true,
   "approvers": [{"id": "reviewer_001", "verification_method": "Email"}],
   "max_total_credits": 0,
@@ -343,6 +344,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
   "approvers": [{"id": "reviewer_001", "verification_method": "Email"}],
   "signers": [
     {
+      "step": 1,
+      "embedded": true,
       "id": "id_example_001",
       "verification_method": "Email",
       "notification_methods": [
@@ -511,6 +514,7 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
   "DocumentProcessingFailed": true,
   "TemplateProcessingFailed": true,
   "SignerWhatsappFailed": true,
+  "SignerEmailFailed": false,
   "ContractRenewalNotice": true,
   "ContractExpiring": true,
   "ContractExpired": true,
@@ -665,11 +669,14 @@ with `expand=awaiting_certification` can add `"awaiting_certification":true`.
 
 ```json
 {
-  "full_name": "example",
   "email": "signer@example.invalid",
-  "government_id": null
+  "whatsapp_phone_number": "+5511000000000",
+  "has_accepted_terms": true
 }
 ```
+
+Send `has_accepted_terms` only after the signer accepts. To change a name or
+government ID, update the workspace contact before sending the assignment.
 
 ### request-30
 
@@ -722,6 +729,7 @@ with `expand=awaiting_certification` can add `"awaiting_certification":true`.
 
 ```json
 {
+  "require_signature_image": true,
   "max_total_credits": 1.5,
   "team_id": "team_example_001",
   "signers": [
@@ -773,6 +781,7 @@ reading signing links. Cost estimation omits ID, email, name, phone and step.
 
 ```json
 {
+  "require_signature_image": true,
   "signers": [
     {
       "sign_as": "Witness",
@@ -1147,10 +1156,9 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 
 ```json
 {
-  "status": 422,
-  "message": "Validation failed",
-  "data": {},
-  "code": "Invalid",
+  "status": 400,
+  "message": "Full Name cannot be blank.",
+  "data": null,
   "errors": [
     {
       "field": "full_name",
@@ -1158,6 +1166,38 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
       "message": "Full Name cannot be blank."
     }
   ]
+}
+```
+
+### SignatureMissing
+
+A signer with no saved signature submits `[]` for a virtual assignment requiring an image.
+The client can use `APIError.code` to prompt for a signature in any language.
+
+```json
+{
+  "status": 400,
+  "message": "A signature image is required.",
+  "code": "SignatureMissing",
+  "data": null
+}
+```
+
+Upload the signer's chosen PNG or JPEG with `POST /v1/signature?type=signature&signer-access-code=code_example`.
+The body is the raw image. A successful response can be `{"status":200,"message":"Success","data":[]}`.
+Let the signer confirm the signing action again.
+
+### FreePlanEmailLimit
+
+A send that exceeds the remaining daily email allowance returns HTTP 429.
+For a response with `Retry-After: 3600`, wait at least an hour before offering another send.
+
+```json
+{
+  "status": 429,
+  "message": "Daily invitation email limit reached.",
+  "code": "FreePlanEmailLimit",
+  "data": null
 }
 ```
 
@@ -1180,18 +1220,62 @@ with two-factor authentication. The SDK throws `MFARequiredError` with the token
 }
 ```
 
+### UserWithAccounts
+
+`GET /v1/users/self` returns the user and their workspace summaries. OAuth apps
+use [userinfo](#response-10) instead.
+
+```json
+{
+  "user": {
+    "is_mfa_enabled": true,
+    "is_password_set": true,
+    "id": "id_example_001",
+    "name": "example",
+    "email": "signer@example.invalid",
+    "telephone": null,
+    "government_id": null,
+    "is_email_verified": true,
+    "has_accepted_terms": true,
+    "created_at": "2099-01-01T12:00:00Z",
+    "language": "en",
+    "to_be_deleted_at": "2099-01-01T12:00:00Z"
+  },
+  "accounts": [
+    {
+      "resource": "account",
+      "require_mfa": false,
+      "id": "id_example_001",
+      "name": "example",
+      "roles": [
+        "owner"
+      ],
+      "is_delete_allowed": true,
+      "created_at": "2099-01-01T12:00:00Z",
+      "primary_color": null,
+      "secondary_color": "2064ab",
+      "notification_sender_type": "User"
+    }
+  ]
+}
+```
+
 ### AuthAccount
 
 ```json
 {
+  "resource": "account",
   "require_mfa": false,
   "id": "id_example_001",
   "name": "example",
   "roles": [
-    "example"
+    "owner"
   ],
   "is_delete_allowed": true,
-  "created_at": "2099-01-01T12:00:00Z"
+  "created_at": "2099-01-01T12:00:00Z",
+  "primary_color": null,
+  "secondary_color": "2064ab",
+  "notification_sender_type": "User"
 }
 ```
 
@@ -2152,6 +2236,8 @@ the numeric compatibility property is zero. A reminder consumes no document.
 {
   "access_token": "example",
   "user": {
+    "is_mfa_enabled": true,
+    "is_password_set": true,
     "id": "id_example_001",
     "name": "example",
     "email": "signer@example.invalid",
@@ -2165,13 +2251,18 @@ the numeric compatibility property is zero. A reminder consumes no document.
   },
   "accounts": [
     {
+      "resource": "account",
+      "require_mfa": false,
       "id": "id_example_001",
       "name": "example",
       "roles": [
-        "example"
+        "owner"
       ],
       "is_delete_allowed": true,
-      "created_at": "2099-01-01T12:00:00Z"
+      "created_at": "2099-01-01T12:00:00Z",
+      "primary_color": null,
+      "secondary_color": "2064ab",
+      "notification_sender_type": "User"
     }
   ]
 }
@@ -2211,6 +2302,7 @@ the numeric compatibility property is zero. A reminder consumes no document.
   "DocumentProcessingFailed": true,
   "TemplateProcessingFailed": true,
   "SignerWhatsappFailed": true,
+  "SignerEmailFailed": false,
   "ContractRenewalNotice": true,
   "ContractExpiring": true,
   "ContractExpired": true,
@@ -2886,7 +2978,7 @@ object is the contract or amendment itself.
 
 ### ContractInputError
 
-Complete `400` response. `APIError.responseData` retains the `errors` array.
+Complete `400` response. `APIError.fieldErrors` preserves the order of the `errors` array.
 Each stable code belongs to the named field; the top-level message is the first
 problem's message. Invalid JSON can return `400` without this array.
 
@@ -2968,6 +3060,7 @@ List responses put objects in `data: []` and use pagination headers.
 
 ```json
 {
+  "require_signature_image": true,
   "reminder": "weekly",
   "allow_handoff": false,
   "name": "Example envelope",
@@ -3186,6 +3279,7 @@ GET and PUT `/accounts/{accountId}/notification-policy` return the full policy. 
     "DocumentProcessingFailed": true,
     "TemplateProcessingFailed": true,
     "SignerWhatsappFailed": true,
+    "SignerEmailFailed": false,
     "ContractRenewalNotice": true,
     "ContractExpiring": true,
     "ContractExpired": true,
@@ -3387,6 +3481,7 @@ All results use the normal response envelope. List returns an array of Scheduled
 ```json
 {
   "require_scroll_to_end": true,
+  "require_signature_image": true,
   "method": "virtual",
   "signers": [
     {
@@ -3413,6 +3508,7 @@ All results use the normal response envelope. List returns an array of Scheduled
 
 ```json
 {
+  "require_signature_image": true,
   "reminder": "weekly",
   "name": "Scheduled envelope",
   "message": "Please sign both documents.",
@@ -3607,6 +3703,7 @@ Creation requires a name. Updates accept either or both fields.
 
 ```json
 {
+  "resource": "team",
   "id": "team_example_001",
   "name": "Legal",
   "visibility": "sender",

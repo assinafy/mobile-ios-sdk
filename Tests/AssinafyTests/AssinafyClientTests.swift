@@ -221,12 +221,15 @@ final class AssinafyClientTests: XCTestCase {
             "signers": [],
         ])
 
+        let options = AssinafyClient.UploadOptions(signers: [
+            .init(name: "Example Signer", email: "signer@example.invalid")
+        ])
+        options.requireSignatureImage = true
         let result = try await client.uploadAndRequestSignatures(
-            documentData: Data("%PDF-1.4\n".utf8),
-            options: AssinafyClient.UploadOptions(signers: [
-                .init(name: "Example Signer", email: "signer@example.invalid")
-            ])
-        )
+            documentData: Data("%PDF-1.4\n".utf8), options: options)
+        try mock.assertWorkspaceRequest(
+            .post, "/documents/doc-1/assignments",
+            ["method": "virtual", "signers": [["id": "signer-1"]], "require_signature_image": true])
 
         XCTAssertEqual(result.document.id, "doc-1")
         XCTAssertEqual(result.assignment.id, "assignment-1")

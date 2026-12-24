@@ -20,6 +20,20 @@ final class ErrorTests: XCTestCase {
         XCTAssertEqual(nsError.localizedDescription, "Bad request")
     }
 
+    func testFieldErrorsPreserveRequestLevelFailuresAndNestedPaths() throws {
+        let errors: [[String: Any]] = [
+            ["field": NSNull(), "code": "AlreadyTerminated", "message": "Closed"],
+            ["field": "user_ids[0]", "code": "Invalid", "message": "Unknown user"],
+            ["field": 1, "message": "Missing code"],
+        ]
+        let error = APIError.from(statusCode: 400, responseData: ["errors": errors])
+        XCTAssertNil(error.code)
+        let details = try XCTUnwrap((error as NSError).userInfo["fieldErrors"] as? [APIFieldError])
+        XCTAssertEqual(details.map(\.field), [nil, "user_ids[0]"])
+        XCTAssertEqual(details.first?.code, "AlreadyTerminated")
+        XCTAssertEqual(details.last?.message, "Unknown user")
+    }
+
     func testAPIErrorBridgesTheWWWAuthenticateChallengeToNSError() {
         // Objective-C reads the missing scope from userInfo, not the Swift property.
         let challenge = #"Bearer error="insufficient_scope", scope="documents:write""#

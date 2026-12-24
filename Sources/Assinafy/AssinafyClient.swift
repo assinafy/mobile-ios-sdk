@@ -241,7 +241,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 public final class AssinafyClient: NSObject {
 
     /// The SDK version string included in the `User-Agent` header.
-    public static let sdkVersion = "1.21.0"
+    public static let sdkVersion = "1.22.0"
 
     // MARK: Resources
 
@@ -422,6 +422,7 @@ public final class AssinafyClient: NSObject {
     // MARK: - High-level helpers
 
     /// Options for ``uploadAndRequestSignatures(documentData:options:accountId:)``.
+    @objc
     @objcMembers
     public final class UploadOptions: NSObject {
         /// Signers to assign to the document after upload.
@@ -430,6 +431,8 @@ public final class AssinafyClient: NSObject {
         public var message: String?
         /// Optional expiry date string (ISO-8601) for the signing assignment.
         public var expiresAt: String?
+        /// Require the signer to have a saved signature image before signing.
+        public var requireSignatureImage: NSNumber?
         /// Override the client's default account ID.
         public var accountId: String?
         /// Select the source file format before upload.
@@ -445,6 +448,7 @@ public final class AssinafyClient: NSObject {
     }
 
     /// A signer descriptor for the ``uploadAndRequestSignatures(documentData:options:accountId:)`` helper.
+    @objc
     @objcMembers
     public final class SignerInput: NSObject {
         public var name: String
@@ -483,6 +487,7 @@ public final class AssinafyClient: NSObject {
         let acct = accountId ?? options.accountId
         let message = options.message
         let expiresAt = options.expiresAt
+        let requireSignatureImage = options.requireSignatureImage?.boolValue
         let signerPayloads = options.signers.map {
             CreateSignerPayload(
                 fullName: $0.name,
@@ -514,12 +519,13 @@ public final class AssinafyClient: NSObject {
             signerObjects.append(try await signers.create(payload, accountId: acct))
         }
 
-        let payload = CreateAssignmentPayload.withSignerIds(
+        var payload = CreateAssignmentPayload.withSignerIds(
             signerObjects.map(\.id),
             method: .virtual,
             message: message,
             expiresAt: expiresAt
         )
+        payload.requireSignatureImage = requireSignatureImage
         let assignment = try await assignments.create(
             documentId: document.id,
             payload: payload

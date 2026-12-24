@@ -337,7 +337,8 @@ final class HTTPClientTests: XCTestCase {
                     "Retry-After": "42",
                 ]
             )!
-            return (response, Data(#"{"status":429,"message":"Too Many Requests","data":null}"#.utf8))
+            let body = #"{"status":429,"code":"FreePlanEmailLimit","message":"Email limit reached","data":null}"#
+            return (response, Data(body.utf8))
         }
 
         do {
@@ -345,11 +346,13 @@ final class HTTPClientTests: XCTestCase {
             XCTFail("Expected APIError")
         } catch let error as APIError {
             XCTAssertEqual(error.statusCode, 429)
+            XCTAssertEqual(error.code, "FreePlanEmailLimit")
             XCTAssertEqual(error.rateLimitLimit, 60)
             XCTAssertEqual(error.rateLimitRemaining, 0)
             XCTAssertEqual(error.rateLimitReset, 42)
             XCTAssertEqual(error.retryAfter, 42)
             let info = (error as NSError).userInfo
+            XCTAssertEqual(info["code"] as? String, "FreePlanEmailLimit")
             XCTAssertEqual(info["retryAfter"] as? Int, 42)
             XCTAssertEqual(info["rateLimitRemaining"] as? Int, 0)
         } catch {

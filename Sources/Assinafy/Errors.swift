@@ -68,6 +68,23 @@ extension AssinafySDKError: CustomNSError {
 
 // MARK: - APIError
 
+/// A server validation error. A nil field applies to the entire request.
+@objcMembers
+public final class APIFieldError: NSObject, Sendable {
+    public let field: String?
+    public let code: String
+    public let message: String
+
+    fileprivate init?(_ entry: [String: Any]) {
+        guard let code = entry["code"] as? String, let message = entry["message"] as? String,
+            entry["field"] is String || entry["field"] is NSNull
+        else { return nil }
+        self.field = entry["field"] as? String
+        self.code = code
+        self.message = message
+    }
+}
+
 /// Thrown when the Assinafy API returns a non-success HTTP status code.
 ///
 /// Inspect ``statusCode`` to determine the specific failure and
@@ -79,6 +96,13 @@ public struct APIError: AssinafyErrorProtocol, LocalizedError {
     public let message: String
     /// The raw response data, if available.
     public let responseData: Any?
+    /// Stable refusal code such as `SignatureMissing`. The message can change with the user's language.
+    public var code: String? { (responseData as? [String: Any])?["code"] as? String }
+    /// Field and request errors in server order. The unmodified response remains available in responseData.
+    public var fieldErrors: [APIFieldError] {
+        let entries = (responseData as? [String: Any])?["errors"] as? [[String: Any]]
+        return entries?.compactMap(APIFieldError.init) ?? []
+    }
     /// The response's `WWW-Authenticate` challenge, read through ``insufficientScope``
     /// and bridged to `NSError` as `userInfo["wwwAuthenticate"]`.
     var wwwAuthenticate: String?
@@ -151,6 +175,9 @@ extension APIError: CustomNSError {
     public var errorUserInfo: [String: Any] {
         var info: [String: Any] = [NSLocalizedDescriptionKey: message]
         if let data = responseData { info["responseData"] = data }
+        if let code { info["code"] = code }
+        let details = fieldErrors
+        if !details.isEmpty { info["fieldErrors"] = details }
         if let challenge = wwwAuthenticate { info["wwwAuthenticate"] = challenge }
         if let scope = insufficientScope { info["insufficientScope"] = scope }
         if let value = rateLimitLimit { info["rateLimitLimit"] = value }

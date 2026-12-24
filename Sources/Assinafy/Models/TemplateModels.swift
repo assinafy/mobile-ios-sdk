@@ -553,6 +553,8 @@ public final class CreateDocumentFromTemplateOptions: NSObject {
     public var idempotencyKey: String?
     /// Optional non-negative credit ceiling.
     public var maxTotalCredits: NSDecimalNumber?
+    /// Require a saved signature image on the created assignment. Nil omits the setting.
+    public var requireSignatureImage: NSNumber?
     public var name: String?
     public var message: String?
     public var expiresAt: String?

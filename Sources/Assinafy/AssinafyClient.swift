@@ -552,14 +552,15 @@ public final class AssinafyClient: NSObject {
             })
     }
 
-    /// Builds the browser URL that starts the social-login (OAuth) flow.
+    /// Builds the browser URL that used to start the social-login (OAuth) flow.
     ///
-    /// Open the returned URL in a browser or `ASWebAuthenticationSession`; the
-    /// provider redirects back to Assinafy, which completes the sign-in. Mirrors
-    /// `GET /auth/authenticate`.
+    /// The API no longer serves `GET /auth/authenticate`: the provider had no
+    /// address left to return to, so the sign-in could not finish. Sign in with
+    /// the provider's own SDK and pass its token to the social login call.
     ///
     /// - Parameter authClient: The OAuth provider identifier (e.g. `"google"`).
     /// - Returns: The authorization URL, or `nil` if it cannot be constructed.
+    @available(*, deprecated, message: "The API no longer serves this URL. Use auth.socialLogin with the provider's token.")
     @objc public func socialLoginAuthorizationURL(authClient: String) -> URL? {
         guard (try? config.validate()) != nil,
             !authClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

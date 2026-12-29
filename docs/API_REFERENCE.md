@@ -84,7 +84,7 @@ let client = AssinafyClient(configuration: configuration)
 | `AssinafyClient(apiKey:defaultAccountId:baseURL:)` | API-key convenience initializer, including a custom base URL. API keys are intended for trusted backend or controlled tooling, not distributed apps. |
 | `AssinafyClient(token:defaultAccountId:)` | Bearer-token convenience initializer using the production base URL. Use the full configuration initializer when a bearer token must target another host. |
 | `AssinafyClient.sdkVersion` | SDK version included as `assinafy-ios-sdk/{version}` in `User-Agent`. |
-| `socialLoginAuthorizationURL(authClient:)` | Builds `{baseURL}/auth/authenticate?authclient={value}`. Returns `nil` for invalid configuration or a blank provider value; it performs no network request. |
+| `socialLoginAuthorizationURL(authClient:)` | Deprecated: the API no longer serves this URL. Use `auth.socialLogin(_:)` with the provider's token. Builds `{baseURL}/auth/authenticate?authclient={value}`. Returns `nil` for invalid configuration or a blank provider value; it performs no network request. |
 
 Validation rejects blank credentials; credentials containing whitespace or
 control characters; simultaneous API-key and bearer-token configuration; a

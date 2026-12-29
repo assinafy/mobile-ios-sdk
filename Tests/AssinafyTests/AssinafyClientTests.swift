@@ -134,6 +134,7 @@ final class AssinafyClientTests: XCTestCase {
         XCTAssertNotNil(client)
     }
 
+    @available(*, deprecated, message: "Exercises the deprecated URL builder.")
     func testSocialLoginURLRejectsInvalidConfigurationAndBlankProvider() {
         let invalid = AssinafyClient(
             configuration: AssinafyClientConfiguration(

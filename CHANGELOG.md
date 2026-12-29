@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Deprecated
+
+- `AssinafyClient.socialLoginAuthorizationURL(authClient:)`. The API no longer serves the URL, whose sign-in could not finish. Use `auth.socialLogin(_:)` with the provider's token.
+
 ## [1.22.0] - 2026-12-24
 
 ### Added

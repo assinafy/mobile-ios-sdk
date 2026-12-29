@@ -173,6 +173,7 @@ final class ContractEndpointTests: XCTestCase {
         XCTAssertTrue(items.contains(URLQueryItem(name: "month", value: "2026-07")))
     }
 
+    @available(*, deprecated, message: "Exercises the deprecated URL builder.")
     func testSocialLoginAuthorizationURL() {
         let client = AssinafyClient(
             apiKey: "k", defaultAccountId: "acc",

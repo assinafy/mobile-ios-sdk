@@ -279,7 +279,8 @@ extension WebhookDispatch: Decodable {
         self.init(
             resource: try c.decodeIfPresent(String.self, forKey: .resource),
             id: try c.decode(String.self, forKey: .id),
-            event: try c.decode(String.self, forKey: .event),
+            // Null once the activity behind the delivery no longer exists.
+            event: try c.decodeIfPresent(String.self, forKey: .event) ?? "",
             activityId: try c.decodeIfPresent(Int.self, forKey: .activityId) ?? 0,
             endpoint: try c.decodeIfPresent(String.self, forKey: .endpoint),
             endpointId: try c.decodeIfPresent(String.self, forKey: .endpointId),
@@ -325,6 +326,8 @@ public final class WebhookDispatchListParams: NSObject {
     public var hasTimeFilter: Bool
     /// Only deliveries to this ``WebhookEndpoint/id``.
     public var endpointId: String?
+    /// `created_at` or `delivered`; prefix with a minus for descending order.
+    public var sort: String?
 
     /// Creates webhook-dispatch pagination and optional filters.
     /// - Parameters:
@@ -362,6 +365,7 @@ public final class WebhookDispatchListParams: NSObject {
         if perPage > 0 { items.append(.init(name: "per-page", value: "\(perPage)")) }
         if let e = event { items.append(.init(name: "event", value: e)) }
         if let endpointId { items.append(.init(name: "endpoint_id", value: endpointId)) }
+        if let sort, !sort.isEmpty { items.append(.init(name: "sort", value: sort)) }
         if hasDeliveredFilter {
             items.append(.init(name: "delivered", value: delivered ? "true" : "false"))
         }

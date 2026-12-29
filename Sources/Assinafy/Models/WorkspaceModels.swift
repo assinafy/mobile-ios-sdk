@@ -26,9 +26,7 @@ extension WorkspaceDeletionRestriction: @unchecked Sendable {}
 
 /// Who signer notification emails/messages appear to come from.
 ///
-/// Maps to the account `notification_sender_type` field. Branding colours are
-/// **not** part of the account create/update body — read them from
-/// ``AccountTheme`` via ``WorkspaceResource/theme(accountId:)``.
+/// Maps to the account `notification_sender_type` field.
 @objcMembers
 public final class NotificationSenderType: NSObject {
     /// Notifications are sent on behalf of the individual user.
@@ -43,9 +41,15 @@ extension NotificationSenderType: @unchecked Sendable {}
 
 /// Payload for creating a new workspace (account).
 ///
-/// Mirrors `POST /accounts` — body `{ name, notification_sender_type }`.
+/// Mirrors `POST /accounts`.
 @objcMembers
 public final class CreateWorkspacePayload: NSObject, Encodable {
+    /// Six hexadecimal digits without `#`.
+    public var primaryColor: String?
+    /// Six hexadecimal digits without `#`.
+    public var secondaryColor: String?
+    /// Send a new value for each workspace, and the same value when retrying after a lost response.
+    public var idempotencyKey: String?
     public let name: String
     /// `"User"` or `"Account"` (see ``NotificationSenderType``). Optional.
     public let notificationSenderType: String?
@@ -59,6 +63,8 @@ public final class CreateWorkspacePayload: NSObject, Encodable {
     enum CodingKeys: String, CodingKey {
         case name
         case notificationSenderType = "notification_sender_type"
+        case primaryColor = "primary_color"
+        case secondaryColor = "secondary_color"
     }
 }
 
@@ -73,6 +79,14 @@ extension CreateWorkspacePayload: @unchecked Sendable {}
 public final class UpdateWorkspacePayload: NSObject, Encodable {
     /// Applies to member logins. Enabling it requires MFA on the owner's account.
     public var requireMFA: NSNumber?
+    /// Six hexadecimal digits without `#`. Nil leaves the color unchanged.
+    public var primaryColor: String?
+    /// Six hexadecimal digits without `#`. Nil leaves the color unchanged.
+    public var secondaryColor: String?
+    /// Restores the default primary color by sending null.
+    public var clearsPrimaryColor = false
+    /// Restores the default secondary color by sending null.
+    public var clearsSecondaryColor = false
     public let name: String?
     /// `"User"` or `"Account"` (see ``NotificationSenderType``). Optional.
     public let notificationSenderType: String?
@@ -87,10 +101,19 @@ public final class UpdateWorkspacePayload: NSObject, Encodable {
         case name
         case notificationSenderType = "notification_sender_type"
         case requireMFA = "require_mfa"
+        case primaryColor = "primary_color"
+        case secondaryColor = "secondary_color"
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        for (color, clears, key) in [
+            (primaryColor, clearsPrimaryColor, CodingKeys.primaryColor),
+            (secondaryColor, clearsSecondaryColor, .secondaryColor),
+        ] {
+            guard color == nil || !clears else { throw ValidationError("Cannot set and clear a color together") }
+            if clears { try c.encodeNil(forKey: key) } else { try c.encodeIfPresent(color, forKey: key) }
+        }
         try c.encodeIfPresent(name, forKey: .name)
         try c.encodeIfPresent(notificationSenderType, forKey: .notificationSenderType)
         if let requireMFA {

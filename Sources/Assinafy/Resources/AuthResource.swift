@@ -46,7 +46,8 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
     /// Exchanges a supported social-login token for an Assinafy access token.
     ///
     /// Mirrors `POST /authentication/social-login`. Throws ``MFARequiredError``
-    /// when the user has two-factor authentication enabled.
+    /// when the user has two-factor authentication enabled, and ``APIError`` with code
+    /// `GoogleEmailUnverified` when Google has not verified the account's email address.
     public func socialLogin(_ payload: SocialLoginPayload) async throws -> LoginResponse {
         let request = try APIRequest.post("/authentication/social-login", body: payload)
             .withoutWorkspaceCredential()
@@ -121,13 +122,18 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
         return result.data
     }
 
-    /// Changes a user's password.
+    /// Changes a user's password. This can end the user's login sessions, including the one in use.
+    ///
+    /// With a login token, call ``changePasswordAndReturnResponse(_:)`` instead to receive the new token.
     public func changePassword(_ payload: ChangePasswordPayload) async throws {
         let request = try APIRequest.put("/authentication/change-password", body: payload)
         try await callVoid("Failed to change password", request: request)
     }
 
-    /// Changes a password and returns the API's `{ "email": string }` data payload.
+    /// Changes a password and returns the account email and, for a login token, its replacement.
+    ///
+    /// When ``EmailResponse/accessToken`` is present, store it and create a new client with it:
+    /// the token this client holds no longer works.
     public func changePasswordAndReturnResponse(
         _ payload: ChangePasswordPayload
     ) async throws -> EmailResponse {

@@ -464,7 +464,7 @@ extension TemplateSigner {
     }
 
     /// Builds the narrower signer object accepted by the cost-estimate endpoint.
-    /// Signer identity and signing steps are omitted from this payload.
+    /// Signer identity is omitted from this payload.
     func costEstimatePayload() throws -> TemplateSignerCostEstimatePayload {
         try validateRoleId()
         try validateSignerDelivery(
@@ -474,7 +474,8 @@ extension TemplateSigner {
         return TemplateSignerCostEstimatePayload(
             roleId: roleId, signAs: signAs,
             verificationMethod: verificationMethod,
-            notificationMethods: notificationMethods
+            notificationMethods: notificationMethods,
+            step: step?.intValue, embedded: embedded ? true : nil
         )
     }
 
@@ -492,8 +493,11 @@ struct TemplateSignerCostEstimatePayload: Encodable, Sendable {
     let signAs: String?
     let verificationMethod: String?
     let notificationMethods: [String]?
+    let step: Int?
+    let embedded: Bool?
 
     enum CodingKeys: String, CodingKey {
+        case step, embedded
         case roleId = "role_id"
         case signAs = "sign_as"
         case verificationMethod = "verification_method"
@@ -555,6 +559,10 @@ public final class CreateDocumentFromTemplateOptions: NSObject {
     public var maxTotalCredits: NSDecimalNumber?
     /// Require a saved signature image on the created assignment. Nil omits the setting.
     public var requireSignatureImage: NSNumber?
+    /// Hide the signers from each other. Requires a paid plan and no certificate signers. Nil omits the setting.
+    public var hideSigners: NSNumber?
+    /// Also hide how many signers there are. Requires ``hideSigners``. Nil omits the setting.
+    public var hideSignerCount: NSNumber?
     public var name: String?
     public var message: String?
     public var expiresAt: String?
@@ -579,6 +587,14 @@ public final class CreateDocumentFromTemplateOptions: NSObject {
 
 extension CreateDocumentFromTemplateOptions: @unchecked Sendable {}
 
+extension CreateDocumentFromTemplateOptions {
+    func validatePrivacy(for signers: [TemplateSigner]) throws {
+        try validateSignerPrivacy(
+            hideSigners: hideSigners?.boolValue, hideSignerCount: hideSignerCount?.boolValue,
+            verificationMethods: signers.map(\.verificationMethod))
+    }
+}
+
 // MARK: - TemplateListParams
 
 /// Query parameters for `GET /accounts/{account_id}/templates`.
@@ -593,6 +609,8 @@ public final class TemplateListParams: NSObject {
     public var sort: String?
     public var page: Int
     public var perPage: Int
+    /// `default_document_tags` adds those tags to each template.
+    public var expand: [String] = []
 
     /// Creates filters with server pagination defaults.
     @objc public init(
@@ -635,6 +653,7 @@ public final class TemplateListParams: NSObject {
         if let sort, !sort.isEmpty { items.append(.init(name: "sort", value: sort)) }
         if page > 0 { items.append(.init(name: "page", value: "\(page)")) }
         if perPage > 0 { items.append(.init(name: "per-page", value: "\(perPage)")) }
+        if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
         return items
     }
 }
@@ -648,11 +667,31 @@ extension TemplateListParams: @unchecked Sendable {}
 public final class TemplateEditorField: NSObject, Encodable {
     public let fieldId: String
     public let value: String
+    private let number: NSNumber?
 
     /// Creates one template editor-field value.
     @objc public init(fieldId: String, value: String) {
         self.fieldId = fieldId
         self.value = value
+        number = nil
+    }
+
+    /// Creates a number, or a checked checkbox from a Boolean `true`. Omit an unchecked checkbox.
+    @objc public init(fieldId: String, number: NSNumber) {
+        self.fieldId = fieldId
+        value = number.stringValue
+        self.number = number
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(fieldId, forKey: .fieldId)
+        guard let number else { return try c.encode(value, forKey: .value) }
+        guard CFGetTypeID(number) == CFBooleanGetTypeID() else {
+            return try c.encode(number.decimalValue, forKey: .value)
+        }
+        guard number.boolValue else { throw ValidationError("Omit the editor field of an unchecked checkbox") }
+        try c.encode(true, forKey: .value)
     }
 
     enum CodingKeys: String, CodingKey {

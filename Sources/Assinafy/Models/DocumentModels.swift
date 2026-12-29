@@ -724,6 +724,8 @@ public final class DocumentUploadOptions: NSObject {
     public var format: DocumentUploadFormat = .pdf
     /// File the document under this team at creation. Nil shares it with the workspace.
     public var teamId: String?
+    /// Send a new value for each document, and the same value when retrying after a lost response.
+    public var idempotencyKey: String?
     /// Override the client's default account ID.
     public var accountId: String?
 
@@ -744,6 +746,8 @@ public final class DocumentListParams: NSObject {
     public var method: String?
     public var search: String?
     public var tagIds: [String]
+    /// Only the documents of this envelope.
+    public var envelopeId: String?
     public var sort: String?
     public var page: Int
     public var perPage: Int
@@ -783,6 +787,7 @@ public final class DocumentListParams: NSObject {
         if let method, !method.isEmpty { items.append(.init(name: "method", value: method)) }
         if let search, !search.isEmpty { items.append(.init(name: "search", value: search)) }
         if !tagIds.isEmpty { items.append(.init(name: "tags", value: tagIds.joined(separator: ","))) }
+        if let envelopeId, !envelopeId.isEmpty { items.append(.init(name: "envelope_id", value: envelopeId)) }
         if let sort, !sort.isEmpty { items.append(.init(name: "sort", value: sort)) }
         return items
     }

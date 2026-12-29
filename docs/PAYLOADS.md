@@ -91,7 +91,7 @@ methods validate status and discard any returned data.
 | `PUT /v1/signers/documents/sign-multiple` | [JSON](#request-26) | [JSON](#response-14) |
 | `PUT /v1/signers/documents/decline-multiple` | [JSON](#request-27) | [JSON](#response-15) |
 | `POST /v1/verify` | [JSON](#request-28) | Envelope without data |
-| `PUT /v1/documents/{documentId}/signers/confirm-data` | [JSON](#request-29) | [Signer](#signer) |
+| `PUT /v1/documents/{documentId}/signers/confirm-data` | [JSON](#request-29) | Envelope without data |
 | `PUT /v1/signers/accept-terms` | No body | Envelope without data |
 | `PUT /v1/signers/stop-reminders` | No body; signer access code query | [JSON](#response-20) |
 | `POST /v1/signature` | image/png or image/jpeg bytes | Envelope without data |
@@ -256,6 +256,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
 {
   "require_mfa": false,
   "name": "example",
+  "primary_color": "2072b9",
+  "secondary_color": null,
   "notification_sender_type": "User"
 }
 ```
@@ -277,6 +279,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
 ```json
 {
   "name": "example",
+  "primary_color": "2072b9",
+  "secondary_color": "1a2b3c",
   "notification_sender_type": "User"
 }
 ```
@@ -289,6 +293,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
 {
   "require_scroll_to_end": true,
   "require_signature_image": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "allow_handoff": true,
   "approvers": [{"id": "reviewer_001", "verification_method": "Email"}],
   "max_total_credits": 0,
@@ -311,6 +317,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
         {
           "signer_id": "id_example_001",
           "field_id": "field_id_example_001",
+          "field_name": "Job title",
+          "field_required": false,
           "display_settings": {
             "left": 1,
             "top": 1,
@@ -341,6 +349,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
 {
   "method": "virtual",
   "allow_handoff": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "approvers": [{"id": "reviewer_001", "verification_method": "Email"}],
   "signers": [
     {
@@ -588,6 +598,7 @@ Encode these fields as `application/x-www-form-urlencoded`.
 {
   "full_name": "example",
   "email": "signer@example.invalid",
+  "cancel_previous_links": true,
   "whatsapp_phone_number": null,
   "government_id": null
 }
@@ -730,6 +741,8 @@ government ID, update the workspace contact before sending the assignment.
 ```json
 {
   "require_signature_image": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "max_total_credits": 1.5,
   "team_id": "team_example_001",
   "signers": [
@@ -782,6 +795,8 @@ reading signing links. Cost estimation omits ID, email, name, phone and step.
 ```json
 {
   "require_signature_image": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "signers": [
     {
       "sign_as": "Witness",
@@ -940,9 +955,12 @@ Send the password, a live authenticator code, or a recovery code; one is enough.
 
 `PUT /v1/authentication/change-password`
 
+`access_token` is present only when a login token made the request, and replaces that token.
+
 ```json
 {
-  "email": "signer@example.invalid"
+  "email": "signer@example.invalid",
+  "access_token": "replacement-login-token"
 }
 ```
 
@@ -1720,6 +1738,8 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
   "id": "id_example_001",
   "sender_email": "signer@example.invalid",
   "method": "virtual",
+  "hide_signers": true,
+  "hide_signer_count": true,
   "expires_at": "2099-01-01T12:00:00Z",
   "message": "Success",
   "signers": [
@@ -1790,6 +1810,7 @@ and `has_contract` can be absent or null; the SDK preserves that distinction.
         "is_read_only": true,
         "is_visible": true
       },
+      "field_name": "Job title",
       "display_settings": null,
       "value": null,
       "completed": true
@@ -3061,6 +3082,8 @@ List responses put objects in `data: []` and use pagination headers.
 ```json
 {
   "require_signature_image": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "reminder": "weekly",
   "allow_handoff": false,
   "name": "Example envelope",
@@ -3482,6 +3505,8 @@ All results use the normal response envelope. List returns an array of Scheduled
 {
   "require_scroll_to_end": true,
   "require_signature_image": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "method": "virtual",
   "signers": [
     {
@@ -3509,6 +3534,8 @@ All results use the normal response envelope. List returns an array of Scheduled
 ```json
 {
   "require_signature_image": true,
+  "hide_signers": true,
+  "hide_signer_count": true,
   "reminder": "weekly",
   "name": "Scheduled envelope",
   "message": "Please sign both documents.",

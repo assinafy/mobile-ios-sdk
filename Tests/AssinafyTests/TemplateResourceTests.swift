@@ -193,7 +193,7 @@ final class TemplateResourceTests: XCTestCase {
         XCTAssertEqual(json["role_id"] as? String, "role1")
         XCTAssertEqual(json["verification_method"] as? String, "Email")
         XCTAssertNil(json["id"])
-        XCTAssertNil(json["step"])
+        XCTAssertEqual(json["step"] as? Int, 2)
     }
 
     func testTemplateSignerRejectsInvalidDeliveryPairingAndEmbedding() {

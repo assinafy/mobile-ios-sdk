@@ -17,6 +17,8 @@ final class EnvelopeResourceTests: XCTestCase {
             documents: [.init(id: "d", signerIds: ["s"])])
         payload.maxTotalCredits = Decimal(string: "0.45")
         payload.requireSignatureImage = false
+        payload.hideSigners = true
+        payload.hideSignerCount = false
         payload.embeddedSignerIds = ["s"]
         func check(_ method: HTTPMethod, _ suffix: String) {
             XCTAssertEqual(mock.lastRequest?.method, method)
@@ -40,6 +42,8 @@ final class EnvelopeResourceTests: XCTestCase {
         check(.post, "/estimate-cost")
         let estimatePayload = try CreateEnvelopePayload(jsonData: XCTUnwrap(mock.lastRequest?.body))
         XCTAssertEqual(estimatePayload.requireSignatureImage, false)
+        XCTAssertEqual(estimatePayload.hideSigners, true)
+        XCTAssertEqual(estimatePayload.hideSignerCount, false)
         XCTAssertEqual(estimate.totalCredits, 0.45)
         mock.stubEnvelopeList(
             [envelope], headers: MockHTTPClient.paginationHeaders(currentPage: 2, perPage: 3, total: 4, pageCount: 2))

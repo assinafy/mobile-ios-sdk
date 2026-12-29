@@ -289,6 +289,18 @@ final class AuthResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.method, .put)
     }
 
+    func testChangePasswordReturnsReplacementLoginToken() async throws {
+        let payload = ChangePasswordPayload(email: "test@example.invalid", password: "old", newPassword: "new")
+        mock.stubEnvelope(["email": "test@example.invalid", "access_token": "new-token"])
+        let renewed = try await resource.changePasswordAndReturnResponse(payload)
+        XCTAssertEqual(renewed.accessToken, "new-token")
+
+        mock.stubEnvelope(["email": "test@example.invalid"])
+        let unchanged = try await resource.changePasswordAndReturnResponse(payload)
+        XCTAssertEqual(unchanged.email, "test@example.invalid")
+        XCTAssertNil(unchanged.accessToken)
+    }
+
     func testRequestPasswordResetUsesPut() async throws {
         mock.stubEnvelope(["email": "test@example.invalid"])
 

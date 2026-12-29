@@ -226,11 +226,20 @@ final class AssinafyClientTests: XCTestCase {
             .init(name: "Example Signer", email: "signer@example.invalid")
         ])
         options.requireSignatureImage = true
+        options.hideSignerCount = true
+        await assertThrowsValidationError {
+            _ = try await client.uploadAndRequestSignatures(documentData: Data("%PDF-1.4\n".utf8), options: options)
+        }
+        XCTAssertTrue(mock.allRequests.isEmpty)
+        options.hideSigners = true
         let result = try await client.uploadAndRequestSignatures(
             documentData: Data("%PDF-1.4\n".utf8), options: options)
         try mock.assertWorkspaceRequest(
             .post, "/documents/doc-1/assignments",
-            ["method": "virtual", "signers": [["id": "signer-1"]], "require_signature_image": true])
+            [
+                "method": "virtual", "signers": [["id": "signer-1"]], "require_signature_image": true,
+                "hide_signers": true, "hide_signer_count": true,
+            ])
 
         XCTAssertEqual(result.document.id, "doc-1")
         XCTAssertEqual(result.assignment.id, "assignment-1")

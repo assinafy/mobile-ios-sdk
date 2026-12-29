@@ -235,13 +235,14 @@ final class CredentialScopeTests: XCTestCase {
         )
         assertNoCredential("/documents/doc1/signers/confirm-data")
 
+        stubEmpty()
         mock.stubEnvelope(["id": "s1", "full_name": "S"])
         _ = try await documents.confirmSignerDataAndReturnSigner(
             documentId: "doc1",
             signerAccessCode: "code",
             payload: ConfirmSignerDataPayload(email: "user@example.invalid")
         )
-        assertNoCredential("/documents/doc1/signers/confirm-data")
+        assertNoCredential("/signers/self")
     }
 
     func testSignerScopedDocumentRoutesSendOnlyTheAccessCode() async throws {

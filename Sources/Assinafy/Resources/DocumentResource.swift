@@ -121,12 +121,12 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         }
         form.addFile(name: "file", filename: file.name, contentType: file.contentType, data: data)
 
-        let request = APIRequest(
+        let request = try APIRequest(
             method: .post,
             path: "/accounts/\(id)/documents",
             body: form.finalized(),
             contentType: form.contentType
-        )
+        ).withIdempotencyKey(options?.idempotencyKey)
         return try await call("Failed to upload document", request: request)
     }
 
@@ -244,6 +244,17 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
             request: .get(
                 "/accounts/\(id)/documents/search",
                 queryItems: items.isEmpty ? nil : items))
+    }
+
+    /// Searches documents with every list filter: method, tags and envelope as well as status and text.
+    public func search(
+        params: DocumentListParams, expand: [String] = [], accountId: String? = nil
+    ) async throws -> PaginatedResult<DocumentListItem> {
+        let id = try self.accountId(accountId)
+        var items = params.toQueryItems()
+        if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
+        return try await callList(
+            "Failed to search documents", request: .get("/accounts/\(id)/documents/search", queryItems: items))
     }
 
     /// Fetches full details for a document including assignment and activities.
@@ -541,13 +552,15 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let id = try self.accountId(accountId)
         let tid = try requireId(templateId, name: "Template ID")
         for signer in signers { try signer.validateForDocumentCreation() }
-        try validateSigningSteps(signers.map { ($0.step?.intValue, $0.verificationMethod) })
+        try options?.validatePrivacy(for: signers)
         let ceiling = options?.maxTotalCredits?.decimalValue
         try validateCreditCeiling(ceiling)
         struct Body: Encodable {
             let teamId: String?
             let maxTotalCredits: Decimal?
             let requireSignatureImage: Bool?
+            let hideSigners: Bool?
+            let hideSignerCount: Bool?
             let signers: [TemplateSigner]
             let name: String?
             let message: String?
@@ -558,6 +571,8 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
                 case teamId = "team_id"
                 case maxTotalCredits = "max_total_credits"
                 case requireSignatureImage = "require_signature_image"
+                case hideSigners = "hide_signers"
+                case hideSignerCount = "hide_signer_count"
                 case signers, name, message
                 case expiresAt = "expires_at"
                 case editorFields = "editor_fields"
@@ -567,6 +582,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         let teamId = try options?.teamId.map { try requireId($0, name: "Team ID") }
         let body = Body(
             teamId: teamId, maxTotalCredits: ceiling, requireSignatureImage: options?.requireSignatureImage?.boolValue,
+            hideSigners: options?.hideSigners?.boolValue, hideSignerCount: options?.hideSignerCount?.boolValue,
             signers: signers, name: options?.name,
             message: options?.message, expiresAt: options?.expiresAt,
             editorFields: options?.editorFields.isEmpty == false ? options?.editorFields : nil,
@@ -598,18 +614,38 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
     @nonobjc public func estimateCostFromTemplate(
         templateId: String, signers: [TemplateSigner], requireSignatureImage: Bool?, accountId: String? = nil
     ) async throws -> CostEstimate {
+        let options = CreateDocumentFromTemplateOptions()
+        options.requireSignatureImage = requireSignatureImage.map(NSNumber.init(value:))
+        return try await estimateCostFromTemplate(
+            templateId: templateId, signers: signers, options: options, accountId: accountId)
+    }
+
+    /// Mirrors `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`.
+    /// Sends the signature-image and signer-privacy settings, so the API can refuse what creation would refuse.
+    /// The remaining options do not affect the price and are not sent.
+    @nonobjc public func estimateCostFromTemplate(
+        templateId: String, signers: [TemplateSigner], options: CreateDocumentFromTemplateOptions,
+        accountId: String? = nil
+    ) async throws -> CostEstimate {
+        try options.validatePrivacy(for: signers)
         let id = try self.accountId(accountId)
         let tid = try requireId(templateId, name: "Template ID")
         struct Body: Encodable {
             let signers: [TemplateSignerCostEstimatePayload]
             let requireSignatureImage: Bool?
+            let hideSigners: Bool?
+            let hideSignerCount: Bool?
             enum CodingKeys: String, CodingKey {
                 case signers
                 case requireSignatureImage = "require_signature_image"
+                case hideSigners = "hide_signers"
+                case hideSignerCount = "hide_signer_count"
             }
         }
         let body = try Body(
-            signers: signers.map { try $0.costEstimatePayload() }, requireSignatureImage: requireSignatureImage)
+            signers: signers.map { try $0.costEstimatePayload() },
+            requireSignatureImage: options.requireSignatureImage?.boolValue,
+            hideSigners: options.hideSigners?.boolValue, hideSignerCount: options.hideSignerCount?.boolValue)
         let request = try APIRequest.post(
             "/accounts/\(id)/templates/\(tid)/documents/estimate-cost", body: body
         )
@@ -750,20 +786,20 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         try await callVoid("Failed to confirm signer data", request: request)
     }
 
-    /// Confirms signer data and returns the documented `data: Signer` payload.
+    /// Confirms signer data, then reads the signer from `GET /signers/self`.
+    ///
+    /// The confirmation itself returns no signer. If the read fails, the data is already confirmed:
+    /// call `signers.getSelf` instead of confirming again.
     public func confirmSignerDataAndReturnSigner(
         documentId: String,
         signerAccessCode: String,
         payload: ConfirmSignerDataPayload
     ) async throws -> Signer {
-        let did = try requireId(documentId, name: "Document ID")
-        let query = try signingQuery(signerAccessCode)
-        let request = try APIRequest.put(
-            "/documents/\(did)/signers/confirm-data",
-            body: payload,
-            queryItems: query
-        ).withoutWorkspaceCredential()
-        return try await call("Failed to confirm signer data", request: request)
+        try await confirmSignerData(documentId: documentId, signerAccessCode: signerAccessCode, payload: payload)
+        return try await call(
+            "Failed to read confirmed signer",
+            request: APIRequest.get("/signers/self", queryItems: signingQuery(signerAccessCode))
+                .withoutWorkspaceCredential())
     }
 
     private func sendPublicSignTokenRequest(
@@ -923,6 +959,16 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
                     search: search, status: status, sort: sort,
                     page: page, perPage: perPage, accountId: accountId)
             }, completion: completion)
+    }
+
+    /// Delivers the filtered search on the main queue.
+    @objc(searchDocumentsWithParams:expand:accountId:completion:)
+    public func search(
+        params: DocumentListParams, expand: [String], accountId: String?,
+        completion: @escaping ([DocumentListItem]?, Error?) -> Void
+    ) {
+        withListCompletion(
+            { try await self.search(params: params, expand: expand, accountId: accountId) }, completion: completion)
     }
 
     /// Delivers expanded search results on the main queue.
@@ -1121,6 +1167,19 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
                 try await self.estimateCostFromTemplate(
                     templateId: templateId, signers: signers, requireSignatureImage: requireSignatureImage?.boolValue,
                     accountId: accountId)
+            }, completion: completion)
+    }
+
+    /// Delivers the template estimate for these creation options on the main queue.
+    @objc(estimateCostFromTemplateWithTemplateId:signers:options:accountId:completion:)
+    public func estimateCostFromTemplate(
+        templateId: String, signers: [TemplateSigner], options: CreateDocumentFromTemplateOptions,
+        accountId: String?, completion: @escaping (CostEstimate?, Error?) -> Void
+    ) {
+        withCompletion(
+            {
+                try await self.estimateCostFromTemplate(
+                    templateId: templateId, signers: signers, options: options, accountId: accountId)
             }, completion: completion)
     }
 

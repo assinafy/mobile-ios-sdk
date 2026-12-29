@@ -9,7 +9,7 @@ SDK Swift 6.3+ (modo de linguagem 6) sem dependências externas para a API Assin
 No Xcode, adicione este repositório como Swift Package, ou declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.22.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.23.0")
 ```
 
 O produto é `Assinafy`. Importe-o com `import Assinafy`.
@@ -122,10 +122,11 @@ No fluxo biométrico, o signatário consulta `signers.identityVerification` e s�
 Com o código de acesso, consulte `signers.getSelf` para conferir o método de verificação e as imagens salvas. Quando necessário, valide o OTP com `signers.verifyEmail`. Confirme os dados com `documents.confirmSignerData` e chame `signers.acceptTerms` só após o aceite. Essas chamadas omitem a credencial do workspace.
 
 Defina `requireSignatureImage = true` na atribuição, no envelope ou nas opções de template ou de upload para exigir uma imagem na assinatura virtual. Em caso de `SignatureMissing` ou `InitialsMissing`, envie o PNG ou JPEG escolhido pelo signatário com `signers.uploadSignature` e peça nova confirmação. As [regras de imagem](docs/API_REFERENCE.md#signature-images) também valem para envios agendados.
+Nos planos pagos, defina `hideSigners = true` nesses mesmos tipos para que os signatários não vejam uns aos outros. Use também `hideSignerCount = true` para ocultar quantos são. A opção não aceita signatários com certificado. Veja [privacidade dos signatários](docs/API_REFERENCE.md#signer-privacy).
 
 Após a confirmação, chame `assignments.sign`. O signatário pode interromper lembretes com `signers.stopReminders`. Acompanhe `signer_signed_document` e `document_ready`. Depois da certificação, chame `documents.downloadArtifact(documentId: id, artifact: .certificated)` com o cliente do workspace.
 
-Para assinar em ordem, numere as etapas de todos a partir de 1, sem lacunas. A mesma etapa permite assinaturas em paralelo. Em `collect`, cada signatário listado precisa ter um campo. Use `copyReceivers` para enviar a cópia final a outros contatos.
+Para assinar em ordem, numere as etapas de todos a partir de 1, sem lacunas. A mesma etapa permite assinaturas em paralelo. Em `collect`, cada signatário listado precisa ter um campo; `AssignmentField.fieldName` e `fieldRequired` ajustam o campo em um só documento. Use `copyReceivers` para enviar a cópia final a outros contatos.
 
 Em planos elegíveis, defina `reminder` como `.daily` ou `.weekly` na atribuição ou no envelope para até cinco lembretes por email. Antes da verificação, o signatário pode escolher `pt-BR` ou `en` com `signers.setLanguage`. A escolha vale também para convites futuros no workspace.
 
@@ -133,7 +134,7 @@ Em planos elegíveis, defina `reminder` como `.daily` ou `.weekly` na atribuiç�
 
 Agrupe de 1 a 20 documentos processados com `envelopes.estimateCost` e `envelopes.create`. Cada documento mantém atribuição, status e certificação próprios; cada signatário recebe um convite para o grupo. Não use etapas ordenadas em envelopes. `envelopes.update` altera nome, mensagem ou ordem; `addDocument`, `removeDocument`, `cancel` e `delete` controlam o ciclo de vida. Remover cancela o documento; excluir o envelope exige todos fechados e preserva os documentos.
 
-Em envelopes e templates, salve o `Idempotency-Key` com o payload antes do envio e reutilize ambos após resultado incerto. `maxTotalCredits` limita gastos em atribuições, envelopes, inclusão de documentos e templates; ultrapassar o teto rejeita a operação.
+Defina `idempotencyKey` ao criar uploads, atribuições, envelopes, documentos de template, signers, fields, tags, teams ou workspaces. Salve-o com o payload antes do envio e reutilize ambos após resultado incerto. `maxTotalCredits` limita gastos em atribuições, envelopes, inclusão de documentos e templates; ultrapassar o teto rejeita a operação.
 
 Para um signer incorporado, marque seu ID em `embeddedSignerIds` (ou `TemplateSigner.embedded`), cadastre a origem HTTPS com `workspaces.addEmbedOrigin` e obtenha `assignments.createEmbedSession`. Abra a URL única em iframe na origem cadastrada em até cinco minutos; mantenha credenciais no backend. Não interprete `signing_urls` como códigos: convites por email solicitam acesso, enquanto Whatsapp/incorporados podem ter `url: null`.
 
@@ -150,7 +151,7 @@ Use `signerCapacities` na atribuição ou no envelope e `TemplateSigner.signAs` 
 ## Templates, contratos e campos
 
 - Mapeie os papéis com `TemplateSigner`, estime com `documents.estimateCostFromTemplate` e envie com `documents.createFromTemplate`.
-- Em `fields`, defina `choices` e `display` para campos `choice`. Para `checkbox`, use `SignAssignmentField` com `checked:`. Organize documentos com `tags`.
+- Em `fields`, defina `choices` e `display` para campos `choice`. Para `checkbox`, use `SignAssignmentField` com `checked:`. Organize documentos com `tags`: associe por `tagIds`, ou por `tagNames` para criar as que faltam.
 - `contracts` gerencia termos, renovações, encerramentos e instrumentos de alteração. Envie `updated_at` para controle otimista e preserve a requisição após resultado incerto.
 - `documents` expõe atividades paginadas e artefatos `original`, `certificated`, `certificate-page`, `pades` e `bundle`; `documents.cancel` encerra o fluxo sem apagar o documento e seu histórico.
 

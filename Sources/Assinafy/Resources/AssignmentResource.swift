@@ -132,7 +132,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
             completion: completion)
     }
 
-    /// Mirrors `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`. OAuth requires `documents:write`. Open the returned URL once within five minutes.
+    /// Mirrors `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`. Not available to OAuth applications. Open the returned URL once within five minutes.
     public func createEmbedSession(documentId: String, assignmentId: String, signerId: String) async throws
         -> EmbedSession
     {
@@ -247,6 +247,7 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         let did = try requireId(documentId, name: "Document ID")
         let body = try buildAssignmentBody(payload)
         let request = try APIRequest.post("/documents/\(did)/assignments", body: body)
+            .withIdempotencyKey(payload.idempotencyKey)
         return try await call("Failed to create assignment", request: request)
     }
 
@@ -666,6 +667,20 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         withCompletion(
             {
                 try await self.create(documentId: documentId, payload: CreateAssignmentPayload(jsonData: payloadJSON))
+            }, completion: completion)
+    }
+
+    /// Creates an assignment with an idempotency key and delivers the result on the main queue.
+    @objc(createAssignmentForDocument:payloadJSON:idempotencyKey:completion:)
+    public func create(
+        documentId: String, payloadJSON: Data, idempotencyKey: String?,
+        completion: @escaping (Assignment?, Error?) -> Void
+    ) {
+        withCompletion(
+            {
+                var payload = try CreateAssignmentPayload(jsonData: payloadJSON)
+                payload.idempotencyKey = idempotencyKey
+                return try await self.create(documentId: documentId, payload: payload)
             }, completion: completion)
     }
 

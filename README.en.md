@@ -9,7 +9,7 @@ A dependency-free Swift 6.3+ SDK (language mode 6) for the Assinafy v1 API. It s
 Add this repository as a Swift Package in Xcode, or declare:
 
 ```swift
-.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.22.0")
+.package(url: "https://github.com/assinafy/mobile-ios-sdk.git", from: "1.23.0")
 ```
 
 The product is `Assinafy`. Import it with `import Assinafy`.
@@ -122,10 +122,11 @@ In the biometric flow, the signer reads `signers.identityVerification` and calls
 With the signer code, call `signers.getSelf` to check the verification method and saved images. Verify the OTP with `signers.verifyEmail` when required, confirm the contact with `documents.confirmSignerData` and call `signers.acceptTerms` only after consent. These calls withhold the workspace credential.
 
 Set `requireSignatureImage = true` on the assignment, envelope, template options or upload workflow to require an image for virtual signing. For `SignatureMissing` or `InitialsMissing`, collect the signer's chosen PNG or JPEG with `signers.uploadSignature` and ask them to confirm again. [Image requirements](docs/API_REFERENCE.md#signature-images) also apply to scheduled sends.
+On paid plans, set `hideSigners = true` on the same types to keep signers from seeing each other. Add `hideSignerCount = true` to withhold how many there are. Certificate signers are not supported. See [signer privacy](docs/API_REFERENCE.md#signer-privacy).
 
 Submit `assignments.sign` after confirmation. Signers can stop reminders with `signers.stopReminders`. Watch `signer_signed_document` and `document_ready`. After certification, call `documents.downloadArtifact(documentId: id, artifact: .certificated)` with the workspace client.
 
-For ordered signing, assign every signer a step starting at 1 without gaps. Signers on the same step work in parallel. In `collect`, each listed signer needs a field. Use `copyReceivers` for contacts who should receive a completed copy.
+For ordered signing, assign every signer a step starting at 1 without gaps. Signers on the same step work in parallel. In `collect`, each listed signer needs a field; `AssignmentField.fieldName` and `fieldRequired` adjust a field for one document. Use `copyReceivers` for contacts who should receive a completed copy.
 
 On eligible plans, set `reminder` to `.daily` or `.weekly` on an assignment or envelope for up to five email reminders. Before verification, the signer can choose `pt-BR` or `en` with `signers.setLanguage`. The choice carries over to future invitations in this workspace.
 
@@ -133,7 +134,7 @@ On eligible plans, set `reminder` to `.daily` or `.weekly` on an assignment or e
 
 Group 1–20 processed documents with `envelopes.estimateCost` and `envelopes.create`. Each document keeps its own assignment, status, and certification; each signer receives one group invitation. Envelopes have no ordered signing steps. `envelopes.update` changes the name, message, or order; `addDocument`, `removeDocument`, `cancel`, and `delete` manage the lifecycle. Removal cancels the document; deletion requires all documents closed and preserves them.
 
-For envelopes and templates, persist the `Idempotency-Key` with the payload before sending and reuse both after an uncertain result. `maxTotalCredits` caps spending on assignments, envelopes, added documents, and templates; exceeding the ceiling rejects the operation.
+Set an `idempotencyKey` when creating uploads, assignments, envelopes, template documents, signers, fields, tags, teams or workspaces. Persist it with the payload before sending and reuse both after an uncertain result. `maxTotalCredits` caps spending on assignments, envelopes, added documents, and templates; exceeding the ceiling rejects the operation.
 
 For an embedded signer, set their ID in `embeddedSignerIds` (or `TemplateSigner.embedded`), register the HTTPS origin with `workspaces.addEmbedOrigin`, and call `assignments.createEmbedSession`. Open its single-use URL in an iframe on that origin within five minutes; keep credentials on the backend. Do not treat `signing_urls` as access codes: email invitations request access, while Whatsapp/embedded entries may have `url: null`.
 
@@ -150,7 +151,7 @@ Set `signerCapacities` on assignments or envelopes and `TemplateSigner.signAs` o
 ## Templates, contracts, and fields
 
 - Map roles with `TemplateSigner`, estimate with `documents.estimateCostFromTemplate`, and send with `documents.createFromTemplate`.
-- Set `choices` and `display` on `choice` fields. For a `checkbox`, use `SignAssignmentField` with `checked:`. Use `tags` to organize documents.
+- Set `choices` and `display` on `choice` fields. For a `checkbox`, use `SignAssignmentField` with `checked:`. Use `tags` to organize documents: attach them by `tagIds`, or by `tagNames` to create the missing ones.
 - `contracts` manages terms, renewals, terminations, and amendment instruments. Send `updated_at` for optimistic concurrency and preserve the original request after an uncertain outcome.
 - `documents` exposes paginated activities and `original`, `certificated`, `certificate-page`, `pades`, and `bundle` artifacts; `documents.cancel` closes the flow without deleting the document or its history.
 

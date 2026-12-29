@@ -223,6 +223,9 @@ extension SelfResponse: Decodable {
 public final class EmailResponse: NSObject, Decodable {
     /// The account email affected by the operation.
     public let email: String
+    /// Replaces the login token that authenticated a password change, which has stopped working.
+    /// Nil with an API key, a connected app's token, or a password reset.
+    public private(set) var accessToken: String?
 
     /// Creates a password-operation response.
     /// - Parameter email: The account email returned by the API.
@@ -230,11 +233,15 @@ public final class EmailResponse: NSObject, Decodable {
         self.email = email
     }
 
-    enum CodingKeys: String, CodingKey { case email }
+    enum CodingKeys: String, CodingKey {
+        case email
+        case accessToken = "access_token"
+    }
 
     public required convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(email: try c.decodeIfPresent(String.self, forKey: .email) ?? "")
+        accessToken = try c.decodeIfPresent(String.self, forKey: .accessToken)
     }
 }
 

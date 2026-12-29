@@ -92,6 +92,7 @@ public final class DocumentEnvelope: NSObject, Decodable {
     /// Counts by document status; nil for an empty envelope.
     public let counts: [String: Int]?
     /// Invitation or embed entry for each signer.
+    /// Empty when the API leaves them out, as it does for read-only members.
     public let signingUrls: [AssignmentSigningURL]
     /// ISO-8601 creation time.
     public let createdAt: String
@@ -115,7 +116,7 @@ public final class DocumentEnvelope: NSObject, Decodable {
         documents = try c.decode([EnvelopeDocument].self, forKey: .documents)
         teamId = try c.decodeIfPresent(String.self, forKey: .teamId)
         counts = try c.decodeIfPresent([String: Int].self, forKey: .counts)
-        signingUrls = try c.decode([AssignmentSigningURL].self, forKey: .signingUrls)
+        signingUrls = try c.decodeIfPresent([AssignmentSigningURL].self, forKey: .signingUrls) ?? []
         createdAt = try c.decode(String.self, forKey: .createdAt)
     }
 }
@@ -258,6 +259,10 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
     public var allowHandoff: Bool?
     /// Applies to all documents, including those added after sending.
     public var requireSignatureImage: Bool?
+    /// Hide the signers from each other on every document. Requires a paid plan and no certificate signers.
+    public var hideSigners: Bool?
+    /// Also hide how many signers there are. Requires ``hideSigners``.
+    public var hideSignerCount: Bool?
     /// One email reminder per signer across all outstanding documents.
     public var reminder: AutomaticReminder?
     public var documents: [EnvelopeDocumentPayload]
@@ -274,6 +279,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         let message: String?
         let allowHandoff: Bool?
         let requireSignatureImage: Bool?
+        let hideSigners: Bool?
+        let hideSignerCount: Bool?
         let reminder: AutomaticReminder?
         let signers: [AssignmentSignerBody]
         let documents: [EnvelopeDocumentBody]
@@ -283,6 +290,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
             case name, message, reminder, signers, documents
             case allowHandoff = "allow_handoff"
             case requireSignatureImage = "require_signature_image"
+            case hideSigners = "hide_signers"
+            case hideSignerCount = "hide_signer_count"
             case maxTotalCredits = "max_total_credits"
         }
     }
@@ -301,6 +310,8 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         }
         allowHandoff = body.allowHandoff
         requireSignatureImage = body.requireSignatureImage
+        hideSigners = body.hideSigners
+        hideSignerCount = body.hideSignerCount
         reminder = body.reminder
         embeddedSignerIds = body.signers.filter { $0.embedded == true }.compactMap(\.id)
         maxTotalCredits = body.maxTotalCredits
@@ -315,6 +326,9 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         try validateCreditCeiling(maxTotalCredits)
         let signerBodies = try buildSignerBodies(
             signers, embeddedSignerIds: embeddedSignerIds, capacities: signerCapacities)
+        try validateSignerPrivacy(
+            hideSigners: hideSigners, hideSignerCount: hideSignerCount,
+            verificationMethods: signerBodies.map(\.verificationMethod))
         let ids = signerBodies.compactMap(\.id)
         guard Set(ids).count == ids.count, signerBodies.allSatisfy({ $0.step == nil }),
             Set(documents.map(\.id)).count == documents.count,
@@ -332,7 +346,7 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
         }
         try Body(
             name: name, message: message, allowHandoff: allowHandoff, requireSignatureImage: requireSignatureImage,
-            reminder: reminder, signers: signerBodies,
+            hideSigners: hideSigners, hideSignerCount: hideSignerCount, reminder: reminder, signers: signerBodies,
             documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits
         ).encode(to: encoder)
     }

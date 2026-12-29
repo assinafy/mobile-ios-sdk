@@ -245,8 +245,7 @@ public final class OAuthAuthorizationRequest: NSObject {
     @objc public func authorizationURL(endpoint: String) -> URL? {
         guard !clientId.isBlank, Self.isValidRedirectURI(redirectURI), !state.isBlank, !nonce.isBlank,
             OAuthPKCE.isValidVerifier(pkce.codeVerifier),
-            let base = AssinafyClientConfiguration.normalisedBaseURL(endpoint),
-            var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+            Self.isValidRedirectURI(endpoint), var components = URLComponents(string: endpoint)
         else {
             return nil
         }
@@ -265,13 +264,13 @@ public final class OAuthAuthorizationRequest: NSObject {
         if let resource, !resource.isBlank {
             items.append(URLQueryItem(name: "resource", value: resource))
         }
-        components.queryItems = items
+        components.queryItems = (components.queryItems ?? []) + items
         // OAuth query values use form encoding, where a literal plus must be escaped.
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return components.url
     }
 
-    /// Assinafy registers exact HTTPS callbacks, including any query string.
+    /// An absolute HTTPS URL without credentials or fragment. A query string is allowed.
     static func isValidRedirectURI(_ value: String) -> Bool {
         guard let components = URLComponents(string: value),
             components.scheme?.lowercased() == "https",

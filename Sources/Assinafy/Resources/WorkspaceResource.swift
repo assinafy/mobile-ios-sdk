@@ -252,12 +252,14 @@ public final class WorkspaceResource: BaseResource, @unchecked Sendable {
 
     /// Creates a new workspace.
     ///
-    /// Mirrors `POST /accounts` with body `{ "name", "notification_sender_type" }`.
+    /// Mirrors `POST /accounts`.
     ///
-    /// - Parameter payload: Name and notification sender type for the workspace.
+    /// - Parameter payload: Name, notification sender type and branding colors.
     /// - Returns: The created ``WorkspaceResponse``.
     public func create(_ payload: CreateWorkspacePayload) async throws -> WorkspaceResponse {
-        try await call("Failed to create workspace", request: .post("/accounts", body: payload))
+        try await call(
+            "Failed to create workspace",
+            request: .post("/accounts", body: payload).withIdempotencyKey(payload.idempotencyKey))
     }
 
     /// Lists all workspaces accessible to the authenticated user.

@@ -240,6 +240,16 @@ final class SignerResourceTests: XCTestCase {
         XCTAssertEqual(body["government_id"] as? String, "39053344705")
     }
 
+    func testUpdateCanCancelPreviousLinks() async throws {
+        mock.stubEnvelope(signerDict(id: "s1"))
+        let payload = UpdateSignerPayload(email: "new@example.invalid")
+        payload.cancelPreviousLinks = true
+        _ = try await resource.update(signerId: "s1", payload: payload)
+        try mock.assertWorkspaceRequest(
+            .put, "/accounts/test-account/signers/s1",
+            ["email": "new@example.invalid", "cancel_previous_links": true])
+    }
+
     func testDeleteUsesCorrectPath() async throws {
         mock.stub(response: APIResponse(data: Data(), headers: [:], statusCode: 204))
         try await resource.delete(signerId: "s1")

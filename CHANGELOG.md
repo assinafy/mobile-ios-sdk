@@ -1,10 +1,37 @@
 # Changelog
 
-## [Unreleased]
+## [1.23.0] - 2026-12-29
+
+### Added
+
+- Senders can hide signers, and how many there are, from each other on assignments, envelopes, scheduled sends and documents created from templates.
+- A collect field can have its own name and required setting on one document.
+- Changing a signer's email or phone can cancel signing links already sent to the previous contact.
+- Template estimates accept the creation options, signing steps and embedded signers.
+- Password changes return the login token that replaces the one in use, as `EmailResponse.accessToken`.
+- Uploads, assignments, workspaces, signers, fields, tags and teams accept an idempotency key.
+- Workspace colors can be set and cleared.
+- Document search, signer documents, tags, templates and webhook deliveries accept every documented filter, sort and page option.
+- Template editor fields accept numbers and checked checkboxes.
+- `Signer` exposes `role` and `allowHandoff`.
 
 ### Deprecated
 
-- `AssinafyClient.socialLoginAuthorizationURL(authClient:)`. The API no longer serves the URL, whose sign-in could not finish. Use `auth.socialLogin(_:)` with the provider's token.
+- `AssinafyClient.socialLoginAuthorizationURL(authClient:)`. A sign-in started from this URL cannot return to the app. Use `auth.socialLogin(_:)` with the provider's token.
+
+### Fixed
+
+- Attaching tags to a document by ID attaches those tags. The IDs were stored as the names of new tags.
+- `tagNames` attaches tags by name and is no longer deprecated.
+- `confirmSignerDataAndReturnSigner` returns the signer after a successful confirmation.
+- Webhook deliveries without an event and envelopes without signing links decode.
+- Collect estimates work without field positions, and approval estimates need only one signer ID.
+- Assignment JSON accepts `signer_ids` and defaults to the virtual method.
+- Template documents accept copy receivers alongside ordered or certificate signers.
+- Email addresses with characters such as an apostrophe are accepted.
+- Signers can be created with an OAuth token that cannot read them.
+- `webhooks.register` accepts an HTTP URL when it is exactly the one already stored. Every other webhook URL must use HTTPS.
+- OAuth discovery supports issuers with a path, and authorization endpoints keep their path and query.
 
 ## [1.22.0] - 2026-12-24
 

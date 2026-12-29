@@ -33,11 +33,31 @@ public final class TeamResource: BaseResource, @unchecked Sendable {
 
     /// Mirrors `POST /accounts/{accountId}/teams`. Visibility defaults to team.
     public func create(name: String, visibility: String? = nil, accountId: String? = nil) async throws -> Team {
+        try await create(name: name, visibility: visibility, idempotencyKey: nil, accountId: accountId)
+    }
+
+    /// Creates a team. Reuse the idempotency key when retrying after a lost response.
+    public func create(
+        name: String, visibility: String? = nil, idempotencyKey: String?, accountId: String? = nil
+    ) async throws -> Team {
         try await call(
             "Failed to create team",
             request: .post(
                 "/accounts/\(self.accountId(accountId))/teams",
-                body: fields(name, visibility)))
+                body: fields(name, visibility)
+            ).withIdempotencyKey(idempotencyKey))
+    }
+
+    /// Delivers the result on the main queue.
+    public func create(
+        name: String, visibility: String?, idempotencyKey: String?, accountId: String?,
+        completion: @escaping (Team?, Error?) -> Void
+    ) {
+        withCompletion(
+            {
+                try await self.create(
+                    name: name, visibility: visibility, idempotencyKey: idempotencyKey, accountId: accountId)
+            }, completion: completion)
     }
 
     /// Delivers the result on the main queue.

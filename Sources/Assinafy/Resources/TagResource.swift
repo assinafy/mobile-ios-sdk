@@ -34,6 +34,7 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         try validateTagColor(payload.color)
         let id = try self.accountId(accountId)
         let request = try APIRequest.post("/accounts/\(id)/tags", body: payload)
+            .withIdempotencyKey(payload.idempotencyKey)
         return try await call("Failed to create tag", request: request)
     }
 
@@ -112,6 +113,9 @@ public final class TagResource: BaseResource, @unchecked Sendable {
 
     /// Replaces all tags attached to a document by tag ID.
     ///
+    /// The API takes names, so the SDK first reads the workspace tags to find each ID's name.
+    /// An unknown ID fails before anything changes. With names at hand, use the `tagNames` form.
+    ///
     /// Mirrors `PUT /accounts/{account_id}/documents/{document_id}/tags`.
     /// Passing an empty array removes all document tags.
     public func replaceDocumentTags(
@@ -121,7 +125,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
     ) async throws -> [Tag] {
         try await writeDocumentTags(
             documentId: documentId,
-            tagIds: tagIds,
+            tags: tagIds,
+            areNames: false,
             method: .put,
             allowEmpty: true,
             label: "Failed to replace document tags",
@@ -129,18 +134,21 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         )
     }
 
-    /// Compatibility overload for the former, incorrectly named `tagNames`
-    /// argument. Values have always been tag IDs.
-    @available(*, deprecated, renamed: "replaceDocumentTags(documentId:tagIds:accountId:)")
+    /// Replaces all tags attached to a document by name, creating the names the workspace does not have.
     public func replaceDocumentTags(
         documentId: String,
         tagNames: [String],
         accountId: String? = nil
     ) async throws -> [Tag] {
-        try await replaceDocumentTags(documentId: documentId, tagIds: tagNames, accountId: accountId)
+        try await writeDocumentTags(
+            documentId: documentId, tags: tagNames, areNames: true, method: .put, allowEmpty: true,
+            label: "Failed to replace document tags", accountId: accountId)
     }
 
     /// Appends tags to a document by tag ID without removing existing tags.
+    ///
+    /// The API takes names, so the SDK first reads the workspace tags to find each ID's name.
+    /// An unknown ID fails before anything changes. With names at hand, use the `tagNames` form.
     ///
     /// Mirrors `POST /accounts/{account_id}/documents/{document_id}/tags`.
     public func appendDocumentTags(
@@ -150,7 +158,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
     ) async throws -> [Tag] {
         try await writeDocumentTags(
             documentId: documentId,
-            tagIds: tagIds,
+            tags: tagIds,
+            areNames: false,
             method: .post,
             allowEmpty: false,
             label: "Failed to append document tags",
@@ -158,15 +167,15 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         )
     }
 
-    /// Compatibility overload for the former, incorrectly named `tagNames`
-    /// argument. Values have always been tag IDs.
-    @available(*, deprecated, renamed: "appendDocumentTags(documentId:tagIds:accountId:)")
+    /// Appends tags to a document by name, creating the names the workspace does not have.
     public func appendDocumentTags(
         documentId: String,
         tagNames: [String],
         accountId: String? = nil
     ) async throws -> [Tag] {
-        try await appendDocumentTags(documentId: documentId, tagIds: tagNames, accountId: accountId)
+        try await writeDocumentTags(
+            documentId: documentId, tags: tagNames, areNames: true, method: .post, allowEmpty: false,
+            label: "Failed to append document tags", accountId: accountId)
     }
 
     /// Detaches one tag from a document without deleting the tag.
@@ -255,7 +264,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
     /// tag list, so a follow-up read supplies the documented response there.
     private func writeDocumentTags(
         documentId: String,
-        tagIds: [String],
+        tags: [String],
+        areNames: Bool,
         method: HTTPMethod,
         allowEmpty: Bool,
         label: String,
@@ -263,15 +273,18 @@ public final class TagResource: BaseResource, @unchecked Sendable {
     ) async throws -> [Tag] {
         let id = try self.accountId(accountId)
         let did = try requireId(documentId, name: "Document ID")
-        try validateTagIds(tagIds, allowEmpty: allowEmpty)
-        let requestValues = try await tagRequestValues(tagIds, accountId: id)
+        guard allowEmpty || !tags.isEmpty else { throw ValidationError("At least one tag is required") }
+        for tag in tags {
+            if areNames { try validateTagName(tag) } else { _ = try requireId(tag, name: "Tag ID") }
+        }
+        let names = areNames ? tags : try await tagNames(for: tags, accountId: id)
         let request = APIRequest(
             method: method,
             path: "/accounts/\(id)/documents/\(did)/tags",
-            body: try JSONEncoder.assinafy.encode(TagNamesPayload(tags: requestValues))
+            body: try JSONEncoder.assinafy.encode(TagNamesPayload(tags: names))
         )
         let result: PaginatedResult<Tag> = try await callList(label, request: request)
-        if usesSandboxCompatibility, !tagIds.isEmpty, result.data.isEmpty {
+        if usesSandboxCompatibility, !tags.isEmpty, result.data.isEmpty {
             return try await listDocumentTags(documentId: did, accountId: id)
         }
         return result.data
@@ -281,15 +294,6 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ValidationError("Tag name is required") }
         guard trimmed.count <= 64 else { throw ValidationError("Tag name must be 64 characters or fewer") }
-    }
-
-    private func validateTagIds(_ ids: [String], allowEmpty: Bool) throws {
-        if ids.isEmpty, !allowEmpty {
-            throw ValidationError("At least one tag ID is required")
-        }
-        for id in ids {
-            _ = try requireId(id, name: "Tag ID")
-        }
     }
 
     private func validateTagColor(_ color: String?) throws {
@@ -302,19 +306,19 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         }
     }
 
-    private func tagRequestValues(_ tagIds: [String], accountId: String) async throws -> [String] {
-        guard usesSandboxCompatibility, !tagIds.isEmpty else { return tagIds }
+    private func tagNames(for tagIds: [String], accountId: String) async throws -> [String] {
+        guard !tagIds.isEmpty else { return [] }
         let requestedIds = Set(tagIds)
         var namesById: [String: String] = [:]
         var page = 1
         while true {
             let tags: PaginatedResult<Tag> = try await callList(
-                "Failed to resolve sandbox tag IDs",
+                "Failed to resolve tag IDs",
                 request: .get(
                     "/accounts/\(accountId)/tags",
                     queryItems: [
                         URLQueryItem(name: "page", value: String(page)),
-                        URLQueryItem(name: "per-page", value: "100"),
+                        URLQueryItem(name: "per-page", value: "50"),
                     ]
                 )
             )
@@ -326,14 +330,14 @@ public final class TagResource: BaseResource, @unchecked Sendable {
                 page += 1
                 continue
             }
-            if tags.meta == nil, tags.data.count == 100 {
-                throw AssinafySDKError("Sandbox tag catalog omitted pagination metadata")
+            if tags.meta == nil, tags.data.count == 50 {
+                throw AssinafySDKError("The tag list omitted pagination metadata")
             }
             break
         }
         return try tagIds.map { tagId in
             guard let name = namesById[tagId] else {
-                throw ValidationError("One or more tag IDs do not exist in the sandbox workspace")
+                throw ValidationError("One or more tag IDs do not exist in the workspace")
             }
             return name
         }
@@ -386,9 +390,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
             completion: completion)
     }
 
-    /// Completion form retained for the deprecated `tagNames` label.
+    /// Delivers the tags attached by name on the main queue.
     @objc(replaceDocumentTagsWithDocumentId:tagNames:accountId:completion:)
-    @available(*, deprecated, renamed: "replaceDocumentTags(documentId:tagIds:accountId:completion:)")
     public func replaceDocumentTags(
         documentId: String,
         tagNames: [String],
@@ -398,7 +401,7 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         withCompletion(
             {
                 try await self.replaceDocumentTags(
-                    documentId: documentId, tagIds: tagNames, accountId: accountId
+                    documentId: documentId, tagNames: tagNames, accountId: accountId
                 )
             }, completion: completion)
     }
@@ -416,9 +419,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
             completion: completion)
     }
 
-    /// Completion form retained for the deprecated `tagNames` label.
+    /// Delivers the tags attached by name on the main queue.
     @objc(appendDocumentTagsWithDocumentId:tagNames:accountId:completion:)
-    @available(*, deprecated, renamed: "appendDocumentTags(documentId:tagIds:accountId:completion:)")
     public func appendDocumentTags(
         documentId: String,
         tagNames: [String],
@@ -428,7 +430,7 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         withCompletion(
             {
                 try await self.appendDocumentTags(
-                    documentId: documentId, tagIds: tagNames, accountId: accountId
+                    documentId: documentId, tagNames: tagNames, accountId: accountId
                 )
             }, completion: completion)
     }

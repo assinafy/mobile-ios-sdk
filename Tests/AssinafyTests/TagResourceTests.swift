@@ -131,20 +131,33 @@ final class TagResourceTests: XCTestCase {
         }
     }
 
-    func testAppendDocumentTagsPostsIDs() async throws {
-        mock.stubEnvelopeList([tagDict()])
+    func testAppendDocumentTagsSendsTheNameOfEachID() async throws {
+        mock.stubEnvelopeList([tagDict(id: "tag1", name: "Contracts")])
+        mock.stubEnvelopeList([tagDict(id: "tag1", name: "Contracts")])
         _ = try await resource.appendDocumentTags(documentId: "doc1", tagIds: ["tag1"])
         XCTAssertEqual(mock.lastRequest?.method, .post)
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/documents/doc1/tags")
         let body = try XCTUnwrap(mock.lastRequest?.body)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        XCTAssertEqual(json["tags"] as? [String], ["tag1"])
+        XCTAssertEqual(json["tags"] as? [String], ["Contracts"])
     }
 
-    @available(*, deprecated)
-    func testDeprecatedTagNamesCompletionUsesMainQueueAndForwardsIDs() async {
+    func testTagNamesAreSentWithoutLookup() async throws {
         mock.stubEnvelopeList([tagDict()])
-        let done = expectation(description: "deprecated tag completion")
+        _ = try await resource.replaceDocumentTags(documentId: "doc1", tagNames: ["New name"])
+        XCTAssertEqual(mock.allRequests.count, 1)
+        XCTAssertEqual(mock.lastRequest?.method, .put)
+        let body = try XCTUnwrap(mock.lastRequest?.body)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["tags"] as? [String], ["New name"])
+        await assertThrowsValidationError {
+            _ = try await self.resource.appendDocumentTags(documentId: "doc1", tagNames: [" "])
+        }
+    }
+
+    func testTagNamesCompletionUsesMainQueue() async {
+        mock.stubEnvelopeList([tagDict()])
+        let done = expectation(description: "tag names completion")
 
         resource.appendDocumentTags(
             documentId: "doc1", tagNames: ["tag1"], accountId: nil
@@ -188,7 +201,7 @@ final class TagResourceTests: XCTestCase {
             mock.allRequests.first?.queryItems,
             [
                 URLQueryItem(name: "page", value: "1"),
-                URLQueryItem(name: "per-page", value: "100"),
+                URLQueryItem(name: "per-page", value: "50"),
             ]
         )
         XCTAssertEqual(tags.first?.id, "tag1")
@@ -222,15 +235,15 @@ final class TagResourceTests: XCTestCase {
             defaultAccountId: "acc1",
             usesSandboxCompatibility: true
         )
-        let firstPage = (0..<100).map {
+        let firstPage = (0..<50).map {
             tagDict(id: "tag-\($0)", name: "Tag \($0)")
         }
         mock.stubEnvelopeList(
             firstPage,
             headers: MockHTTPClient.paginationHeaders(
                 currentPage: 1,
-                perPage: 100,
-                total: 101,
+                perPage: 50,
+                total: 51,
                 pageCount: 2
             )
         )
@@ -238,8 +251,8 @@ final class TagResourceTests: XCTestCase {
             [tagDict(id: "target-tag", name: "Target")],
             headers: MockHTTPClient.paginationHeaders(
                 currentPage: 2,
-                perPage: 100,
-                total: 101,
+                perPage: 50,
+                total: 51,
                 pageCount: 2
             )
         )

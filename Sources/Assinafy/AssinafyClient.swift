@@ -241,7 +241,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 public final class AssinafyClient: NSObject {
 
     /// The SDK version string included in the `User-Agent` header.
-    public static let sdkVersion = "1.22.0"
+    public static let sdkVersion = "1.23.0"
 
     // MARK: Resources
 
@@ -272,7 +272,6 @@ public final class AssinafyClient: NSObject {
     /// Drives the OAuth 2.1 authorization code flow with PKCE.
     public let oauth: OAuthResource
 
-    private let http: HTTPClientProtocol
     private let config: AssinafyClientConfiguration
 
     // MARK: Designated initialiser
@@ -315,7 +314,6 @@ public final class AssinafyClient: NSObject {
             maximumResponseSize: configuration.maximumResponseSize,
             configurationError: validationError
         )
-        self.http = http
         self.config = configuration
         let accountId = configuration.defaultAccountId
         let logger = configuration.logger
@@ -397,7 +395,6 @@ public final class AssinafyClient: NSObject {
 
     /// Initialises the client with a custom HTTP transport (used in unit tests).
     init(http: HTTPClientProtocol, defaultAccountId: String? = nil, logger: Logger = NoopLogger()) {
-        self.http = http
         self.config = AssinafyClientConfiguration(apiKey: "test", defaultAccountId: defaultAccountId)
         documents = DocumentResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
         contracts = ContractResource(http: http, defaultAccountId: defaultAccountId, logger: logger)
@@ -433,6 +430,10 @@ public final class AssinafyClient: NSObject {
         public var expiresAt: String?
         /// Require the signer to have a saved signature image before signing.
         public var requireSignatureImage: NSNumber?
+        /// Hide the signers from each other. Requires a paid plan.
+        public var hideSigners: NSNumber?
+        /// Also hide how many signers there are. Requires ``hideSigners``.
+        public var hideSignerCount: NSNumber?
         /// Override the client's default account ID.
         public var accountId: String?
         /// Select the source file format before upload.
@@ -488,6 +489,10 @@ public final class AssinafyClient: NSObject {
         let message = options.message
         let expiresAt = options.expiresAt
         let requireSignatureImage = options.requireSignatureImage?.boolValue
+        let hideSigners = options.hideSigners?.boolValue
+        let hideSignerCount = options.hideSignerCount?.boolValue
+        // Checked before the upload so an invalid combination leaves no document behind.
+        try validateSignerPrivacy(hideSigners: hideSigners, hideSignerCount: hideSignerCount, verificationMethods: [])
         let signerPayloads = options.signers.map {
             CreateSignerPayload(
                 fullName: $0.name,
@@ -526,6 +531,8 @@ public final class AssinafyClient: NSObject {
             expiresAt: expiresAt
         )
         payload.requireSignatureImage = requireSignatureImage
+        payload.hideSigners = hideSigners
+        payload.hideSignerCount = hideSignerCount
         let assignment = try await assignments.create(
             documentId: document.id,
             payload: payload
@@ -552,15 +559,16 @@ public final class AssinafyClient: NSObject {
             })
     }
 
-    /// Builds the browser URL that used to start the social-login (OAuth) flow.
+    /// Builds a `GET /auth/authenticate` browser URL.
     ///
-    /// The API no longer serves `GET /auth/authenticate`: the provider had no
-    /// address left to return to, so the sign-in could not finish. Sign in with
-    /// the provider's own SDK and pass its token to the social login call.
+    /// A sign-in started from this URL cannot return to the app. Sign in with the
+    /// provider's own SDK and pass its token to ``AuthResource/socialLogin(_:)``.
     ///
     /// - Parameter authClient: The OAuth provider identifier (e.g. `"google"`).
     /// - Returns: The authorization URL, or `nil` if it cannot be constructed.
-    @available(*, deprecated, message: "The API no longer serves this URL. Use auth.socialLogin with the provider's token.")
+    @available(
+        *, deprecated, message: "Sign-in from this URL cannot finish. Use auth.socialLogin with the provider's token."
+    )
     @objc public func socialLoginAuthorizationURL(authClient: String) -> URL? {
         guard (try? config.validate()) != nil,
             !authClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

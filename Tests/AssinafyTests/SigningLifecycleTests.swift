@@ -109,6 +109,58 @@ final class SigningLifecycleTests: XCTestCase {
         }
     }
 
+    func testSignerPrivacyReachesCreationAndEstimateAndRejectsUnsupportedCombinations() throws {
+        let json = #"{"method":"virtual","signers":[{"id":"s"}],"hide_signers":true,"hide_signer_count":false}"#
+        let payload = try CreateAssignmentPayload(jsonData: Data(json.utf8))
+        for body in [try buildAssignmentBody(payload), try buildAssignmentEstimateBody(payload)] {
+            XCTAssertEqual(body.hideSigners, true)
+            XCTAssertEqual(body.hideSignerCount, false)
+        }
+        XCTAssertNil(try buildAssignmentBody(.withSignerIds(["s"])).hideSigners)
+        var countOnly = CreateAssignmentPayload.withSignerIds(["s"])
+        countOnly.hideSignerCount = true
+        XCTAssertThrowsError(try buildAssignmentBody(countOnly))
+        XCTAssertThrowsError(try buildAssignmentEstimateBody(countOnly))
+        var certificate = CreateAssignmentPayload(signers: [.signer(id: "s", verification: .digitalCertificate)])
+        XCTAssertNoThrow(try buildAssignmentBody(certificate))
+        certificate.hideSigners = true
+        XCTAssertThrowsError(try buildAssignmentBody(certificate))
+        var envelope = CreateEnvelopePayload(
+            name: "Agreement", signers: [.signer(id: "s", verification: .digitalCertificate)],
+            documents: [.init(id: "d", signerIds: ["s"])])
+        envelope.hideSigners = true
+        XCTAssertThrowsError(try JSONEncoder.assinafy.encode(envelope))
+    }
+
+    func testAssignmentReportsSignerPrivacyAndDocumentFieldName() throws {
+        let json = #"""
+            {"id":"a","hide_signers":true,"hide_signer_count":true,
+             "items":[{"id":"i","field_name":"Job title"},{"id":"j","field_name":null}]}
+            """#
+        let assignment = try JSONDecoder.assinafy.decode(Assignment.self, from: Data(json.utf8))
+        XCTAssertTrue(assignment.hideSigners && assignment.hideSignerCount)
+        XCTAssertEqual(assignment.items.map(\.fieldName), ["Job title", nil])
+        let plain = try JSONDecoder.assinafy.decode(Assignment.self, from: Data(#"{"id":"a"}"#.utf8))
+        XCTAssertFalse(plain.hideSigners || plain.hideSignerCount)
+    }
+
+    func testFieldOverridesRoundTripThroughAssignmentAndEnvelope() throws {
+        let entries = #"""
+            [{"page_id":"p","fields":[{"signer_id":"s","field_id":"f","field_name":"Job title","field_required":false}]}]
+            """#
+        let assignment = try CreateAssignmentPayload(
+            jsonData: Data(#"{"method":"collect","signers":[{"id":"s"}],"entries":\#(entries)}"#.utf8))
+        let envelope = try EnvelopeDocumentPayload(
+            jsonData: Data(#"{"id":"d","signer_ids":["s"],"method":"collect","entries":\#(entries)}"#.utf8))
+        let expected = try JSONSerialization.jsonObject(with: Data(entries.utf8)) as? NSArray
+        for data in [
+            try JSONEncoder.assinafy.encode(buildAssignmentBody(assignment)), try JSONEncoder.assinafy.encode(envelope),
+        ] {
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(body["entries"] as? NSArray, expected)
+        }
+    }
+
     func testIdempotencyHeaderIsValidatedAndPreservedByCredentialWithholding() throws {
         let transport = URLSessionHTTPClient(baseURL: URL(string: "https://example.invalid/v1")!)
         let request = try APIRequest.post("/envelopes").withIdempotencyKey("same-key").withoutWorkspaceCredential()
@@ -127,6 +179,8 @@ final class SigningLifecycleTests: XCTestCase {
         let options = CreateDocumentFromTemplateOptions()
         options.idempotencyKey = "key"
         options.requireSignatureImage = true
+        options.hideSigners = true
+        options.hideSignerCount = true
         options.maxTotalCredits = NSDecimalNumber(string: "0.45")
         let signer = TemplateSigner(roleId: "r", id: "s")
         signer.embedded = true
@@ -137,6 +191,35 @@ final class SigningLifecycleTests: XCTestCase {
         XCTAssertEqual((body?["signers"] as? [[String: Any]])?.first?["embedded"] as? Bool, true)
         XCTAssertEqual(mock.lastRequest?.idempotencyKey, "key")
         XCTAssertEqual(body?["require_signature_image"] as? Bool, true)
+        XCTAssertEqual(body?["hide_signers"] as? Bool, true)
+        XCTAssertEqual(body?["hide_signer_count"] as? Bool, true)
+    }
+
+    func testTemplatePrivacyIsForwardedToEstimateOnMainQueueAndValidated() async throws {
+        let mock = MockHTTPClient()
+        mock.stubEnvelope(["total_credits": 0])
+        let options = CreateDocumentFromTemplateOptions()
+        options.hideSigners = true
+        let done = expectation(description: "template estimate")
+        let documents = DocumentResource(http: mock, defaultAccountId: "a")
+        documents.estimateCostFromTemplate(
+            templateId: "t", signers: [TemplateSigner(roleId: "r", id: "s")], options: options, accountId: nil
+        ) { _, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 5)
+        try mock.assertWorkspaceRequest(
+            .post, "/accounts/a/templates/t/documents/estimate-cost",
+            ["signers": [["role_id": "r"]], "hide_signers": true])
+        options.hideSigners = nil
+        options.hideSignerCount = true
+        await assertThrowsValidationError {
+            _ = try await documents.createFromTemplate(
+                templateId: "t", signers: [TemplateSigner(roleId: "r", id: "s")], options: options)
+        }
+        XCTAssertEqual(mock.allRequests.count, 1)
     }
 
     func testTemplateEstimateForwardsExplicitImagePreferenceOnMainQueue() async throws {

@@ -26,6 +26,10 @@ public final class Signer: NSObject {
     public let governmentId: String?
     /// Provider identity verification state for this assignment, when reported.
     public let identityVerificationStatus: String?
+    /// `approver` when the current signer reviews the document instead of signing it.
+    public private(set) var role: String?
+    /// Whether the current signer may transfer the request, when reported.
+    public private(set) var allowHandoff: NSNumber?
 
     init(
         id: String, fullName: String, email: String,
@@ -91,7 +95,8 @@ extension Signer: @unchecked Sendable {}
 
 extension Signer: Decodable {
     enum CodingKeys: String, CodingKey {
-        case resource, id, language, email, step, notified, completed
+        case resource, id, language, email, step, notified, completed, role
+        case allowHandoff = "allow_handoff"
         case fullName = "full_name"
         case whatsappPhoneNumber = "whatsapp_phone_number"
         case hasAcceptedTerms = "has_accepted_terms"
@@ -122,6 +127,8 @@ extension Signer: Decodable {
             governmentId: try c.decodeIfPresent(String.self, forKey: .governmentId),
             identityVerificationStatus: try c.decodeIfPresent(String.self, forKey: .identityVerificationStatus)
         )
+        role = try c.decodeIfPresent(String.self, forKey: .role)
+        allowHandoff = try c.decodeIfPresent(Bool.self, forKey: .allowHandoff).map(NSNumber.init(value:))
     }
 }
 
@@ -243,6 +250,8 @@ public final class CreateSignerPayload: NSObject, Encodable {
     public let whatsappPhoneNumber: String?
     /// CPF or CNPJ required by the chosen verification method.
     public private(set) var governmentId: String?
+    /// Send a new value for each signer, and the same value when retrying after a lost response.
+    public var idempotencyKey: String?
 
     /// Creates a new signer payload.
     ///
@@ -300,6 +309,9 @@ public final class UpdateSignerPayload: NSObject, Encodable {
     public let email: String?
     public let whatsappPhoneNumber: String?
     public private(set) var governmentId: String?
+    /// Replace links already sent through a changed email or WhatsApp contact when they open without a
+    /// code (certificate and biometric verification). Nothing is sent; resend to deliver the new link.
+    public var cancelPreviousLinks = false
 
     /// Creates a partial signer update; omitted values remain unchanged.
     @objc public init(
@@ -330,6 +342,7 @@ public final class UpdateSignerPayload: NSObject, Encodable {
         case email
         case whatsappPhoneNumber = "whatsapp_phone_number"
         case governmentId = "government_id"
+        case cancelPreviousLinks = "cancel_previous_links"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -338,6 +351,7 @@ public final class UpdateSignerPayload: NSObject, Encodable {
         try c.encodeIfPresent(email, forKey: .email)
         try c.encodeIfPresent(whatsappPhoneNumber, forKey: .whatsappPhoneNumber)
         try c.encodeIfPresent(governmentId, forKey: .governmentId)
+        if cancelPreviousLinks { try c.encode(true, forKey: .cancelPreviousLinks) }
     }
 }
 
@@ -556,21 +570,25 @@ extension ConfirmSignerDataPayload: @unchecked Sendable {}
 
 // MARK: - Signer-facing document filtering
 
-/// Parameters for ``SignerResource/listSignerDocuments(signerId:signerAccessCode:params:)``.
+/// Filters shared by the signer document list and search operations.
 @objcMembers
 public final class SignerDocumentListParams: NSObject {
-    /// Legacy server extension retained for compatibility.
+    /// One document status, or several separated by commas.
     public var status: String?
-    /// Legacy server extension retained for compatibility.
+    /// `virtual` or `collect`.
     public var method: String?
-    /// Legacy server extension retained for compatibility.
+    /// Part of the document's or signer's name or email, or a signer's whole CPF or CNPJ.
     public var search: String?
-    /// Legacy server extension retained for compatibility.
+    /// `name` or `updated_at`; prefix with a minus for descending order.
     public var sort: String?
+    /// Only the documents of this envelope.
+    public var envelopeId: String?
+    /// Documents must carry every listed tag. The API ignores this with a signer access code.
+    public var tagIds: [String] = []
     public var page: Int
     public var perPage: Int
 
-    /// Creates legacy signer-document filters retained for compatibility.
+    /// Creates signer-document filters.
     @objc public init(
         status: String? = nil,
         method: String? = nil,
@@ -601,6 +619,8 @@ public final class SignerDocumentListParams: NSObject {
         if let method, !method.isEmpty { items.append(.init(name: "method", value: method)) }
         if let search, !search.isEmpty { items.append(.init(name: "search", value: search)) }
         if let sort, !sort.isEmpty { items.append(.init(name: "sort", value: sort)) }
+        if let envelopeId, !envelopeId.isEmpty { items.append(.init(name: "envelope_id", value: envelopeId)) }
+        if !tagIds.isEmpty { items.append(.init(name: "tags", value: tagIds.joined(separator: ","))) }
         return items
     }
 }

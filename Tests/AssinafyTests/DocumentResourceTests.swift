@@ -816,6 +816,7 @@ final class DocumentResourceTests: XCTestCase {
     }
 
     func testConfirmSignerDataOmitsFalseExtensionAndCanReturnSigner() async throws {
+        mock.stubEnvelopeList([])
         mock.stubEnvelope([
             "id": "signer1",
             "full_name": "SDK Recipient",
@@ -837,7 +838,8 @@ final class DocumentResourceTests: XCTestCase {
             mock.lastRequest?.queryItems,
             [URLQueryItem(name: "signer-access-code", value: "access-code")]
         )
-        let body = try XCTUnwrap(mock.lastRequest?.body)
+        XCTAssertEqual(mock.allRequests.map(\.path), ["/documents/doc1/signers/confirm-data", "/signers/self"])
+        let body = try XCTUnwrap(mock.allRequests.first?.body)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertNil(json["has_accepted_terms"])
     }
@@ -850,15 +852,10 @@ final class DocumentResourceTests: XCTestCase {
         XCTAssertEqual(json["has_accepted_terms"] as? Bool, true)
     }
 
-    func testTemplateCreationRejectsFractionalAndMissingSteps() async {
-        for step in [NSNumber(value: 1.5), NSNumber(value: 2)] {
-            await assertThrowsValidationError {
-                _ = try await self.resource.createFromTemplate(
-                    templateId: "tpl",
-                    signers: [
-                        TemplateSigner(roleId: "role", id: "s", step: step)
-                    ])
-            }
+    func testTemplateCreationRejectsFractionalSteps() async {
+        await assertThrowsValidationError {
+            _ = try await self.resource.createFromTemplate(
+                templateId: "tpl", signers: [TemplateSigner(roleId: "role", id: "s", step: NSNumber(value: 1.5))])
         }
         XCTAssertTrue(mock.allRequests.isEmpty)
     }
@@ -964,7 +961,7 @@ final class DocumentResourceTests: XCTestCase {
         XCTAssertEqual(signer["verification_method"] as? String, "Whatsapp")
         XCTAssertEqual(signer["notification_methods"] as? [String], ["Whatsapp"])
         XCTAssertNil(signer["id"])
-        XCTAssertNil(signer["step"])
+        XCTAssertEqual(signer["step"] as? Int, 2)
 
         let requestCount = mock.allRequests.count
         await assertThrowsValidationError {

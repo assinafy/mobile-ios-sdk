@@ -114,15 +114,20 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         let id = try self.accountId(accountId)
 
         if let email = payload.email {
-            if let existing = try await findByEmail(email, accountId: id) {
-                logger.info("Using existing signer", context: ["signerId": existing.id])
-                return existing
+            do {
+                if let existing = try await findByEmail(email, accountId: id) {
+                    logger.info("Using existing signer", context: ["signerId": existing.id])
+                    return existing
+                }
+            } catch let error as APIError where error.code == "InsufficientScope" {
+                // A write-only OAuth token may create a signer but not look one up.
             }
         }
 
         logger.info("Creating signer")
         do {
             let request = try APIRequest.post("/accounts/\(id)/signers", body: payload)
+                .withIdempotencyKey(payload.idempotencyKey)
             return try await call("Failed to create signer", request: request)
         } catch let error as APIError where error.statusCode == 409 {
             if let email = payload.email {
@@ -546,17 +551,24 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     ///   - signerId: The signer identifier.
     ///   - signerAccessCode: The access code issued for this signing session.
     ///   - search: Free-text search term.
-    ///   - status: Legacy server extension retained for compatibility.
+    ///   - status: One document status, or several separated by commas.
     public func searchSignerDocuments(
         signerId: String,
         signerAccessCode: String,
         search: String? = nil,
         status: String? = nil
     ) async throws -> PaginatedResult<DocumentDetails> {
+        try await searchSignerDocuments(
+            signerId: signerId, signerAccessCode: signerAccessCode,
+            params: SignerDocumentListParams(status: status, search: search))
+    }
+
+    /// Searches with every filter, sorting and pagination option. Sends only the signer access code.
+    public func searchSignerDocuments(
+        signerId: String, signerAccessCode: String, params: SignerDocumentListParams
+    ) async throws -> PaginatedResult<DocumentDetails> {
         let sid = try requireId(signerId, name: "Signer ID")
-        var items = try signingQuery(signerAccessCode)
-        if let search, !search.isEmpty { items.append(.init(name: "search", value: search)) }
-        if let status, !status.isEmpty { items.append(.init(name: "status", value: status)) }
+        let items = try params.toQueryItems() + signingQuery(signerAccessCode)
         return try await callList(
             "Failed to search signer documents",
             request: APIRequest.get("/signers/\(sid)/documents/search", queryItems: items)
@@ -568,7 +580,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     ///
     /// Mirrors `GET /signers/{signer_id}/documents` authenticated with the
     /// API key or bearer token; the signer must belong to the credential's
-    /// workspace. Query: `page`, `per-page`. Response `data`: an array of
+    /// workspace. Response `data`: an array of
     /// documents in the ``DocumentDetails`` shape, with `X-Pagination-*` headers
     /// in ``PaginatedResult/meta``. Use
     /// ``listSignerDocuments(signerId:signerAccessCode:params:)`` from a signer's
@@ -594,11 +606,17 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
         signerId: String,
         search: String? = nil
     ) async throws -> PaginatedResult<DocumentDetails> {
+        try await searchDocumentsAsWorkspace(signerId: signerId, params: SignerDocumentListParams(search: search))
+    }
+
+    /// Searches with every filter, sorting and pagination option, using the workspace credential.
+    public func searchDocumentsAsWorkspace(
+        signerId: String, params: SignerDocumentListParams
+    ) async throws -> PaginatedResult<DocumentDetails> {
         let sid = try requireId(signerId, name: "Signer ID")
-        let items = search.flatMap { $0.isEmpty ? nil : [URLQueryItem(name: "search", value: $0)] }
         return try await callList(
             "Failed to search signer documents",
-            request: .get("/signers/\(sid)/documents/search", queryItems: items)
+            request: .get("/signers/\(sid)/documents/search", queryItems: params.toQueryItems())
         )
     }
 
@@ -1009,6 +1027,29 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     ) {
         withListCompletion(
             { try await self.searchDocumentsAsWorkspace(signerId: signerId, search: search) }, completion: completion)
+    }
+
+    /// Delivers the filtered workspace search on the main queue.
+    @objc(searchDocumentsAsWorkspaceWithSignerId:params:completion:)
+    public func searchDocumentsAsWorkspace(
+        signerId: String, params: SignerDocumentListParams,
+        completion: @escaping ([DocumentDetails]?, Error?) -> Void
+    ) {
+        withListCompletion(
+            { try await self.searchDocumentsAsWorkspace(signerId: signerId, params: params) }, completion: completion)
+    }
+
+    /// Delivers the filtered signer search on the main queue.
+    @objc(searchSignerDocumentsWithSignerId:signerAccessCode:params:completion:)
+    public func searchSignerDocuments(
+        signerId: String, signerAccessCode: String, params: SignerDocumentListParams,
+        completion: @escaping ([DocumentDetails]?, Error?) -> Void
+    ) {
+        withListCompletion(
+            {
+                try await self.searchSignerDocuments(
+                    signerId: signerId, signerAccessCode: signerAccessCode, params: params)
+            }, completion: completion)
     }
 
     /// Completion form of `searchSignerDocuments`; delivers the result on the main queue.

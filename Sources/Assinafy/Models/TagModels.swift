@@ -74,6 +74,12 @@ public final class TagListParams: NSObject {
     public var search: String?
     /// Optional usage flags and counts. These require visibility across all teams.
     public var expand: [String] = []
+    /// `name`, `created_at` or `updated_at`; prefix with a minus for descending order.
+    public var sort: String?
+    /// One-based page number; zero uses the server default.
+    public var page = 0
+    /// Page size, at most 50; zero uses the server default of 20.
+    public var perPage = 0
 
     /// Creates an optional free-text tag search.
     @objc public init(search: String? = nil) {
@@ -86,6 +92,9 @@ public final class TagListParams: NSObject {
             items.append(.init(name: "search", value: search))
         }
         if !expand.isEmpty { items.append(.init(name: "expand", value: expand.joined(separator: ","))) }
+        if let sort, !sort.isEmpty { items.append(.init(name: "sort", value: sort)) }
+        if page > 0 { items.append(.init(name: "page", value: "\(page)")) }
+        if perPage > 0 { items.append(.init(name: "per-page", value: "\(perPage)")) }
         return items
     }
 }
@@ -97,6 +106,10 @@ extension TagListParams: @unchecked Sendable {}
 public final class CreateTagPayload: NSObject, Encodable {
     public let name: String
     public let color: String?
+    /// Send a new value for each tag, and the same value when retrying after a lost response.
+    public var idempotencyKey: String?
+
+    enum CodingKeys: String, CodingKey { case name, color }
 
     /// Creates a tag with an optional color value.
     @objc public init(name: String, color: String? = nil) {

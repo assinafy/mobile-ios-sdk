@@ -221,9 +221,28 @@ final class WebhookResourceTests: XCTestCase {
         }
         await assertThrowsValidationError {
             _ = try await self.resource.register(
-                WebhookRegisterPayload(url: "http://example.invalid/hook", email: "test@example.invalid")
+                WebhookRegisterPayload(url: "ftp://example.invalid/hook", email: "test@example.invalid")
             )
         }
         XCTAssertTrue(mock.allRequests.isEmpty)
+    }
+
+    func testRegisterSendsHTTPOnlyWhenItIsTheStoredURL() async throws {
+        let stored: [String: Any] = [
+            "url": "http://example.invalid/hook", "email": "test@example.invalid", "events": [String](),
+            "is_active": true,
+        ]
+        mock.stubEnvelope(stored)
+        await assertThrowsValidationError {
+            _ = try await self.resource.register(
+                WebhookRegisterPayload(url: "http://example.invalid/other", email: "test@example.invalid"))
+        }
+        XCTAssertEqual(mock.allRequests.map(\.method), [.get])
+
+        mock.stubEnvelope(stored)
+        mock.stubEnvelope(stored)
+        _ = try await resource.register(
+            WebhookRegisterPayload(url: "http://example.invalid/hook", email: "test@example.invalid"))
+        XCTAssertEqual(mock.allRequests.map(\.method), [.get, .get, .put])
     }
 }

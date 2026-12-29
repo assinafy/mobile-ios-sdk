@@ -43,14 +43,23 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - payload: The webhook URL, notification email, and event types to subscribe to.
+    ///     The URL must use HTTPS. An HTTP URL is sent only when it is exactly the one already stored,
+    ///     which the SDK checks with an extra read.
     ///   - accountId: Override the client's default account ID.
     /// - Returns: The created or updated ``WebhookSubscription``.
     public func register(
         _ payload: WebhookRegisterPayload,
         accountId: String? = nil
     ) async throws -> WebhookSubscription {
-        try validateTarget(url: payload.url, email: payload.email, events: payload.events)
+        try validateURL(payload.url)
+        try validateEmail(payload.email)
+        try validateEvents(payload.events)
         let id = try self.accountId(accountId)
+        if !isHTTPS(payload.url) {
+            guard try await get(accountId: id).url == payload.url else {
+                throw ValidationError("Webhook URL must use HTTPS")
+            }
+        }
         let request = try APIRequest.put("/accounts/\(id)/webhooks/subscriptions", body: payload)
         return try await call("Failed to register webhook", request: request)
     }
@@ -193,7 +202,9 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         _ payload: CreateWebhookEndpointPayload,
         accountId: String? = nil
     ) async throws -> WebhookEndpoint {
-        try validateTarget(url: payload.url, email: payload.email, events: payload.events)
+        try validateHTTPSURL(payload.url)
+        try validateEmail(payload.email)
+        try validateEvents(payload.events)
         let id = try self.accountId(accountId)
         let request = try APIRequest.post("/accounts/\(id)/webhooks/endpoints", body: payload)
         return try await call("Failed to create webhook endpoint", request: request)
@@ -281,17 +292,13 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
         return "/accounts/\(id)/webhooks/endpoints/\(eid)"
     }
 
-    private func validateTarget(url: String, email: String, events: [String]) throws {
-        try validateHTTPSURL(url)
-        try validateEmail(email)
-        try validateEvents(events)
+    private func isHTTPS(_ url: String) -> Bool {
+        URLComponents(string: url)?.scheme?.lowercased() == "https"
     }
 
     private func validateHTTPSURL(_ url: String) throws {
         try validateURL(url)
-        guard URLComponents(string: url)?.scheme?.lowercased() == "https" else {
-            throw ValidationError("Webhook URL must use HTTPS")
-        }
+        guard isHTTPS(url) else { throw ValidationError("Webhook URL must use HTTPS") }
     }
 
     private func validateURL(_ url: String) throws {

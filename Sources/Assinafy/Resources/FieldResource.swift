@@ -33,6 +33,7 @@ public final class FieldResource: BaseResource, @unchecked Sendable {
     ) async throws -> FieldDefinition {
         let id = try self.accountId(accountId)
         let request = try APIRequest.post("/accounts/\(id)/fields", body: payload)
+            .withIdempotencyKey(payload.idempotencyKey)
         return try await call("Failed to create field", request: request)
     }
 

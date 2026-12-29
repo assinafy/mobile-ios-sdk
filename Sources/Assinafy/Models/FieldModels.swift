@@ -101,6 +101,8 @@ public final class CreateFieldPayload: NSObject, Encodable {
     public let isActive: Bool
     public var choices: [String]?
     public var display: String?
+    /// Send a new value for each field, and the same value when retrying after a lost response.
+    public var idempotencyKey: String?
 
     /// Creates a custom field definition.
     /// - Parameters:

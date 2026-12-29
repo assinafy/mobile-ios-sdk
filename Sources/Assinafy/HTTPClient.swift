@@ -113,7 +113,7 @@ public struct APIRequest: Sendable {
         return copy
     }
 
-    /// Adds an Idempotency-Key for envelope or template creation. Reuse after an uncertain result.
+    /// Adds an Idempotency-Key to a creation request. Reuse the key after an uncertain result.
     public func withIdempotencyKey(_ key: String?) throws -> APIRequest {
         if let key, key.isBlank || key.rangeOfCharacter(from: .controlCharacters) != nil {
             throw ValidationError("Idempotency key must be nonblank and contain no control characters")

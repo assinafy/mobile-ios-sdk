@@ -109,13 +109,15 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
     public func authorizationServerMetadata(
         issuer: String = OAuthResource.defaultIssuer
     ) async throws -> OAuthAuthorizationServerMetadata {
-        guard let base = AssinafyClientConfiguration.normalisedBaseURL(issuer) else {
+        guard let base = AssinafyClientConfiguration.normalisedBaseURL(issuer),
+            var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        else {
             throw ValidationError("OAuth issuer must be an absolute HTTPS URL")
         }
-        let request =
-            APIRequest
-            .get(base.absoluteString + "/.well-known/oauth-authorization-server")
-            .withoutWorkspaceCredential()
+        // RFC 8414 places the well-known segment before the issuer's own path.
+        components.percentEncodedPath = "/.well-known/oauth-authorization-server" + components.percentEncodedPath
+        guard let url = components.url else { throw ValidationError("OAuth issuer must be an absolute HTTPS URL") }
+        let request = APIRequest.get(url.absoluteString).withoutWorkspaceCredential()
         let metadata: OAuthAuthorizationServerMetadata = try await call(
             "Failed to fetch authorization server metadata", request: request)
         guard metadata.issuer.utf8.elementsEqual(issuer.utf8) else {

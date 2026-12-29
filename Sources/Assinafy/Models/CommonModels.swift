@@ -1,6 +1,7 @@
 import Foundation
 
-private let emailPattern = "^[A-Z0-9a-z._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$"
+// Shape only: the API decides deliverability and answers `InvalidEmail`.
+private let emailPattern = "^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$"
 
 @discardableResult
 func validateEmail(_ email: String) throws -> String {

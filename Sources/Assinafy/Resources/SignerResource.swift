@@ -215,7 +215,7 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     public func findByEmail(_ email: String, accountId: String? = nil) async throws -> Signer? {
         try assertValidEmail(email)
         do {
-            var params = ListParams(perPage: 100, search: email)
+            var params = ListParams(perPage: 50, search: email)
             let lower = email.lowercased()
             while true {
                 let result = try await list(params: params, accountId: accountId)
@@ -330,9 +330,8 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
     /// Allows a signer to accept the terms of use.
     ///
     /// - Parameter signerAccessCode: The access code issued for this signing session.
-    /// - Returns: ``AcceptTermsResponse`` confirming acceptance. The current
-    ///   API returns no profile data, so legacy `fullName` and `email` values
-    ///   are empty unless an older server includes them.
+    /// - Returns: ``AcceptTermsResponse`` with the signer's name and email. Either
+    ///   is empty when the API omits it.
     public func acceptTerms(signerAccessCode: String) async throws -> AcceptTermsResponse {
         let request = try acceptTermsRequest(signerAccessCode: signerAccessCode)
         let data = try await callData("Failed to accept terms", request: request)
@@ -346,16 +345,13 @@ public final class SignerResource: BaseResource, @unchecked Sendable {
                 from: data
             )
         {
-            if let status = envelope.status, !(200..<300).contains(status) {
-                throw APIError.from(statusCode: status, responseData: object)
-            }
             return envelope.data
                 ?? AcceptTermsResponse(fullName: "", email: "", hasAcceptedTerms: true)
         }
         return try JSONDecoder.assinafy.decode(AcceptTermsResponse.self, from: data)
     }
 
-    /// Accepts the signer terms and handles the documented bare response envelope.
+    /// Accepts the signer terms and discards the returned profile.
     public func acceptTermsWithoutResponse(signerAccessCode: String) async throws {
         try await callVoid(
             "Failed to accept terms",

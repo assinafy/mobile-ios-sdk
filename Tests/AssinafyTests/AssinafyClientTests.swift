@@ -146,24 +146,6 @@ final class AssinafyClientTests: XCTestCase {
         XCTAssertNil(valid.socialLoginAuthorizationURL(authClient: "  "))
     }
 
-    func testSandboxHostEnablesOnlyKnownRequestCompatibility() {
-        let sandbox = AssinafyClient(
-            apiKey: "test-key",
-            defaultAccountId: "account-id",
-            baseURL: "https://sandbox.assinafy.com.br/v1"
-        )
-        let production = AssinafyClient(apiKey: "test-key", defaultAccountId: "account-id")
-
-        XCTAssertTrue(sandbox.documents.usesSandboxCompatibility)
-        XCTAssertTrue(sandbox.assignments.usesSandboxCompatibility)
-        XCTAssertTrue(sandbox.tags.usesSandboxCompatibility)
-        XCTAssertTrue(sandbox.workspaces.usesSandboxCompatibility)
-        XCTAssertFalse(production.documents.usesSandboxCompatibility)
-        XCTAssertFalse(production.assignments.usesSandboxCompatibility)
-        XCTAssertFalse(production.tags.usesSandboxCompatibility)
-        XCTAssertFalse(production.workspaces.usesSandboxCompatibility)
-    }
-
     func testUploadWorkflowValidatesBeforeCreatingDocument() async {
         let mock = MockHTTPClient()
         let client = AssinafyClient(http: mock, defaultAccountId: "acc")

@@ -290,8 +290,7 @@ extension WorkspaceListItem: Decodable {
 
 /// An account's branding theme, returned by `GET /accounts/{id}/theme`.
 ///
-/// This is the canonical source of an account's branding colours — the account
-/// create/update body does not carry colours.
+/// Set the colours with ``CreateWorkspacePayload`` or ``UpdateWorkspacePayload``.
 @objcMembers
 public final class AccountTheme: NSObject {
     public let accountName: String?

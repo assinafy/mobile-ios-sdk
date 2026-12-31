@@ -13,18 +13,15 @@ open class BaseResource: NSObject {
     let http: HTTPClientProtocol
     let defaultAccountId: String?
     let logger: Logger
-    let usesSandboxCompatibility: Bool
 
     init(
         http: HTTPClientProtocol,
         defaultAccountId: String? = nil,
-        logger: Logger = NoopLogger(),
-        usesSandboxCompatibility: Bool = false
+        logger: Logger = NoopLogger()
     ) {
         self.http = http
         self.defaultAccountId = defaultAccountId
         self.logger = logger
-        self.usesSandboxCompatibility = usesSandboxCompatibility
     }
 
     /// Resolves the effective account ID, throwing ``ValidationError`` when none is available.

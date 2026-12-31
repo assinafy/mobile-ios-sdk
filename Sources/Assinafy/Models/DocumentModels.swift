@@ -508,7 +508,7 @@ extension DocumentActivity: Decodable {
         self.init(
             id: try c.decode(Int.self, forKey: .id),
             event: try c.decode(String.self, forKey: .event),
-            message: try c.decode(String.self, forKey: .message),
+            message: try c.decodeIfPresent(String.self, forKey: .message) ?? "",
             originJSON: originJSON,
             payloadJSON: payloadJSON,
             origin: originJSON?.stringValue ?? "",
@@ -720,6 +720,8 @@ extension SigningProgress: @unchecked Sendable {}
 /// Options for ``DocumentResource/upload(_:options:)``.
 @objcMembers
 public final class DocumentUploadOptions: NSObject {
+    /// The document name signers see. The format's extension is added when missing. Defaults to `document`.
+    public var fileName: String?
     /// Select the source file format before upload. DOC, DOCX and ODT are converted to PDF.
     public var format: DocumentUploadFormat = .pdf
     /// File the document under this team at creation. Nil shares it with the workspace.

@@ -72,11 +72,11 @@ methods validate status and discard any returned data.
 | `GET /v1/users/self/notification-preferences` | No body | [NotificationPreferences](#notificationpreferences) |
 | `PUT /v1/users/self/notification-preferences` | [JSON](#request-18) | [NotificationPreferences](#notificationpreferences) |
 | `POST /v1/oauth/token` | [Form fields](#request-19) | Flat [JSON](#response-9) |
-| `POST /v1/oauth/revoke` | [Form fields](#request-20) | Empty body |
+| `POST /v1/oauth/revoke` | [Form fields](#request-20) | Envelope with `data: []` |
 | `GET /v1/oauth/userinfo` | No body | Flat [JSON](#response-10) |
 | `GET /v1/documents/{documentId}/thumbnail` | No body | image/* bytes |
 | `GET /v1/documents/{documentId}/pages/{pageId}/download` | No body | image/* bytes |
-| `GET /v1/public/documents/{documentId}` | No body | [Document](#document) |
+| `GET /v1/public/documents/{documentId}` | No body | [PublicDocument](#publicdocument) |
 | `PUT /v1/public/documents/{documentId}/send-token` | [JSON](#request-21) | [SendToken](#sendtoken) |
 | `GET /v1/accounts/{accountId}/signers` | No body | Array of [Signer](#signer) |
 | `POST /v1/accounts/{accountId}/signers` | [JSON](#request-22) | [Signer](#signer) |
@@ -92,7 +92,7 @@ methods validate status and discard any returned data.
 | `PUT /v1/signers/documents/decline-multiple` | [JSON](#request-27) | [JSON](#response-15) |
 | `POST /v1/verify` | [JSON](#request-28) | Envelope without data |
 | `PUT /v1/documents/{documentId}/signers/confirm-data` | [JSON](#request-29) | Envelope without data |
-| `PUT /v1/signers/accept-terms` | No body | Envelope without data |
+| `PUT /v1/signers/accept-terms` | No body | [AcceptTerms](#acceptterms) |
 | `PUT /v1/signers/stop-reminders` | No body; signer access code query | [JSON](#response-20) |
 | `POST /v1/signature` | image/png or image/jpeg bytes | Envelope without data |
 | `GET /v1/signature/{signatureType}` | No body | image/* bytes |
@@ -221,9 +221,10 @@ Literal `+` query values are encoded as `%2B`.
 
 `POST /v1/accounts/{accountId}/documents` takes `multipart/form-data`. The optional
 text part `team_id` files the document immediately. The required `file` part holds
-the original bytes. The SDK chooses its filename and media type from `format`.
+the original bytes. The part's filename becomes the document name: `fileName`, or
+`document`, with the extension of `format`, which also selects the media type.
 
-| Format | Filename | Content-Type |
+| Format | Default filename | Content-Type |
 | --- | --- | --- |
 | `.pdf` | `document.pdf` | `application/pdf` |
 | `.doc` | `document.doc` | `application/msword` |
@@ -341,6 +342,9 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
 }
 ```
 
+`{"signer_ids": ["id_example_001"]}` replaces `signers` when every signer uses the
+default email verification. `expires_at` also accepts Unix seconds.
+
 ### request-5
 
 `POST /v1/documents/{documentId}/assignments/estimate-cost`
@@ -365,6 +369,8 @@ using pages. The `original` artifact of a converted file contains PDF bytes.
   ]
 }
 ```
+
+A collect estimate also takes the `entries` of [request-4](#request-4).
 
 ### request-6
 
@@ -547,6 +553,17 @@ The object below lists form fields; the wire content type is
   "code": "ac_example_001",
   "redirect_uri": "https://app.example.invalid/oauth/callback",
   "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+  "client_id": "client_id_example_001",
+  "resource": "https://api.assinafy.com.br"
+}
+```
+
+Refreshing sends these fields and returns a new refresh token:
+
+```json
+{
+  "grant_type": "refresh_token",
+  "refresh_token": "rt_example_001",
   "client_id": "client_id_example_001",
   "resource": "https://api.assinafy.com.br"
 }
@@ -1312,6 +1329,30 @@ use [userinfo](#response-10) instead.
 }
 ```
 
+### AcceptTerms
+
+```json
+{
+  "full_name": "example",
+  "email": "signer@example.invalid",
+  "has_accepted_terms": true
+}
+```
+
+### PublicDocument
+
+`page_count` is text. The SDK exposes it as an integer.
+
+```json
+{
+  "resource": "document",
+  "id": "id_example_001",
+  "name": "example.pdf",
+  "page_count": "2",
+  "created_by": "Example Company"
+}
+```
+
 ### SignerSelf
 
 ```json
@@ -1323,6 +1364,8 @@ use [userinfo](#response-10) instead.
   "email": "signer@example.invalid",
   "whatsapp_phone_number": null,
   "has_accepted_terms": true,
+  "government_id": null,
+  "verification_method": "Email",
   "has_signature": true,
   "has_initial": true,
   "is_signature_reusable": true
@@ -2070,6 +2113,9 @@ the numeric compatibility property is zero. A reminder consumes no document.
 }
 ```
 
+Creating an endpoint with signing, or turning signing on, also returns
+`"secret": "whsec_example"` once.
+
 ### WebhookSigningSecret
 
 ```json
@@ -2227,8 +2273,20 @@ the numeric compatibility property is zero. A reminder consumes no document.
   "message": "Success",
   "payload": {},
   "origin": {
-    "ip": "example",
-    "user-agent": "example"
+    "ip": "192.0.2.10",
+    "user-agent": "ExampleApp/1.0",
+    "location": {
+      "city": "Florianópolis",
+      "region": "Santa Catarina",
+      "region_code": "SC",
+      "postal_code": "88000-000",
+      "country": "BR",
+      "continent": "SA",
+      "latitude": "-27.59",
+      "longitude": "-48.54",
+      "timezone": "America/Sao_Paulo",
+      "metro_code": "807"
+    }
   },
   "created_at": "2099-01-01T12:00:00Z"
 }
@@ -2443,7 +2501,7 @@ After a decision, `images` is empty; `reviewed_by`, `reviewed_at`, `review_note`
 ### WebhookURLRequests
 
 `GET /v1/accounts/{accountId}/webhooks/endpoints?url={exactURL}` has no body and
-returns `data: [WebhookEndpoint]`; the SDK also filters exact URLs locally for sandbox.
+returns `data: [WebhookEndpoint]`; the SDK keeps only exact URL matches.
 `DELETE` at the same URL has no body and returns the success envelope with `data: []`.
 The URL must match the registered URL exactly and is percent-encoded as one query value.
 
@@ -3392,6 +3450,7 @@ Create/update return this object; list returns an array. DELETE `/{originId}` ha
 ```json
 {
   "id": "origin_example_001",
+  "resource": "embed_origin",
   "origin": "https://app.example.invalid",
   "created_at": "2099-01-01T12:00:00Z"
 }
@@ -3475,6 +3534,12 @@ GET `/sign` or `/signers/{signerId}/document` after access closes. Request `expa
   "id": "document_example_001",
   "name": "Example document",
   "status": "certificated",
+  "current_signer": {
+    "id": "signer_example_001",
+    "verification_method": "Email",
+    "notification_methods": ["Email"],
+    "completed": true
+  },
   "is_signer_access_closed": true,
   "certified_copy": {
     "available": true,
@@ -3797,8 +3862,11 @@ Flags control visibility across teams. Never put key or token material in these 
 
 ### TeamCredentialReach
 
+`user_id` appears when adding members.
+
 ```json
 {
+  "user_id": "user_example_001",
   "api_key": false,
   "oauth_grants": [
     {

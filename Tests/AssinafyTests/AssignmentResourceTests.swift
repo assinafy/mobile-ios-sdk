@@ -129,7 +129,7 @@ final class AssignmentPayloadTests: XCTestCase {
         )
         let body = try! buildAssignmentBody(payload)
         XCTAssertEqual(body.message, "Please sign")
-        XCTAssertEqual(body.expiresAt, "2025-01-01")
+        XCTAssertEqual(body.expiresAt?.value, "2025-01-01")
     }
 
     func testOmitsUndefinedOptionalFields() {

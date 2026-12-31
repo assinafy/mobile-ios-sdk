@@ -119,7 +119,7 @@ public final class DocumentResource: BaseResource, @unchecked Sendable {
         if let teamId = options?.teamId {
             form.addField(name: "team_id", value: try requireId(teamId, name: "Team ID"))
         }
-        form.addFile(name: "file", filename: file.name, contentType: file.contentType, data: data)
+        form.addFile(name: "file", filename: file.named(options?.fileName), contentType: file.contentType, data: data)
 
         let request = try APIRequest(
             method: .post,

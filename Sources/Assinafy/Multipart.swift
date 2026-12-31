@@ -64,23 +64,23 @@ private func safeContentType(_ value: String) -> String {
 @objc public enum DocumentUploadFormat: Int, Sendable {
     case pdf, doc, docx, odt
 
-    func fileInfo(for data: Data) throws -> (name: String, contentType: String) {
+    func fileInfo(for data: Data) throws -> UploadFile {
         guard data.count <= 25 * 1024 * 1024 else { throw ValidationError("File size must not exceed 25 MB") }
         let header: [UInt8]
-        let name: String
+        let fileExtension: String
         let contentType: String
         switch self {
         case .pdf:
             header = Array("%PDF".utf8)
-            name = "document.pdf"
+            fileExtension = "pdf"
             contentType = "application/pdf"
         case .doc:
             header = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]
-            name = "document.doc"
+            fileExtension = "doc"
             contentType = "application/msword"
         case .docx, .odt:
             header = [0x50, 0x4B, 0x03, 0x04]
-            name = self == .docx ? "document.docx" : "document.odt"
+            fileExtension = self == .docx ? "docx" : "odt"
             contentType =
                 self == .docx
                 ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -89,6 +89,17 @@ private func safeContentType(_ value: String) -> String {
         guard data.count > header.count, data.starts(with: header) else {
             throw ValidationError("File header does not match the selected document format")
         }
-        return (name, contentType)
+        return UploadFile(fileExtension: fileExtension, contentType: contentType)
+    }
+}
+
+struct UploadFile {
+    let fileExtension: String
+    let contentType: String
+
+    /// The API takes the document's name from the uploaded file name.
+    func named(_ name: String?) -> String {
+        guard let name, !name.isBlank else { return "document.\(fileExtension)" }
+        return name.lowercased().hasSuffix(".\(fileExtension)") ? name : "\(name).\(fileExtension)"
     }
 }

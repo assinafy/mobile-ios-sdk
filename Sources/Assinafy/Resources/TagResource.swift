@@ -102,11 +102,25 @@ public final class TagResource: BaseResource, @unchecked Sendable {
         documentId: String,
         accountId: String? = nil
     ) async throws -> [Tag] {
+        try await listDocumentTags(documentId: documentId, expand: [], accountId: accountId)
+    }
+
+    /// Lists a document's tags with the usage counts named in `expand`, as in ``TagListParams/expand``.
+    ///
+    /// Mirrors `GET /accounts/{account_id}/documents/{document_id}/tags`.
+    public func listDocumentTags(
+        documentId: String,
+        expand: [String],
+        accountId: String? = nil
+    ) async throws -> [Tag] {
         let id = try self.accountId(accountId)
         let did = try requireId(documentId, name: "Document ID")
         let result: PaginatedResult<Tag> = try await callList(
             "Failed to list document tags",
-            request: .get("/accounts/\(id)/documents/\(did)/tags")
+            request: .get(
+                "/accounts/\(id)/documents/\(did)/tags",
+                queryItems: expand.isEmpty
+                    ? nil : [URLQueryItem(name: "expand", value: expand.joined(separator: ","))])
         )
         return result.data
     }
@@ -260,8 +274,8 @@ public final class TagResource: BaseResource, @unchecked Sendable {
     /// Shared body for the replace (`PUT`) and append (`POST`) document-tag routes,
     /// which differ only in verb and whether an empty list is meaningful.
     ///
-    /// The sandbox host answers both with an empty array instead of the updated
-    /// tag list, so a follow-up read supplies the documented response there.
+    /// Attaching tags always leaves some on the document, so an empty answer means
+    /// the server omitted the updated list and a follow-up read supplies it.
     private func writeDocumentTags(
         documentId: String,
         tags: [String],
@@ -284,19 +298,24 @@ public final class TagResource: BaseResource, @unchecked Sendable {
             body: try JSONEncoder.assinafy.encode(TagNamesPayload(tags: names))
         )
         let result: PaginatedResult<Tag> = try await callList(label, request: request)
-        if usesSandboxCompatibility, !tags.isEmpty, result.data.isEmpty {
+        if !tags.isEmpty, result.data.isEmpty {
             return try await listDocumentTags(documentId: did, accountId: id)
         }
         return result.data
     }
 
     private func validateTagName(_ name: String) throws {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw ValidationError("Tag name is required") }
-        guard trimmed.count <= 64 else { throw ValidationError("Tag name must be 64 characters or fewer") }
+        // The API trims names and collapses inner whitespace before measuring them.
+        let words = name.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { throw ValidationError("Tag name is required") }
+        guard words.joined(separator: " ").count <= 64 else {
+            throw ValidationError("Tag name must be 64 characters or fewer")
+        }
     }
 
+    /// An empty color leaves the tag without one.
     private func validateTagColor(_ color: String?) throws {
+        guard color != "" else { return }
         guard let color else { return }
         guard
             color.range(of: "^#?[0-9A-Fa-f]{6}$", options: .regularExpression)
@@ -363,6 +382,19 @@ public final class TagResource: BaseResource, @unchecked Sendable {
     ) {
         withCompletion(
             { NSNumber(value: try await self.deleteAndReturnStatus(tagId: tagId, force: force, accountId: accountId)) },
+            completion: completion)
+    }
+
+    /// Lists a document's tags with usage counts and delivers the result on the main queue.
+    @objc(listDocumentTagsWithDocumentId:expand:accountId:completion:)
+    public func listDocumentTags(
+        documentId: String,
+        expand: [String],
+        accountId: String?,
+        completion: @escaping ([Tag]?, Error?) -> Void
+    ) {
+        withCompletion(
+            { try await self.listDocumentTags(documentId: documentId, expand: expand, accountId: accountId) },
             completion: completion)
     }
 

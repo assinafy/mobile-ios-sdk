@@ -205,4 +205,99 @@ final class RequestOptionTests: XCTestCase {
         XCTAssertEqual(
             mock.lastRequest?.path, "https://auth.example.invalid/.well-known/oauth-authorization-server/tenant")
     }
+
+    func testAssignmentJSONAcceptsUnixExpiryAndSignerIdsBesideAnEmptyList() throws {
+        let json = Data(#"{"signers":[],"signer_ids":["s1"],"expires_at":1798761599}"#.utf8)
+        let payload = try CreateAssignmentPayload(jsonData: json)
+        XCTAssertEqual(payload.expiresAt, "1798761599")
+        let sent = try JSONEncoder.assinafy.encode(buildAssignmentBody(payload))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        XCTAssertEqual(body["expires_at"] as? String, "1798761599")
+        XCTAssertEqual((body["signers"] as? [[String: Any]])?.first?["id"] as? String, "s1")
+    }
+
+    func testEnvelopeCreationOmitsDocumentCreditCeilings() throws {
+        let json = Data(#"{"id":"d1","signer_ids":["s1"],"expires_at":1798761599,"max_total_credits":2}"#.utf8)
+        let document = try EnvelopeDocumentPayload(jsonData: json)
+        XCTAssertEqual(document.expiresAt, "1798761599")
+        let added = String(decoding: try JSONEncoder.assinafy.encode(document), as: UTF8.self)
+        XCTAssertTrue(added.contains("max_total_credits"))
+        let envelope = CreateEnvelopePayload(name: "Example", signers: [.id("s1")], documents: [document])
+        let created = String(decoding: try JSONEncoder.assinafy.encode(envelope), as: UTF8.self)
+        XCTAssertFalse(created.contains("max_total_credits"))
+    }
+
+    func testStoredGeometryAcceptsNumbersSentAsText() throws {
+        let json = Data(
+            #"{"id":"i1","display_settings":{"left":"69","top":10,"width":"42.5","height":"9","fontSize":"12"}}"#.utf8)
+        let settings = try JSONDecoder.assinafy.decode(AssignmentItem.self, from: json).displaySettingsObject
+        XCTAssertEqual(settings?.left, 69)
+        XCTAssertEqual(settings?.top, 10)
+        XCTAssertEqual(settings?.width, 42.5)
+    }
+
+    func testActivityWithoutAMessageOrClientAddressDecodes() throws {
+        let json = Data(
+            #"{"id":1,"event":"document_ready","message":null,"origin":{"ip":null,"location":{"city":"Example"}},"created_at":"2099-01-01T12:00:00Z"}"#
+                .utf8)
+        let activity = try JSONDecoder.assinafy.decode(DocumentActivity.self, from: json)
+        XCTAssertEqual(activity.message, "")
+        XCTAssertTrue(activity.origin.contains("Example"))
+    }
+
+    func testUploadNamesTheDocument() async throws {
+        let mock = MockHTTPClient()
+        let documents = DocumentResource(http: mock, defaultAccountId: "acc")
+        let options = DocumentUploadOptions()
+        for (name, sent) in [
+            (nil, "document.pdf"), ("Contract", "Contract.pdf"), ("Contract.PDF", "Contract.PDF"),
+            ("a\"b\r\n", "a\\\"b.pdf"),
+        ] {
+            options.fileName = name
+            _ = try? await documents.upload(Data("%PDF-1.4".utf8), options: options)
+            let body = String(decoding: try XCTUnwrap(mock.lastRequest?.body), as: UTF8.self)
+            XCTAssertTrue(body.contains("filename=\"\(sent)\""), body)
+        }
+    }
+
+    func testDocumentTagsRequestUsageCounts() async throws {
+        let mock = MockHTTPClient()
+        mock.stubEnvelopeList([])
+        _ = try await TagResource(http: mock, defaultAccountId: "acc")
+            .listDocumentTags(documentId: "d1", expand: ["in_use", "documents_count"])
+        XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc/documents/d1/tags")
+        XCTAssertEqual(mock.lastRequest?.queryItems, [URLQueryItem(name: "expand", value: "in_use,documents_count")])
+    }
+
+    func testClosedSignerReadsDecodeWithoutTheSignersPersonalData() throws {
+        let json = Data(
+            #"{"id":"d1","name":"Example.pdf","status":"certificated","current_signer":{"id":"s1","verification_method":"Email","notification_methods":null,"completed":true},"is_signer_access_closed":true,"certified_copy":{"available":true,"notification_method":"Email","resends_left":null}}"#
+                .utf8)
+        let document = try JSONDecoder.assinafy.decode(DocumentDetails.self, from: json)
+        XCTAssertEqual(document.currentSigner?.fullName, "")
+        XCTAssertEqual(document.currentSigner?.completed, true)
+        XCTAssertTrue(document.isSignerAccessClosed)
+    }
+
+    func testTagsAcceptCollapsibleWhitespaceAndAnEmptyColor() async throws {
+        let tags = TagResource(http: mock, defaultAccountId: "acc")
+        mock.stubEnvelope(["id": "t1", "name": "Alpha Beta"])
+        _ = try await tags.create(
+            CreateTagPayload(name: "Alpha" + String(repeating: " ", count: 62) + "Beta", color: ""))
+        XCTAssertEqual(try body()["color"] as? String, "")
+        await assertThrowsValidationError { _ = try await tags.create(CreateTagPayload(name: " \n ", color: nil)) }
+    }
+
+    func testScheduledCollectAssignmentsNameTheirSigners() async throws {
+        let payload = try CreateAssignmentPayload(
+            jsonData: Data(
+                #"{"method":"collect","entries":[{"page_id":"p1","fields":[{"signer_id":"s1","field_id":"f1","display_settings":{"left":1,"top":1,"width":1,"height":1,"fontSize":1}}]}]}"#
+                    .utf8))
+        XCTAssertNil(try buildAssignmentBody(payload).signers)
+        await assertThrowsValidationError {
+            _ = try await self.client.assignments.schedule(
+                documentId: "d1", payload: payload, sendAt: Date(timeIntervalSinceNow: 7200))
+        }
+        XCTAssertNil(mock.lastRequest)
+    }
 }

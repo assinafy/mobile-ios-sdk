@@ -135,15 +135,14 @@ final class WorkspaceResourceTests: XCTestCase {
         XCTAssertEqual(json["notification_sender_type"] as? String, "Account")
     }
 
-    func testSandboxCreateSendsNotificationSenderType() async throws {
-        let sandboxResource = WorkspaceResource(
+    func testCreateSendsNotificationSenderType() async throws {
+        let resource = WorkspaceResource(
             http: mock,
-            defaultAccountId: "test-account",
-            usesSandboxCompatibility: true
+            defaultAccountId: "test-account"
         )
         mock.stubEnvelope(workspaceDict())
 
-        _ = try await sandboxResource.create(
+        _ = try await resource.create(
             CreateWorkspacePayload(
                 name: "Acme Corp",
                 notificationSenderType: NotificationSenderType.account

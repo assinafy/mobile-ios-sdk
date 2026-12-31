@@ -326,8 +326,6 @@ public final class WorkspaceResource: BaseResource, @unchecked Sendable {
 
     /// Fetches precomputed per-account document-funnel KPIs.
     ///
-    /// - Note: The sandbox host currently returns `404` for this endpoint.
-    ///
     /// - Parameters:
     ///   - params: Granularity (`monthly`/`daily`) and month filter.
     ///   - accountId: Override the client's default account ID.

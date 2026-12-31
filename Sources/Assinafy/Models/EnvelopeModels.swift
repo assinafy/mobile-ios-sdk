@@ -198,7 +198,7 @@ public struct EnvelopeDocumentPayload: Sendable, Encodable {
         self.init(id: body.id, signerIds: body.signerIds)
         method = AssignmentMethod(string: body.method ?? "virtual")
         entries = body.entries?.map(\.entry)
-        expiresAt = body.expiresAt
+        expiresAt = body.expiresAt?.value
         copyReceiverIds = body.copyReceiverIds
         maxTotalCredits = body.maxTotalCredits
     }
@@ -224,7 +224,7 @@ public struct EnvelopeDocumentPayload: Sendable, Encodable {
         }
         return EnvelopeDocumentBody(
             id: id, signerIds: signerIds, method: method.stringValue,
-            entries: body.entries, expiresAt: expiresAt,
+            entries: body.entries, expiresAt: FlexibleText(expiresAt),
             copyReceiverIds: copyReceiverIds, maxTotalCredits: maxTotalCredits)
     }
 }
@@ -234,9 +234,9 @@ struct EnvelopeDocumentBody: Codable {
     let signerIds: [String]
     let method: String?
     let entries: [AssignmentEntryBody]?
-    let expiresAt: String?
+    let expiresAt: FlexibleText?
     let copyReceiverIds: [String]?
-    let maxTotalCredits: Decimal?
+    var maxTotalCredits: Decimal?
     enum CodingKeys: String, CodingKey {
         case id, method, entries
         case signerIds = "signer_ids"
@@ -344,10 +344,15 @@ public struct CreateEnvelopePayload: Sendable, Encodable {
                 })
             else { throw ValidationError("Certificate signers need virtual documents with no other signer") }
         }
+        let documentBodies = try documents.map { document in
+            var body = try document.body()
+            body.maxTotalCredits = nil
+            return body
+        }
         try Body(
             name: name, message: message, allowHandoff: allowHandoff, requireSignatureImage: requireSignatureImage,
             hideSigners: hideSigners, hideSignerCount: hideSignerCount, reminder: reminder, signers: signerBodies,
-            documents: documents.map { try $0.body() }, maxTotalCredits: maxTotalCredits
+            documents: documentBodies, maxTotalCredits: maxTotalCredits
         ).encode(to: encoder)
     }
 }

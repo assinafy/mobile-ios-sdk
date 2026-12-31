@@ -45,7 +45,7 @@ extension Account: Decodable {
             name: try c.decode(String.self, forKey: .name),
             roles: try c.decodeIfPresent([String].self, forKey: .roles) ?? [],
             isDeleteAllowed: try c.decodeIfPresent(Bool.self, forKey: .isDeleteAllowed) ?? false,
-            createdAt: try c.decode(String.self, forKey: .createdAt)
+            createdAt: try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         )
         requireMFA = try c.decodeIfPresent(Bool.self, forKey: .requireMFA).map { NSNumber(value: $0) }
         primaryColor = try c.decodeIfPresent(String.self, forKey: .primaryColor)
@@ -119,15 +119,15 @@ extension User: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             id: try c.decode(String.self, forKey: .id),
-            name: try c.decode(String.self, forKey: .name),
-            email: try c.decode(String.self, forKey: .email),
+            name: try c.decodeIfPresent(String.self, forKey: .name) ?? "",
+            email: try c.decodeIfPresent(String.self, forKey: .email) ?? "",
             language: try c.decodeIfPresent(String.self, forKey: .language),
             telephone: try c.decodeIfPresent(String.self, forKey: .telephone),
             governmentId: try c.decodeIfPresent(String.self, forKey: .governmentId),
             isEmailVerified: try c.decodeIfPresent(Bool.self, forKey: .isEmailVerified) ?? false,
             hasAcceptedTerms: try c.decodeIfPresent(Bool.self, forKey: .hasAcceptedTerms) ?? false,
             isPasswordSet: try c.decodeIfPresent(Bool.self, forKey: .isPasswordSet) ?? false,
-            createdAt: try c.decode(String.self, forKey: .createdAt),
+            createdAt: try c.decodeIfPresent(String.self, forKey: .createdAt) ?? "",
             toBeDeletedAt: try c.decodeIfPresent(String.self, forKey: .toBeDeletedAt)
         )
         isMFAEnabled = try c.decodeIfPresent(Bool.self, forKey: .isMFAEnabled).map { NSNumber(value: $0) }

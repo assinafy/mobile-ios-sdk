@@ -513,4 +513,15 @@ final class HTTPClientTests: XCTestCase {
             XCTFail("Expected CancellationError, got \(error)")
         }
     }
+
+    func testReleasingTheClientReleasesItsSession() async throws {
+        var client: URLSessionHTTPClient? = URLSessionHTTPClient(
+            baseURL: try XCTUnwrap(URL(string: "https://api.example.invalid/v1")))
+        weak var session: URLSession?
+        session = client?.session
+        XCTAssertNotNil(session)
+        client = nil
+        for _ in 0..<100 where session != nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertNil(session)
+    }
 }

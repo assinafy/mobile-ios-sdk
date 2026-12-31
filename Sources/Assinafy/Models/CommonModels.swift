@@ -112,6 +112,26 @@ struct AssinafyEnvelope<T: Decodable>: Decodable {
     let data: T?
 }
 
+/// Text the API also accepts as a JSON number, such as an expiry in Unix seconds.
+struct FlexibleText: Codable {
+    let value: String
+
+    init?(_ value: String?) {
+        guard let value else { return nil }
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        value = try (try? c.decode(Int.self)).map(String.init) ?? c.decode(String.self)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(value)
+    }
+}
+
 func decodeFlexibleString<K: CodingKey>(
     from container: KeyedDecodingContainer<K>,
     forKey key: K

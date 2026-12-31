@@ -65,7 +65,7 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
     public static let defaultIssuer = "https://auth.assinafy.com.br"
 
     /// The API base URL this resource derives host-root discovery paths from,
-    /// so sandbox and self-hosted deployments discover their own metadata.
+    /// so every configured host discovers its own metadata.
     private let apiBaseURL: URL
 
     init(
@@ -301,8 +301,8 @@ public final class OAuthResource: BaseResource, @unchecked Sendable {
     /// Rewrites a host-root path into an absolute URL on the configured API host.
     ///
     /// `/.well-known/…` is defined at the host root, so it must not inherit the
-    /// `/v1` base path. Deriving it from the configured base URL keeps sandbox
-    /// and self-hosted deployments working.
+    /// `/v1` base path. Deriving it from the configured base URL keeps
+    /// discovery on the configured host.
     private func hostRootURL(_ path: String) throws -> String {
         guard var components = URLComponents(url: apiBaseURL, resolvingAgainstBaseURL: false) else {
             throw ValidationError("OAuth discovery requires a configured base URL")

@@ -220,7 +220,7 @@ public protocol HTTPClientProtocol: AnyObject {
 ///
 /// Instantiated internally by ``AssinafyClient`` and not intended for direct use.
 public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessionTaskDelegate, @unchecked Sendable {
-    private let session: URLSession
+    let session: URLSession
     private let baseURL: URL
     private let defaultHeaders: [String: String]
     private let configurationError: ValidationError?
@@ -347,6 +347,11 @@ public final class URLSessionHTTPClient: NSObject, HTTPClientProtocol, URLSessio
             delegateQueue: nil
         )
         super.init()
+    }
+
+    deinit {
+        // A session keeps itself and its delegate alive until it is invalidated.
+        session.finishTasksAndInvalidate()
     }
 
     /// Sends `request` over `URLSession` and returns the raw response.

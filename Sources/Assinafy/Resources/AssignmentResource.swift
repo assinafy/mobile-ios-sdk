@@ -40,7 +40,9 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         let path = try replacementPath(documentId, signerId)
         try validateTransfer(documentIds: payload.documentIds, reason: payload.reason)
         let newId = try requireId(payload.signerId, name: "Replacement signer ID")
-        guard newId != signerId else { throw ValidationError("Choose a different signer") }
+        guard try newId != requireId(signerId, name: "Signer ID") else {
+            throw ValidationError("Choose a different signer")
+        }
         var request = try APIRequest.post(path, body: payload)
         request.followsRedirects = false
         try await callVoid("Failed to replace signer", request: request)
@@ -58,10 +60,14 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     /// Mirrors `POST /documents/{documentId}/scheduled-sends`. Saves an assignment for 1 hour–90 days ahead.
     /// Expiration must be at least two hours after sendAt. The server checks its clock and permissions.
     /// Nothing is sent or charged until execution; an uncertain creation must not be retried blindly.
+    /// Unlike an immediate collect assignment, a scheduled one must list its signers.
     public func schedule(documentId: String, payload: CreateAssignmentPayload, sendAt: Date) async throws
         -> ScheduledSend
     {
         let id = try requireId(documentId, name: "Document ID")
+        guard !payload.signers.isEmpty else {
+            throw ValidationError("Scheduled assignments require at least one signer")
+        }
         let body = try ScheduledSendBody(payload: buildAssignmentBody(payload), sendAt: sendAt)
         return try await call(
             "Failed to schedule assignment", request: .post("/documents/\(id)/scheduled-sends", body: body))
@@ -136,12 +142,10 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     public func createEmbedSession(documentId: String, assignmentId: String, signerId: String) async throws
         -> EmbedSession
     {
-        let did = try requireId(documentId, name: "Document ID")
-        let aid = try requireId(assignmentId, name: "Assignment ID")
-        let sid = try requireId(signerId, name: "Signer ID")
+        let path = try signerPath(documentId: documentId, assignmentId: assignmentId, signerId: signerId)
         return try await call(
             "Failed to create embed session",
-            request: .post("/documents/\(did)/assignments/\(aid)/signers/\(sid)/embed-sessions"))
+            request: .post(path + "/embed-sessions"))
     }
 
     /// Delivers the result on the main queue.
@@ -200,10 +204,15 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
     }
 
     private func identityReviewPath(documentId: String, assignmentId: String, signerId: String) throws -> String {
+        try signerPath(documentId: documentId, assignmentId: assignmentId, signerId: signerId)
+            + "/identity-verification"
+    }
+
+    private func signerPath(documentId: String, assignmentId: String, signerId: String) throws -> String {
         let did = try requireId(documentId, name: "Document ID")
         let aid = try requireId(assignmentId, name: "Assignment ID")
         let sid = try requireId(signerId, name: "Signer ID")
-        return "/documents/\(did)/assignments/\(aid)/signers/\(sid)/identity-verification"
+        return "/documents/\(did)/assignments/\(aid)/signers/\(sid)"
     }
 
     /// Lists assignments for the authenticated user's current account.
@@ -318,11 +327,9 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         assignmentId: String,
         signerId: String
     ) async throws -> ResendNotificationResponse {
-        let did = try requireId(documentId, name: "Document ID")
-        let aid = try requireId(assignmentId, name: "Assignment ID")
-        let sid = try requireId(signerId, name: "Signer ID")
+        let path = try signerPath(documentId: documentId, assignmentId: assignmentId, signerId: signerId)
         let request = APIRequest.put(
-            "/documents/\(did)/assignments/\(aid)/signers/\(sid)/resend"
+            path + "/resend"
         )
         return try await call("Failed to resend notification", request: request)
     }
@@ -339,11 +346,9 @@ public final class AssignmentResource: BaseResource, @unchecked Sendable {
         assignmentId: String,
         signerId: String
     ) async throws -> CostEstimate {
-        let did = try requireId(documentId, name: "Document ID")
-        let aid = try requireId(assignmentId, name: "Assignment ID")
-        let sid = try requireId(signerId, name: "Signer ID")
+        let path = try signerPath(documentId: documentId, assignmentId: assignmentId, signerId: signerId)
         let request = APIRequest.post(
-            "/documents/\(did)/assignments/\(aid)/signers/\(sid)/estimate-resend-cost"
+            path + "/estimate-resend-cost"
         )
         return try await call("Failed to estimate resend cost", request: request)
     }

@@ -176,7 +176,7 @@ public final class WebhookResource: BaseResource, @unchecked Sendable {
             "Failed to find webhook endpoint",
             request: .get("/accounts/\(id)/webhooks/endpoints", queryItems: [URLQueryItem(name: "url", value: url)])
         )
-        // Sandbox ignores the URL query, so retain exact matching locally as well.
+        // Keep only exact matches when a host ignores the URL query.
         return result.data.filter { $0.url == url }
     }
 

@@ -107,7 +107,6 @@ public final class AuthResource: BaseResource, @unchecked Sendable {
     /// accounts they belong to.
     ///
     /// OAuth applications use ``WorkspaceResource/stats(params:accountId:)`` instead.
-    /// - Note: The sandbox host currently returns `404` for this endpoint.
     ///
     /// Mirrors `GET /users/self/stats`.
     ///

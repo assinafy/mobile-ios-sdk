@@ -32,27 +32,6 @@ public final class Signer: NSObject {
     public private(set) var allowHandoff: NSNumber?
 
     init(
-        id: String, fullName: String, email: String,
-        whatsappPhoneNumber: String? = nil, hasAcceptedTerms: Bool = false
-    ) {
-        self.resource = nil
-        self.id = id
-        self.fullName = fullName
-        self.email = email
-        self.whatsappPhoneNumber = whatsappPhoneNumber
-        self.hasAcceptedTerms = hasAcceptedTerms
-        self.language = nil
-        self.verificationMethod = nil
-        self.notificationMethods = []
-        self.step = 0
-        self.notified = nil
-        self.completed = false
-        self.notificationHistory = []
-        self.governmentId = nil
-        self.identityVerificationStatus = nil
-    }
-
-    init(
         resource: String? = nil,
         id: String,
         fullName: String,
@@ -112,7 +91,7 @@ extension Signer: Decodable {
         self.init(
             resource: try c.decodeIfPresent(String.self, forKey: .resource),
             id: try c.decode(String.self, forKey: .id),
-            fullName: try c.decode(String.self, forKey: .fullName),
+            fullName: try c.decodeIfPresent(String.self, forKey: .fullName) ?? "",
             email: try c.decodeIfPresent(String.self, forKey: .email),
             whatsappPhoneNumber: try c.decodeIfPresent(String.self, forKey: .whatsappPhoneNumber),
             language: try c.decodeIfPresent(String.self, forKey: .language),
@@ -421,7 +400,7 @@ extension SignerSelfInfo: Decodable {
         self.init(
             resource: try c.decodeIfPresent(String.self, forKey: .resource),
             id: try c.decode(String.self, forKey: .id),
-            fullName: try c.decode(String.self, forKey: .fullName),
+            fullName: try c.decodeIfPresent(String.self, forKey: .fullName) ?? "",
             email: try c.decodeIfPresent(String.self, forKey: .email),
             whatsappPhoneNumber: try c.decodeIfPresent(String.self, forKey: .whatsappPhoneNumber),
             language: try c.decodeIfPresent(String.self, forKey: .language),

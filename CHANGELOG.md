@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.24.0] - 2026-12-31
+
+### Added
+
+- `DocumentUploadOptions.fileName` and `AssinafyClient.UploadOptions.fileName` set the document name signers see.
+- `tags.listDocumentTags` can return usage counts.
+
+### Fixed
+
+- Reading a document after its signer access closes decodes the reduced `currentSigner`.
+- Releasing an `AssinafyClient` frees its network session.
+- Assignment and envelope JSON accept an expiry in Unix seconds.
+- Assignment JSON uses `signer_ids` when `signers` is empty.
+- Envelope creation leaves out per-document credit ceilings, which apply only when a document is added.
+- Field positions stored as text decode into `displaySettingsObject`.
+- Document activities without a message, and users, workspaces or signers without optional profile data, decode.
+- Replacing document tags with an empty response reads the saved tags on every host.
+- Tags accept an empty color, and names are measured after extra spaces are collapsed.
+- Scheduling a collect assignment without listed signers is refused before the request.
+- Signer search by email requests the page size the API supports.
+
 ## [1.23.0] - 2026-12-29
 
 ### Added
@@ -137,8 +158,8 @@
 
 ### Added
 
-- Scheduled assignment and envelope sends with listing, cancellation, and immediate execution on staging.
-- Document watchers, signer capacities, delivery timestamps, and envelope reminder estimates on staging.
+- Scheduled assignment and envelope sends with listing, cancellation, and immediate execution.
+- Document watchers, signer capacities, delivery timestamps, and envelope reminder estimates.
 - Webhook endpoint test deliveries and delivery duration.
 
 ### Fixed

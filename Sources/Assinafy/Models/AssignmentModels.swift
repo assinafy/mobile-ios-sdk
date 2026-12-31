@@ -108,6 +108,22 @@ public final class DisplaySettings: NSObject, Codable {
         self.fontSize = fontSize
         self.backgroundColor = backgroundColor
     }
+
+    /// Stored geometry comes back as text when it was sent as text.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func number(_ key: CodingKeys) throws -> Double {
+            if let text = try? c.decode(String.self, forKey: key), let value = Double(text) { return value }
+            return try c.decode(Double.self, forKey: key)
+        }
+        left = try number(.left)
+        top = try number(.top)
+        width = try number(.width)
+        height = try number(.height)
+        fontFamily = try c.decodeIfPresent(String.self, forKey: .fontFamily)
+        fontSize = try number(.fontSize)
+        backgroundColor = try c.decodeIfPresent(String.self, forKey: .backgroundColor)
+    }
 }
 
 extension DisplaySettings: @unchecked Sendable {}
@@ -300,8 +316,7 @@ extension Assignment: Decodable {
 
     public convenience init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        // The collect-assignment create response documents `"method": null`,
-        // so decode defensively and default to the documented `virtual` value.
+        // Older hosts can omit the method; `virtual` is the documented default.
         let methodString = (try c.decodeIfPresent(String.self, forKey: .method)) ?? "virtual"
         // Assignment payloads may use `expires_at` or `expiration`.
         let expiresAt =
@@ -544,16 +559,18 @@ public struct CreateAssignmentPayload: Sendable {
         if let ids = body.copyReceivers, let legacy = body.legacyCopyReceivers, ids != legacy {
             throw ValidationError("Conflicting copy receiver IDs")
         }
+        let listed = body.signers ?? []
         let signers =
-            body.signers
-            ?? (body.signerIds ?? []).map {
+            !listed.isEmpty
+            ? listed
+            : (body.signerIds ?? []).map {
                 AssignmentSignerBody(id: $0, verificationMethod: nil, notificationMethods: nil, step: nil)
             }
         self.init(
             method: AssignmentMethod(string: method),
             signers: [],
             entries: body.entries?.map(\.entry),
-            message: body.message, expiresAt: body.expiresAt,
+            message: body.message, expiresAt: body.expiresAt?.value,
             copyReceivers: body.copyReceivers ?? body.legacyCopyReceivers
         )
         approvers = body.approvers
@@ -677,7 +694,7 @@ struct AssignmentPayloadBody: Codable {
     var approvers: [AssignmentApprover]?
     var allowHandoff: Bool?
     var message: String?
-    var expiresAt: String?
+    var expiresAt: FlexibleText?
     var copyReceivers: [String]?
     var legacyCopyReceivers: [String]?
     var requireScrollToEnd: Bool?
@@ -767,7 +784,7 @@ func buildAssignmentBody(_ payload: CreateAssignmentPayload) throws -> Assignmen
         approvers: payload.approvers,
         allowHandoff: payload.allowHandoff,
         message: payload.message,
-        expiresAt: payload.expiresAt,
+        expiresAt: FlexibleText(payload.expiresAt),
         copyReceivers: payload.copyReceivers,
         requireScrollToEnd: payload.requireScrollToEnd,
         requireSignatureImage: payload.requireSignatureImage,

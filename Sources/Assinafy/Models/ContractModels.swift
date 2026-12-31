@@ -237,7 +237,7 @@ public final class ContractListParams: NSObject, @unchecked Sendable {
     public var expand: String?
     /// Page number, starting at 1.
     public var page: NSNumber?
-    /// Page size, up to 100.
+    /// Page size. The API returns at most 50 per page.
     public var perPage: NSNumber?
 
     /// Creates an unfiltered list request; set only the filters the application needs.

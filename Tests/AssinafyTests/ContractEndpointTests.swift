@@ -53,11 +53,10 @@ final class ContractEndpointTests: XCTestCase {
 
     // MARK: - Assignments
 
-    func testAssignmentListPreservesSandboxAccountContext() async throws {
+    func testAssignmentListPreservesAccountContext() async throws {
         let resource = AssignmentResource(
             http: mock,
-            defaultAccountId: "acc",
-            usesSandboxCompatibility: true
+            defaultAccountId: "acc"
         )
         mock.stubEnvelopeList([])
         _ = try await resource.list(params: ListParams(page: 2, perPage: 10))

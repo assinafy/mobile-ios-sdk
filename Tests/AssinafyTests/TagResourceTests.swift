@@ -175,17 +175,12 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(json?["tags"] as? [String], ["tag1"])
     }
 
-    func testSandboxDocumentTagMutationMapsIDsToNames() async throws {
-        let sandboxResource = TagResource(
-            http: mock,
-            defaultAccountId: "acc1",
-            usesSandboxCompatibility: true
-        )
+    func testDocumentTagWriteReadsTagsWhenTheAnswerIsEmpty() async throws {
         mock.stubEnvelopeList([tagDict(id: "tag1", name: "Contracts")])
         mock.stubEnvelopeList([])
         mock.stubEnvelopeList([tagDict(id: "tag1", name: "Contracts")])
 
-        let tags = try await sandboxResource.appendDocumentTags(
+        let tags = try await resource.appendDocumentTags(
             documentId: "doc1",
             tagIds: ["tag1"]
         )
@@ -210,16 +205,11 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(json["tags"] as? [String], ["Contracts"])
     }
 
-    func testSandboxDocumentTagMutationRejectsUnknownIDBeforeMutation() async {
-        let sandboxResource = TagResource(
-            http: mock,
-            defaultAccountId: "acc1",
-            usesSandboxCompatibility: true
-        )
+    func testDocumentTagMutationRejectsUnknownIDBeforeMutation() async {
         mock.stubEnvelopeList([tagDict(id: "tag1", name: "Contracts")])
 
         await assertThrowsValidationError {
-            _ = try await sandboxResource.appendDocumentTags(
+            _ = try await self.resource.appendDocumentTags(
                 documentId: "doc1",
                 tagIds: ["missing-tag"]
             )
@@ -229,12 +219,7 @@ final class TagResourceTests: XCTestCase {
         XCTAssertEqual(mock.lastRequest?.path, "/accounts/acc1/tags")
     }
 
-    func testSandboxTagResolutionTraversesPagination() async throws {
-        let sandboxResource = TagResource(
-            http: mock,
-            defaultAccountId: "acc1",
-            usesSandboxCompatibility: true
-        )
+    func testTagResolutionTraversesPagination() async throws {
         let firstPage = (0..<50).map {
             tagDict(id: "tag-\($0)", name: "Tag \($0)")
         }
@@ -258,7 +243,7 @@ final class TagResourceTests: XCTestCase {
         )
         mock.stubEnvelopeList([tagDict(id: "target-tag", name: "Target")])
 
-        _ = try await sandboxResource.appendDocumentTags(
+        _ = try await resource.appendDocumentTags(
             documentId: "doc1",
             tagIds: ["target-tag"]
         )

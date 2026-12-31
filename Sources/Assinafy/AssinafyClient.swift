@@ -241,7 +241,7 @@ extension AssinafyClientConfiguration: @unchecked Sendable {}
 public final class AssinafyClient: NSObject {
 
     /// The SDK version string included in the `User-Agent` header.
-    public static let sdkVersion = "1.23.0"
+    public static let sdkVersion = "1.24.0"
 
     // MARK: Resources
 
@@ -317,37 +317,16 @@ public final class AssinafyClient: NSObject {
         self.config = configuration
         let accountId = configuration.defaultAccountId
         let logger = configuration.logger
-        let sandboxCompatibility = baseURL.host?.caseInsensitiveCompare("sandbox.assinafy.com.br") == .orderedSame
-        documents = DocumentResource(
-            http: http,
-            defaultAccountId: accountId,
-            logger: logger,
-            usesSandboxCompatibility: sandboxCompatibility
-        )
+        documents = DocumentResource(http: http, defaultAccountId: accountId, logger: logger)
         contracts = ContractResource(http: http, defaultAccountId: accountId, logger: logger)
         envelopes = EnvelopeResource(http: http, defaultAccountId: accountId, logger: logger)
         teams = TeamResource(http: http, defaultAccountId: accountId, logger: logger)
         signers = SignerResource(http: http, defaultAccountId: accountId, logger: logger)
-        assignments = AssignmentResource(
-            http: http,
-            defaultAccountId: accountId,
-            logger: logger,
-            usesSandboxCompatibility: sandboxCompatibility
-        )
+        assignments = AssignmentResource(http: http, defaultAccountId: accountId, logger: logger)
         webhooks = WebhookResource(http: http, defaultAccountId: accountId, logger: logger)
         templates = TemplateResource(http: http, defaultAccountId: accountId, logger: logger)
-        tags = TagResource(
-            http: http,
-            defaultAccountId: accountId,
-            logger: logger,
-            usesSandboxCompatibility: sandboxCompatibility
-        )
-        workspaces = WorkspaceResource(
-            http: http,
-            defaultAccountId: accountId,
-            logger: logger,
-            usesSandboxCompatibility: sandboxCompatibility
-        )
+        tags = TagResource(http: http, defaultAccountId: accountId, logger: logger)
+        workspaces = WorkspaceResource(http: http, defaultAccountId: accountId, logger: logger)
         fields = FieldResource(http: http, defaultAccountId: accountId, logger: logger)
         auth = AuthResource(http: http, defaultAccountId: accountId, logger: logger)
         oauth = OAuthResource(http: http, apiBaseURL: baseURL, logger: logger)
@@ -440,6 +419,8 @@ public final class AssinafyClient: NSObject {
         public var format: DocumentUploadFormat = .pdf
         /// File the document under this team at upload.
         public var teamId: String?
+        /// The document name signers see. Defaults to `document`.
+        public var fileName: String?
 
         /// Creates workflow options for the signers that should receive the document.
         /// - Parameter signers: Signers to create or reuse before requesting signatures.
@@ -516,6 +497,7 @@ public final class AssinafyClient: NSObject {
         let uploadOpts = DocumentUploadOptions(accountId: acct)
         uploadOpts.teamId = options.teamId
         uploadOpts.format = options.format
+        uploadOpts.fileName = options.fileName
         let document = try await documents.upload(documentData, options: uploadOpts)
         _ = try await documents.waitUntilReady(documentId: document.id)
 
@@ -561,13 +543,13 @@ public final class AssinafyClient: NSObject {
 
     /// Builds a `GET /auth/authenticate` browser URL.
     ///
-    /// A sign-in started from this URL cannot return to the app. Sign in with the
+    /// The API no longer offers this page and answers `404`. Sign in with the
     /// provider's own SDK and pass its token to ``AuthResource/socialLogin(_:)``.
     ///
     /// - Parameter authClient: The OAuth provider identifier (e.g. `"google"`).
     /// - Returns: The authorization URL, or `nil` if it cannot be constructed.
     @available(
-        *, deprecated, message: "Sign-in from this URL cannot finish. Use auth.socialLogin with the provider's token."
+        *, deprecated, message: "The API no longer offers this page. Use auth.socialLogin with the provider's token."
     )
     @objc public func socialLoginAuthorizationURL(authClient: String) -> URL? {
         guard (try? config.validate()) != nil,
